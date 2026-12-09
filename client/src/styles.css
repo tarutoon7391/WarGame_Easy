@@ -156,6 +156,23 @@ select {
   width: 10px;
   height: 10px;
 }
+.flag {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 21px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  vertical-align: middle;
+}
+.flag.sm {
+  width: 15px;
+  height: 10px;
+}
+.flag.lg {
+  width: 54px;
+  height: 36px;
+}
 .chip {
   display: inline-flex;
   align-items: center;

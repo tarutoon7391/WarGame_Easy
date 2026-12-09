@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView, NewsKind } from '../../../shared/types';
+import { Flag } from './Flag';
 
 const KIND_LABEL: Record<NewsKind, string> = {
   war: '戦争',
@@ -42,7 +43,7 @@ export function NewsFeed({ view, me }: { view: GameView; me: CountryId }) {
             <span className={`news-kind k-${n.kind}`}>{KIND_LABEL[n.kind]}</span>
             <span className="news-chips">
               {n.countries.slice(0, 2).map((c) => (
-                <span key={c} className="swatch sm" style={{ background: view.countries[c].color }} />
+                <Flag key={c} id={c} color={view.countries[c].color} name={view.countries[c].name} size="sm" />
               ))}
             </span>
             <span className="news-text">{n.text}</span>

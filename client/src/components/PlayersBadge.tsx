@@ -1,5 +1,6 @@
 import type { GameView } from '../../../shared/types';
 import { usePlayers } from '../lib/players';
+import { Flag } from './Flag';
 
 /** 上のバー：いっしょに遊んでいる人（1人で遊んでいるときは出さない） */
 export function PlayersBadge({ view }: { view: GameView }) {
@@ -15,7 +16,7 @@ export function PlayersBadge({ view }: { view: GameView }) {
           const c = p.countryId ? view.countries[p.countryId] : null;
           return (
             <div key={p.id} className={`pp-row ${p.connected ? '' : 'off'}`}>
-              <span className="swatch sm" style={{ background: c?.color }} />
+              <Flag id={p.countryId} color={c?.color} name={c?.name} size="sm" />
               <span className="pp-name">{p.name}</span>
               <span className="muted small">{c?.name}</span>
               {p.host && <span className="tag">ホスト</span>}

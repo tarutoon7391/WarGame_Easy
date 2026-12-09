@@ -2,6 +2,7 @@ import { MAJOR_IDS } from '../../../shared/constants';
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView } from '../../../shared/types';
 import { victoryPoints } from '../lib/game';
+import { Flag } from './Flag';
 
 type Props = { view: GameView; me: CountryId; onClose: () => void; onLeave: () => void };
 
@@ -28,7 +29,7 @@ export function EndOverlay({ view, me, onClose, onLeave }: Props) {
               <tr key={c} className={c === me ? 'me' : ''}>
                 <td>{i + 1}</td>
                 <td>
-                  <span className="swatch sm" style={{ background: view.countries[c].color }} /> {view.countries[c].name}
+                  <Flag id={c} color={view.countries[c].color} name={view.countries[c].name} size="sm" /> {view.countries[c].name}
                   {view.countries[c].capitulated && <span className="muted small">（降伏）</span>}
                 </td>
                 <td className="num">{scores[c]}</td>

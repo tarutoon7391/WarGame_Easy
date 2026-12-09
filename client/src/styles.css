@@ -1537,3 +1537,593 @@ input:focus {
   border-style: dashed;
   color: var(--warn);
 }
+
+/* ---------- スマホ横画面（.game.phone）---------- */
+/* 地図を全面に敷き、上の細いバー・右端の縦タブ・左下の1行表示だけを重ねる。スクロールはしない */
+.game.phone {
+  --ph-top: 44px;
+  --ph-rail: calc(60px + env(safe-area-inset-right, 0px));
+  --ph-left: max(12px, env(safe-area-inset-left, 0px));
+  display: block;
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.game.phone .map-area {
+  position: absolute;
+  inset: var(--ph-top) 0 0 0;
+}
+.game.phone .map-legend {
+  display: none;
+}
+/* 拡大縮小は指2本でできるので、「自国へ」「世界全体」だけ残す */
+.game.phone .map-zoom {
+  left: var(--ph-left);
+  right: auto;
+  top: 8px;
+  gap: 6px;
+}
+.game.phone .map-zoom .btn:nth-child(-n + 2) {
+  display: none;
+}
+.game.phone .map-zoom .btn {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+  background: rgba(26, 32, 40, 0.92);
+}
+
+.ph-accent {
+  color: var(--accent);
+}
+.ph-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--ph-top);
+  padding: 0 max(4px, env(safe-area-inset-right, 0px)) 0 var(--ph-left);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.ph-country {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.ph-date {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+}
+.ph-date-text {
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ph-pending {
+  color: #8fc3f0;
+}
+/* 押せる範囲は44px、見た目はひと回り小さい枠 */
+.ph-ctl {
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ph-ctl > span {
+  height: 30px;
+  min-width: 36px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel2);
+  font-size: 12px;
+}
+.ph-ctl > span.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1408;
+}
+.ph-ctl > span.speed {
+  border-color: var(--accent-dim);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.ph-stats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ph-stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+@media (max-width: 760px) {
+  .ph-stat.opt {
+    display: none;
+  }
+}
+
+/* 右端の縦タブ */
+.ph-rail {
+  position: absolute;
+  right: 0;
+  top: var(--ph-top);
+  bottom: 0;
+  width: var(--ph-rail);
+  padding: 8px calc(6px + env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.ph-tab {
+  flex: 1;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel2);
+  font-weight: 700;
+  cursor: pointer;
+}
+.ph-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1408;
+}
+.ph-tab .dot {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+/* タブを押すと出るパネル（同じタブをもう一度押すと閉じる） */
+.ph-drawer {
+  position: absolute;
+  right: var(--ph-rail);
+  top: var(--ph-top);
+  bottom: 0;
+  width: min(300px, calc(100% - var(--ph-rail) - 180px));
+  padding: 10px 10px max(10px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  overflow: hidden;
+}
+.ph-btn {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel3);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ph-btn.wide {
+  min-width: 62px;
+}
+.ph-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ph-btn.on,
+.ph-btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.ph-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1408;
+}
+.ph-btn.danger-outline {
+  background: none;
+  border-color: #6b3530;
+  color: #f0a59c;
+}
+.ph-paged {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.ph-rows {
+  display: flex;
+  flex-direction: column;
+}
+.ph-row {
+  flex: none;
+  display: flex;
+}
+.ph-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.ph-pager {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.ph-pager .ph-btn {
+  width: 64px;
+  font-size: 18px;
+}
+.ph-pager-num {
+  min-width: 44px;
+  text-align: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ph-empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 2px;
+}
+.ph-summary {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 0 2px;
+}
+.ph-card,
+.ph-dip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 10px;
+  border-radius: 6px;
+}
+.ph-card {
+  background: var(--panel2);
+  padding-right: 4px;
+}
+.ph-card.war {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.ph-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ph-sub {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ph-sub.danger {
+  color: #ff9d92;
+}
+.ph-sub.warn {
+  color: #f2bd7a;
+}
+.ph-sub.ok {
+  color: #8fe0b0;
+}
+.ph-sub.accent {
+  color: var(--accent);
+}
+.ph-dip {
+  padding-left: 2px;
+}
+
+/* 生産 */
+.ph-head {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ph-head.line {
+  box-sizing: content-box;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.ph-head-title {
+  flex: 1;
+  font-weight: 700;
+}
+.ph-grow3,
+.ph-grow2 {
+  min-height: 30px;
+  display: flex;
+}
+.ph-grow3 {
+  flex: 3;
+}
+.ph-grow2 {
+  flex: 2;
+}
+.ph-fit {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.ph-qrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.ph-qname {
+  flex: none;
+  width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-qrow .bar {
+  flex: 1;
+  width: auto;
+  background: var(--panel3);
+}
+.ph-qnote {
+  flex: none;
+  min-width: 50px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ph-x {
+  flex: none;
+  width: 36px;
+  height: 30px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ph-more {
+  color: var(--muted);
+}
+
+/* 方針 */
+.ph-focus-now {
+  flex: none;
+  min-height: 48px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  background: var(--panel2);
+  border-radius: 6px;
+}
+.ph-focus-now .bar {
+  background: var(--panel3);
+}
+.ph-focus-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.ph-focus-top b {
+  font-size: 13px;
+}
+.ph-label {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.ph-focus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.ph-focus:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ph-focus.sel {
+  border-color: var(--accent);
+  background: var(--panel2);
+}
+.ph-focus-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.ph-focus-desc {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-start {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #1a1408;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 左下：選んだ州とニュース1行 */
+.ph-bottom {
+  position: absolute;
+  left: var(--ph-left);
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - var(--ph-rail) - var(--ph-left) - 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.ph-chip {
+  pointer-events: auto;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(26, 32, 40, 0.94);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ph-chip.sel {
+  border-color: var(--accent-dim);
+}
+.ph-chip.ph-newsline {
+  width: min(420px, 100%);
+  /* 見た目は1行のまま、押せる範囲だけ上下に広げる */
+  position: relative;
+  overflow: visible;
+  cursor: pointer;
+  text-align: left;
+}
+.ph-chip.ph-newsline::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+.ph-news-date {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ph-news-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-news-list {
+  pointer-events: auto;
+  width: min(420px, 100%);
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(26, 32, 40, 0.96);
+}
+.ph-news-row {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+/* 縦向きのとき */
+.ph-rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  background: var(--bg);
+}
+.ph-rotate b {
+  font-size: 16px;
+}
+.ph-rotate span {
+  color: var(--muted);
+}
+
+/* お知らせ・結果ボタン・ダイアログを横長の低い画面に合わせる */
+.app:has(.game.phone) .toasts {
+  right: auto;
+  left: 50%;
+  bottom: auto;
+  top: 52px;
+  transform: translateX(-50%);
+  align-items: center;
+}
+.game.phone .result-btn {
+  top: 52px;
+  height: 44px;
+}
+.game.phone .modal {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+}
+.game.phone .modal .btn {
+  min-height: 44px;
+}
+
+/* 開始画面・ロビー：横向きのスマホのような低い画面では詰めて、入りきらなければ縦に送れるようにする */
+@media (max-height: 520px) {
+  .start {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 14px 0;
+  }
+  .start-inner {
+    gap: 14px;
+    margin: auto 0;
+  }
+  .start-title h1 {
+    font-size: 30px;
+  }
+  .screen-head h2 {
+    font-size: 20px;
+  }
+}

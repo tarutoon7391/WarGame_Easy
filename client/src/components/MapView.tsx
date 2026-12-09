@@ -211,6 +211,9 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   });
   const drag = useRef<{ x: number; y: number; vb: ViewBox; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
+  // 指2本での拡大縮小（ピンチ）用：今触れている指の位置と、前回の指の間隔
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<number | null>(null);
   const vbH = vb.w * aspect;
 
   // 地図の枠の縦横比に合わせる（余白が出ないように）
@@ -260,11 +263,41 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     const p = toSvg(e.clientX, e.clientY);
     zoomAt(e.deltaY > 0 ? 1.18 : 1 / 1.18, p.x, p.y);
   };
+  const pinchDist = () => {
+    const [p, q] = [...pointers.current.values()];
+    return Math.hypot(p.x - q.x, p.y - q.y);
+  };
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      // 2本目の指が触れたらピンチ開始（ドラッグはやめる）
+      pinch.current = pinchDist();
+      drag.current = null;
+      for (const id of pointers.current.keys()) {
+        try {
+          svgRef.current?.setPointerCapture(id);
+        } catch {
+          // すでに離れた指は無視
+        }
+      }
+      return;
+    }
+    if (pointers.current.size > 2) return;
     drag.current = { x: e.clientX, y: e.clientY, vb, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current !== null && pointers.current.size >= 2) {
+      const dist = pinchDist();
+      if (dist > 0 && pinch.current > 0) {
+        const [p, q] = [...pointers.current.values()];
+        const mid = toSvg((p.x + q.x) / 2, (p.y + q.y) / 2);
+        zoomAt(pinch.current / dist, mid.x, mid.y);
+      }
+      pinch.current = dist;
+      return;
+    }
     const d = drag.current;
     if (!d) return;
     const dx = e.clientX - d.x;
@@ -278,7 +311,15 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     const scale = ctm ? ctm.a : 1;
     setVb(clampVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale }, aspect));
   };
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    if (pinch.current !== null) {
+      // ピンチの終わり：残った指でそのままドラッグや州の選択にならないようにする
+      if (pointers.current.size < 2) pinch.current = null;
+      suppressClick.current = true;
+      drag.current = null;
+      return;
+    }
     suppressClick.current = !!drag.current?.moved;
     drag.current = null;
   };
@@ -377,6 +418,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerLeave={onPointerUp}
+        onPointerCancel={onPointerUp}
       >
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">

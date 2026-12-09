@@ -1,0 +1,179 @@
+// スマホ横画面のゲーム画面：地図を全面に敷き、上の細いバー・右端の縦タブ・左下の1行表示だけを重ねる
+import { useState } from 'react';
+import { DIVISION_STATS } from '../../../../shared/constants';
+import { dayToJapanese } from '../../../../shared/dates';
+import type { Command, CountryId, Edge, GameView, StaticData } from '../../../../shared/types';
+import { divisionsIn, divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../../lib/game';
+import { MapView } from '../MapView';
+import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from './PhonePanels';
+
+type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip';
+const TABS: { id: PhoneTab; label: string }[] = [
+  { id: 'mil', label: '軍' },
+  { id: 'prod', label: '生産' },
+  { id: 'focus', label: '方針' },
+  { id: 'dip', label: '外交' },
+];
+
+type Props = {
+  view: GameView;
+  staticData: StaticData;
+  edges: Edge[];
+  me: CountryId;
+  pending: number;
+  selectedState: string | null;
+  selectedDivs: string[];
+  moveTargets: Set<string>;
+  onStateClick: (id: string) => void;
+  onBackgroundClick: () => void;
+  onCommand: (cmd: Command) => void;
+  onSpeed: (seconds: number) => void;
+  onPause: (paused: boolean) => void;
+  onMenu: () => void;
+};
+
+export function PhoneLayout(props: Props) {
+  const { view, staticData, me, pending, selectedState, selectedDivs, onCommand, onSpeed, onPause, onMenu } = props;
+  const [tab, setTab] = useState<PhoneTab | null>(null);
+  const [newsOpen, setNewsOpen] = useState(false);
+  const c = view.countries[me];
+  const f = factoryTotals(view, me);
+  const speeds = staticData.speedOptions;
+  const nextSpeed = speeds[(speeds.indexOf(view.speed) + 1) % speeds.length];
+  const incoming = view.proposals.some((p) => p.to === me);
+  const focusIdle = !c.currentFocus && !c.capitulated;
+  const dot = (id: PhoneTab) => (id === 'dip' && incoming) || (id === 'focus' && focusIdle);
+
+  // ニュース：PC の「すべて」と同じ並び（他国の国家方針は出さない）
+  const news = [...view.news].reverse().filter((n) => n.kind !== 'focus' || n.countries.includes(me));
+
+  const s = selectedState ? view.states[selectedState] : null;
+  const here = s ? divisionsIn(view, s.id) : [];
+  const mine = here.filter((d) => d.owner === me);
+  const mineInf = mine.filter((d) => d.type === 'infantry').length;
+
+  return (
+    <>
+      <div className="map-area">
+        <MapView
+          view={view}
+          edges={props.edges}
+          me={me}
+          selectedState={selectedState}
+          moveTargets={props.moveTargets}
+          onStateClick={props.onStateClick}
+          onBackgroundClick={() => {
+            setNewsOpen(false);
+            props.onBackgroundClick();
+          }}
+        />
+      </div>
+
+      <div className="ph-top">
+        <div className="ph-country">
+          <span className="swatch" style={{ background: c.color }} />
+          <b>{c.name}</b>
+        </div>
+        <div className="ph-date">
+          <span className="ph-date-text">{dayToJapanese(view.day)}</span>
+          {view.paused && !view.gameOver && <span className="ph-accent">停止中</span>}
+          {pending > 0 && !view.paused && <span className="ph-pending">命令{pending}</span>}
+        </div>
+        <button className="ph-ctl" onClick={() => onPause(!view.paused)} aria-label={view.paused ? '再開' : '一時停止'}>
+          <span className={view.paused ? 'on' : ''}>{view.paused ? '▶' : '❚❚'}</span>
+        </button>
+        <button className="ph-ctl" onClick={() => onSpeed(nextSpeed)} aria-label={`速度を切り替える（今は1日${view.speed}秒）`}>
+          <span className="speed">1日{view.speed}秒</span>
+        </button>
+        <div className="ph-stats">
+          <Stat label="民需" value={f.civ} opt />
+          <Stat label="軍需" value={f.mil} opt />
+          <Stat label="人的" value={formatManpower(c.manpowerPool)} />
+          <Stat label="師団" value={divisionsOf(view, me).length} />
+          <Stat label="勝利点" value={victoryPoints(view, me)} accent />
+        </div>
+        <button className="ph-ctl" onClick={onMenu} aria-label="メニュー">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M3 5h14M3 10h14M3 15h14" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="ph-bottom">
+        {newsOpen && (
+          <div className="ph-news-list">
+            {news.slice(0, 5).map((n) => (
+              <div key={n.id} className="ph-news-row">
+                <span className="ph-news-date">{dayToJapanese(n.day).replace(/^\d+年/, '')}</span>
+                <span className="ph-news-text">{n.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {s && !newsOpen && (
+          <div className="ph-chip sel">
+            <b>
+              {s.isCapital && '★'}
+              {s.name}
+            </b>
+            <span className="swatch sm" style={{ background: view.countries[s.owner].color }} />
+            {mine.length > 0 ? (
+              <>
+                <span>
+                  {DIVISION_STATS.infantry.name}
+                  {mineInf}
+                  {mine.length > mineInf && `・${DIVISION_STATS.tank.name}${mine.length - mineInf}`}
+                </span>
+                <span className="ph-accent">{selectedDivs.length > 0 ? '隣の州をタップで移動' : '移動中'}</span>
+              </>
+            ) : (
+              <span className="muted">
+                {view.countries[s.owner].name}・工場{s.civFactories + s.milFactories}・勝利点{s.victoryPoints}
+                {here.length > 0 && `・${here.length}師団`}
+              </span>
+            )}
+          </div>
+        )}
+        <button className="ph-chip ph-newsline" onClick={() => setNewsOpen(!newsOpen)} aria-expanded={newsOpen}>
+          {news.length === 0 ? (
+            <span className="muted">まだニュースはありません。</span>
+          ) : newsOpen ? (
+            <span className="muted">ニュースを閉じる</span>
+          ) : (
+            <>
+              <span className="ph-news-date">{dayToJapanese(news[0].day).replace(/^\d+年/, '')}</span>
+              <span className="ph-news-text">{news[0].text}</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {tab && (
+        <div className="ph-drawer fade-in" key={tab}>
+          {tab === 'mil' && <PhoneMilitary view={view} me={me} onCommand={onCommand} />}
+          {tab === 'prod' && <PhoneProduction view={view} me={me} onCommand={onCommand} />}
+          {tab === 'focus' && <PhoneFocus view={view} me={me} onCommand={onCommand} staticData={staticData} />}
+          {tab === 'dip' && <PhoneDiplomacy view={view} me={me} onCommand={onCommand} staticData={staticData} selectedState={selectedState} />}
+        </div>
+      )}
+
+      <div className="ph-rail">
+        {TABS.map((t) => (
+          <button key={t.id} className={`ph-tab ${tab === t.id ? 'active' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(tab === t.id ? null : t.id)}>
+            {t.label}
+            {dot(t.id) && tab !== t.id && <span className="dot" />}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Stat({ label, value, opt, accent }: { label: string; value: string | number; opt?: boolean; accent?: boolean }) {
+  return (
+    <span className={`ph-stat ${opt ? 'opt' : ''}`}>
+      <span className="ph-stat-label">{label}</span>
+      <b className={accent ? 'ph-accent' : ''}>{value}</b>
+    </span>
+  );
+}

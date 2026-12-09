@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { atWar, buildAdjacency, isFriendly } from '../lib/game';
+import { usePhone } from '../lib/usePhone';
 import { HelpDialog } from './HelpDialog';
 import { MapView } from './MapView';
 import { NewsFeed } from './NewsFeed';
+import { PhoneLayout } from './phone/PhoneLayout';
 import { EndOverlay } from './EndOverlay';
 import { SidePanel, type TabId } from './SidePanel';
 import { TopBar } from './TopBar';
@@ -38,6 +40,8 @@ export function GameScreen(props: Props) {
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
   const [dismissedEnd, setDismissedEnd] = useState<string | null>(null);
+  // スマホ（指で操作する小さい画面）は横向き専用の画面にする
+  const { phone, portrait } = usePhone();
 
   // 消えた師団・別の州へ行った師団は選択から外す
   useEffect(() => {
@@ -101,45 +105,75 @@ export function GameScreen(props: Props) {
   const showEnd = endKind !== null && dismissedEnd !== endKind;
 
   return (
-    <div className="game">
-      <TopBar
-        view={view}
-        me={me}
-        speeds={staticData.speedOptions}
-        llmMode={llmMode}
-        pending={pending}
-        canControl={canControl}
-        hostName={hostName}
-        onSpeed={onSpeed}
-        onPause={onPause}
-        onMenu={() => setMenu(true)}
-      />
-      <div className="map-area">
-        <MapView
+    <div className={`game ${phone ? 'phone' : ''}`}>
+      {phone ? (
+        <PhoneLayout
           view={view}
+          staticData={staticData}
           edges={staticData.edges}
           me={me}
+          pending={pending}
           selectedState={selectedState}
+          selectedDivs={selectedDivs}
           moveTargets={moveTargets}
           onStateClick={onStateClick}
           onBackgroundClick={() => {
             setSelectedState(null);
             setSelectedDivs([]);
           }}
+          onCommand={onCommand}
+          onSpeed={onSpeed}
+          onPause={onPause}
+          onMenu={() => setMenu(true)}
         />
-      </div>
-      <SidePanel
-        tab={tab}
-        setTab={setTab}
-        view={view}
-        staticData={staticData}
-        me={me}
-        selectedState={selectedState}
-        selectedDivs={selectedDivs}
-        setSelectedDivs={setSelectedDivs}
-        onCommand={onCommand}
-      />
-      <NewsFeed view={view} me={me} />
+      ) : (
+        <>
+          <TopBar
+            view={view}
+            me={me}
+            speeds={staticData.speedOptions}
+            llmMode={llmMode}
+            pending={pending}
+            canControl={canControl}
+            hostName={hostName}
+            onSpeed={onSpeed}
+            onPause={onPause}
+            onMenu={() => setMenu(true)}
+          />
+          <div className="map-area">
+            <MapView
+              view={view}
+              edges={staticData.edges}
+              me={me}
+              selectedState={selectedState}
+              moveTargets={moveTargets}
+              onStateClick={onStateClick}
+              onBackgroundClick={() => {
+                setSelectedState(null);
+                setSelectedDivs([]);
+              }}
+            />
+          </div>
+          <SidePanel
+            tab={tab}
+            setTab={setTab}
+            view={view}
+            staticData={staticData}
+            me={me}
+            selectedState={selectedState}
+            selectedDivs={selectedDivs}
+            setSelectedDivs={setSelectedDivs}
+            onCommand={onCommand}
+          />
+          <NewsFeed view={view} me={me} />
+        </>
+      )}
+      {phone && portrait && (
+        <div className="ph-rotate">
+          <b>スマホを横向きにしてください</b>
+          <span>このゲームは横画面で遊びます。</span>
+        </div>
+      )}
 
       {menu && (
         <div className="modal-back" onClick={() => setMenu(false)}>

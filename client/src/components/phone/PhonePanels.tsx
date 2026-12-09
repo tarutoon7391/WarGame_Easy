@@ -1,0 +1,327 @@
+// スマホ横画面用のパネル。PC のパネルと同じ命令（Command）を出すが、スクロールなしで収まる量だけ見せる
+import { useMemo, useState } from 'react';
+import type { BuildItem, Command, CountryId, GameView, StaticData } from '../../../../shared/types';
+import {
+  atWar,
+  buildAdjacency,
+  declared,
+  divisionsOf,
+  factoryTotals,
+  frontTargets,
+  majors,
+  minors,
+  neighborCountries,
+  sameFaction,
+} from '../../lib/game';
+import { PlayerTag } from '../PlayerTag';
+import { Bar, Chip } from '../ui';
+import { FitList, Paged } from './Paged';
+
+const FOCUS_DAYS = 35;
+
+type Base = { view: GameView; me: CountryId; onCommand: (cmd: Command) => void };
+
+// ---------- 軍 ----------
+export function PhoneMilitary({ view, me, onCommand }: Base) {
+  const divs = divisionsOf(view, me);
+  const inf = divs.filter((d) => d.type === 'infantry').length;
+  const unassigned = divs.filter((d) => !d.front);
+  const mine = view.countries[me];
+  const targets = frontTargets(view, me);
+  return (
+    <>
+      <div className="ph-summary">
+        <span>
+          歩兵{inf}・戦車{divs.length - inf}
+        </span>
+        <span className={unassigned.length ? 'ph-accent' : 'muted'}>未割り当て {unassigned.length}</span>
+      </div>
+      <Paged
+        items={targets}
+        rowH={52}
+        keyOf={(t) => t}
+        empty={<div className="ph-empty">割り当てる相手がいません。</div>}
+        render={(t) => {
+          const assigned = divs.filter((d) => d.front === t);
+          const war = atWar(view, me, t);
+          const decl = view.declarations.find((d) => (d.from === me && d.to === t) || (d.from === t && d.to === me));
+          const on = mine.offensives.includes(t);
+          return (
+            <div className={`ph-card ${war ? 'war' : ''}`}>
+              <div className="ph-card-main">
+                <Chip view={view} id={t} />
+                <span className={`ph-sub ${war ? 'danger' : decl ? 'warn' : ''}`}>
+                  {war ? '戦争中・' : decl ? `開戦まで${decl.daysLeft}日・` : ''}
+                  {assigned.length}師団
+                </span>
+              </div>
+              <button
+                className="ph-btn"
+                disabled={unassigned.length === 0}
+                onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: unassigned.map((d) => d.id), targetCountryId: t })}
+                aria-label={`未割り当ての師団を${view.countries[t].name}国境へ`}
+              >
+                割当
+              </button>
+              <button
+                className="ph-btn"
+                disabled={assigned.length === 0}
+                onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: assigned.map((d) => d.id), targetCountryId: me })}
+              >
+                解除
+              </button>
+              <button
+                className={`ph-btn wide ${on ? 'on' : ''}`}
+                aria-pressed={on}
+                onClick={() => onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: !on })}
+              >
+                攻勢{on ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          );
+        }}
+      />
+    </>
+  );
+}
+
+// ---------- 生産 ----------
+const ITEM_NAME: Record<BuildItem, string> = { infantry: '歩兵', tank: '戦車', civFactory: '民需', milFactory: '軍需' };
+
+export function PhoneProduction({ view, me, onCommand }: Base) {
+  const c = view.countries[me];
+  const build = (item: BuildItem) => onCommand({ type: 'build', countryId: me, item });
+  const cancel = (id: string) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id });
+  const row = (q: { id: string; name: string; progress: number; note: string }, more: number) => (
+    <>
+      <span className="ph-qname">{q.name}</span>
+      <Bar value={q.progress} color="#d9a441" />
+      <span className="ph-qnote">
+        {q.note}
+        {more > 0 && `・他${more}`}
+      </span>
+      <button className="ph-x" onClick={() => cancel(q.id)} aria-label={`${q.name}を取り消す`}>
+        ✕
+      </button>
+    </>
+  );
+  return (
+    <>
+      <div className="ph-head">
+        <span className="ph-head-title">師団の生産</span>
+        <button className="ph-btn wide" onClick={() => build('infantry')}>
+          ＋歩兵
+        </button>
+        <button className="ph-btn wide" onClick={() => build('tank')}>
+          ＋戦車
+        </button>
+      </div>
+      <div className="ph-grow3">
+        <FitList
+          items={c.productionQueue.map((q) => ({
+            id: q.id,
+            name: ITEM_NAME[q.item],
+            progress: q.progress / q.cost,
+            note: q.progress >= q.cost - 1e-6 ? '人員待ち' : `${Math.round((q.progress / q.cost) * 100)}%`,
+          }))}
+          rowH={30}
+          keyOf={(q) => q.id}
+          render={row}
+          empty="生産していません。軍需工場が空いています。"
+        />
+      </div>
+      <div className="ph-head line">
+        <span className="ph-head-title">工場の建設</span>
+        <button className="ph-btn wide" onClick={() => build('civFactory')}>
+          ＋民需
+        </button>
+        <button className="ph-btn wide" onClick={() => build('milFactory')}>
+          ＋軍需
+        </button>
+      </div>
+      <div className="ph-grow2">
+        <FitList
+          items={c.constructionQueue.map((q) => ({
+            id: q.id,
+            name: `${ITEM_NAME[q.item]}・${view.states[q.stateId]?.name ?? '?'}`,
+            progress: q.progress / q.cost,
+            note: `${Math.round((q.progress / q.cost) * 100)}%`,
+          }))}
+          rowH={30}
+          keyOf={(q) => q.id}
+          render={row}
+          empty="建設していません。"
+        />
+      </div>
+    </>
+  );
+}
+
+// ---------- 方針 ----------
+export function PhoneFocus({ view, me, onCommand, staticData }: Base & { staticData: StaticData }) {
+  const c = view.countries[me];
+  const [picked, setPicked] = useState<string | null>(null);
+  const focuses = staticData.focuses.filter((f) => f.country === me);
+  const current = c.currentFocus ? focuses.find((f) => f.id === c.currentFocus!.id) : null;
+  const available = focuses.filter((f) => {
+    if (c.focusDone.includes(f.id) || c.currentFocus?.id === f.id) return false;
+    if (f.exclusive?.some((x) => c.focusDone.includes(x) || c.currentFocus?.id === x)) return false;
+    const reqOk = f.requires.every((r) => c.focusDone.includes(r));
+    const anyOk = !f.requiresAny?.length || f.requiresAny.some((r) => c.focusDone.includes(r));
+    return reqOk && anyOk;
+  });
+  const busy = !!c.currentFocus;
+  return (
+    <>
+      <div className="ph-focus-now">
+        {current && c.currentFocus ? (
+          <>
+            <div className="ph-focus-top">
+              <b>{current.name}</b>
+              <span className="muted">あと{c.currentFocus.daysLeft}日</span>
+            </div>
+            <Bar value={1 - c.currentFocus.daysLeft / FOCUS_DAYS} color="#d9a441" />
+          </>
+        ) : (
+          <span className="ph-accent">方針を選んでください（1つ{FOCUS_DAYS}日）</span>
+        )}
+      </div>
+      <div className="ph-label">
+        {busy ? '次に選べる方針' : '選べる方針'}（{c.focusDone.length}／{focuses.length} 完了）
+      </div>
+      <Paged
+        items={available}
+        rowH={48}
+        keyOf={(f) => f.id}
+        empty={<div className="ph-empty">選べる方針はありません。</div>}
+        render={(f) => (
+          <button
+            className={`ph-focus ${picked === f.id && !busy ? 'sel' : ''}`}
+            disabled={busy}
+            onClick={() => {
+              if (picked === f.id) {
+                onCommand({ type: 'startFocus', countryId: me, focusId: f.id });
+                setPicked(null);
+              } else setPicked(f.id);
+            }}
+          >
+            <span className="ph-focus-text">
+              <b>{f.name}</b>
+              <span className="ph-focus-desc">{f.description}</span>
+            </span>
+            {picked === f.id && !busy && <span className="ph-start">開始</span>}
+          </button>
+        )}
+      />
+    </>
+  );
+}
+
+// ---------- 外交 ----------
+export function PhoneDiplomacy({
+  view,
+  me,
+  onCommand,
+  staticData,
+  selectedState,
+}: Base & { staticData: StaticData; selectedState: string | null }) {
+  const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
+  const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
+  const myCapitulated = view.countries[me].capitulated;
+  const incoming = new Set(view.proposals.filter((p) => p.to === me).map((p) => p.from));
+
+  // 主要国はいつも出す。小国は接している・戦争中・開戦前・地図で選んだ州の国だけ
+  const near = neighborCountries(view, adjacency, me);
+  const pickedOwner = selectedState ? view.states[selectedState].owner : null;
+  const minorIds = minors(view).filter(
+    (c) => !view.countries[c].capitulated && (near.has(c) || atWar(view, me, c) || declared(view, me, c) || c === pickedOwner),
+  );
+  const rank = (c: CountryId) => (incoming.has(c) ? 0 : atWar(view, me, c) ? 1 : declared(view, me, c) ? 2 : 3);
+  const list = [...majors(view).filter((c) => c !== me), ...minorIds];
+  list.sort((a, b) => rank(a) - rank(b) || Number(view.countries[b].major) - Number(view.countries[a].major));
+
+  const relation = (c: CountryId): { text: string; cls: string } => {
+    if (view.countries[c].capitulated) return { text: '降伏', cls: '' };
+    if (atWar(view, me, c)) return { text: '戦争中', cls: 'danger' };
+    if (sameFaction(view, me, c)) return { text: '同盟', cls: 'ok' };
+    if (incoming.has(c)) return { text: '同盟の提案あり', cls: 'accent' };
+    const out = view.declarations.find((d) => d.from === me && d.to === c);
+    if (out) return { text: `開戦まで${out.daysLeft}日`, cls: 'warn' };
+    const inn = view.declarations.find((d) => d.from === c && d.to === me);
+    if (inn) return { text: `宣戦された・${inn.daysLeft}日`, cls: 'danger' };
+    if (view.proposals.some((p) => p.from === me && p.to === c)) return { text: '同盟を提案中', cls: '' };
+    const f = factoryTotals(view, c);
+    return { text: `師団${divisionsOf(view, c).length}・工場${f.civ + f.mil}`, cls: '' };
+  };
+
+  return (
+    <Paged
+      items={list}
+      rowH={48}
+      gap={4}
+      keyOf={(c) => c}
+      render={(c) => {
+        const cc = view.countries[c];
+        const rel = relation(c);
+        const war = atWar(view, me, c);
+        const ally = sameFaction(view, me, c);
+        const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
+        const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
+        const canAct = !cc.capitulated && !myCapitulated;
+        return (
+          <div className="ph-dip">
+            <div className="ph-card-main">
+              <span>
+                <Chip view={view} id={c} />
+                <PlayerTag countryId={c} />
+              </span>
+              <span className={`ph-sub ${rel.cls}`}>{rel.text}</span>
+            </div>
+            {canAct && incoming.has(c) && (
+              <>
+                <button className="ph-btn wide primary" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: true })}>
+                  受ける
+                </button>
+                <button className="ph-btn wide" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: false })}>
+                  断る
+                </button>
+              </>
+            )}
+            {canAct && !incoming.has(c) && confirmWar === c && (
+              <>
+                <button
+                  className="ph-btn wide danger"
+                  onClick={() => {
+                    onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
+                    setConfirmWar(null);
+                  }}
+                >
+                  宣戦する
+                </button>
+                <button className="ph-btn wide" onClick={() => setConfirmWar(null)}>
+                  やめる
+                </button>
+              </>
+            )}
+            {canAct && !incoming.has(c) && confirmWar !== c && (
+              <>
+                {cc.major && (
+                  <button
+                    className="ph-btn wide"
+                    disabled={war || ally || proposed || isDeclared}
+                    onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
+                  >
+                    同盟
+                  </button>
+                )}
+                <button className="ph-btn wide danger-outline" disabled={war || ally || isDeclared} onClick={() => setConfirmWar(c)}>
+                  宣戦
+                </button>
+              </>
+            )}
+          </div>
+        );
+      }}
+    />
+  );
+}

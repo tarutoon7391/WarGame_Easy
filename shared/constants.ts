@@ -1,0 +1,79 @@
+// 調整用の数値はすべてここにまとめる（バランス調整はこのファイルを触る）
+import type { CountryId, DivisionType, Terrain } from './types';
+
+export const COUNTRY_IDS: CountryId[] = ['GER', 'SOV', 'ENG', 'FRA', 'JAP'];
+
+export const START_DATE = '1936-01-01';
+/** 1939-12-31 の日番号（0 = 1936-01-01） */
+export const END_DAY = 1460;
+
+export const SPEED_OPTIONS = [1, 2, 3, 5]; // 1日あたりの秒数
+export const DEFAULT_SPEED = 3;
+
+export type DivisionStats = {
+  name: string;
+  attack: number;
+  defense: number;
+  maxOrg: number;
+  moveDays: number; // 1州あたりの移動日数
+  cost: number; // 生産コスト
+  manpower: number; // 必要な人的資源
+};
+
+export const DIVISION_STATS: Record<DivisionType, DivisionStats> = {
+  infantry: { name: '歩兵', attack: 10, defense: 15, maxOrg: 40, moveDays: 5, cost: 100, manpower: 10000 },
+  tank: { name: '戦車', attack: 25, defense: 10, maxOrg: 30, moveDays: 3, cost: 300, manpower: 5000 },
+};
+
+export const FACTORY_COST = 500; // 民需工場・軍需工場の建設コスト
+
+export const TERRAIN_FACTOR: Record<Terrain, number> = { plain: 1.0, river: 0.8, mountain: 0.6 };
+export const TERRAIN_NAME: Record<Terrain, string> = { plain: '平地', river: '川', mountain: '山' };
+
+export const BALANCE = {
+  /** 組織力ダメージの係数 */
+  ORG_DAMAGE_FACTOR: 0.4,
+  /** 組織力ダメージに対する strength ダメージの割合 */
+  STRENGTH_DAMAGE_FACTOR: 0.35,
+  RANDOM_MIN: 0.8,
+  RANDOM_MAX: 1.2,
+  /** 海上ルート経由の攻撃力倍率 */
+  SEA_ATTACK_FACTOR: 0.5,
+  /** 海上ルートの移動日数倍率 */
+  SEA_MOVE_MULT: 2,
+  /** 組織力0の防御側の防御力倍率 */
+  ORGLESS_DEFENSE_FACTOR: 0.5,
+  /** 戦闘していない日の組織力回復 */
+  ORG_RECOVERY: 2,
+  /** 戦闘していない日の strength 回復（人的資源を消費） */
+  REINFORCE_PER_DAY: 2,
+  /** 新しく完成した師団の組織力（上限に対する割合） */
+  NEW_DIVISION_ORG_RATIO: 0.5,
+  /** 攻勢で自動攻撃を始める組織力（上限に対する割合） */
+  OFFENSIVE_MIN_ORG_RATIO: 0.7,
+  /** 攻勢で自動攻撃するのは、攻撃力×地形補正が相手の防御見積もりのこの倍以上のとき */
+  OFFENSIVE_MIN_POWER_RATIO: 0.9,
+  /** 宣戦布告から開戦までの日数（国家方針で短縮できる） */
+  WAR_PREP_DAYS: 20,
+  /** 国家方針1つにかかる日数 */
+  FOCUS_DAYS: 35,
+  /** 同盟提案の有効日数 */
+  ALLIANCE_PROPOSAL_EXPIRE_DAYS: 30,
+  /** 占領地（中核でない州）からの人的資源の割合 */
+  OCCUPIED_MANPOWER_FACTOR: 0.3,
+  /** キューの最大長 */
+  MAX_QUEUE: 20,
+  /** 保持するニュースの数 */
+  NEWS_KEEP: 150,
+};
+
+export const LLM_SETTINGS = {
+  /** 作戦部を定期的に呼ぶ間隔（日） */
+  INTERVAL_DAYS: 30,
+  /** 出来事で呼ぶときの最短間隔（日） */
+  MIN_GAP_DAYS: 5,
+  /** タイムアウト（ミリ秒） */
+  TIMEOUT_MS: 25000,
+  /** statement の最大文字数 */
+  STATEMENT_MAX: 80,
+};

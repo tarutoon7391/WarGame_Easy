@@ -1,0 +1,44 @@
+{
+  "focuses": [
+    { "id": "ger_rearm", "country": "GER", "name": "再軍備宣言", "description": "ヴェルサイユ条約の軍備制限を破棄する。軍需工場+3", "x": 0, "y": 0, "requires": [], "effects": { "milFactories": 3 } },
+    { "id": "ger_four_year", "country": "GER", "name": "四カ年計画", "description": "経済を戦争に備えさせる。民需工場+3、工場枠+4", "x": 2, "y": 0, "requires": [], "effects": { "civFactories": 3, "factorySlots": 4 } },
+    { "id": "ger_rhineland", "country": "GER", "name": "ラインラント進駐", "description": "西の国境を固める。防御+5%、フランスへの宣戦準備-10日", "x": 0, "y": 1, "requires": ["ger_rearm"], "effects": { "defensePct": 0.05, "warPrep": [{ "target": "FRA", "days": -10 }] } },
+    { "id": "ger_blitz", "country": "GER", "name": "電撃戦ドクトリン", "description": "機動戦の研究。師団の攻撃+10%", "x": 1, "y": 1, "requires": ["ger_rearm"], "effects": { "attackPct": 0.1 } },
+    { "id": "ger_autobahn", "country": "GER", "name": "帝国アウトバーン", "description": "道路網の整備。建設力+15%", "x": 2, "y": 1, "requires": ["ger_four_year"], "effects": { "constructionPct": 0.15 } },
+    { "id": "ger_west", "country": "GER", "name": "西方攻勢計画", "description": "英仏との戦争計画。攻撃+5%、英仏への宣戦準備-10日", "x": 0, "y": 2, "requires": ["ger_rhineland", "ger_blitz"], "effects": { "attackPct": 0.05, "warPrep": [{ "target": "FRA", "days": -10 }, { "target": "ENG", "days": -10 }] } },
+    { "id": "ger_east", "country": "GER", "name": "東方生存圏", "description": "東への拡大を目指す。人的資源+20%、ソ連への宣戦準備-15日", "x": 1, "y": 2, "requires": ["ger_blitz"], "effects": { "manpowerPct": 0.2, "warPrep": [{ "target": "SOV", "days": -15 }] } },
+    { "id": "ger_total_war", "country": "GER", "name": "総力戦体制", "description": "国全体を戦争に動員する。軍需工場+4、生産力+10%", "x": 2, "y": 2, "requires": ["ger_autobahn"], "effects": { "milFactories": 4, "productionPct": 0.1 } },
+
+    { "id": "sov_fyp", "country": "SOV", "name": "第二次五カ年計画", "description": "計画経済で工業化を進める。民需工場+3、工場枠+4", "x": 0, "y": 0, "requires": [], "effects": { "civFactories": 3, "factorySlots": 4 } },
+    { "id": "sov_army", "country": "SOV", "name": "赤軍の再編", "description": "軍の組織を立て直す。防御+10%", "x": 2, "y": 0, "requires": [], "effects": { "defensePct": 0.1 } },
+    { "id": "sov_heavy", "country": "SOV", "name": "重工業化", "description": "兵器工場を増やす。軍需工場+3", "x": 0, "y": 1, "requires": ["sov_fyp"], "effects": { "milFactories": 3 } },
+    { "id": "sov_siberia", "country": "SOV", "name": "シベリア開発", "description": "東の大地を開く。人的資源+20%、工場枠+3", "x": 1, "y": 1, "requires": ["sov_fyp"], "effects": { "manpowerPct": 0.2, "factorySlots": 3 } },
+    { "id": "sov_deep", "country": "SOV", "name": "縦深攻撃理論", "description": "奥深くまで突破する戦い方。攻撃+10%", "x": 2, "y": 1, "requires": ["sov_army"], "effects": { "attackPct": 0.1 } },
+    { "id": "sov_defend", "country": "SOV", "name": "大祖国の防衛", "description": "国土を守り抜く決意。防御+10%", "x": 3, "y": 1, "requires": ["sov_army"], "effects": { "defensePct": 0.1 } },
+    { "id": "sov_west", "country": "SOV", "name": "勢力圏の拡大", "description": "国境の外へ進む準備。攻撃+5%、ドイツ・日本への宣戦準備-10日", "x": 2, "y": 2, "requires": ["sov_deep"], "effects": { "attackPct": 0.05, "warPrep": [{ "target": "GER", "days": -10 }, { "target": "JAP", "days": -10 }] } },
+
+    { "id": "eng_rearm", "country": "ENG", "name": "再軍備計画", "description": "遅れていた軍備に手をつける。軍需工場+2", "x": 0, "y": 0, "requires": [], "effects": { "milFactories": 2 } },
+    { "id": "eng_empire", "country": "ENG", "name": "帝国の結束", "description": "植民地からの協力を得る。人的資源+20%", "x": 2, "y": 0, "requires": [], "effects": { "manpowerPct": 0.2 } },
+    { "id": "eng_shadow", "country": "ENG", "name": "影の工場計画", "description": "民間工場を兵器生産に回す。民需工場+2、軍需工場+2", "x": 0, "y": 1, "requires": ["eng_rearm"], "effects": { "civFactories": 2, "milFactories": 2 } },
+    { "id": "eng_air", "country": "ENG", "name": "本土防空網", "description": "本土の守りを固める。防御+10%", "x": 1, "y": 1, "requires": ["eng_rearm"], "effects": { "defensePct": 0.1 } },
+    { "id": "eng_far_east", "country": "ENG", "name": "極東防衛強化", "description": "アジアの植民地を守る。防御+5%、人的資源+30000、日本への宣戦準備-10日", "x": 2, "y": 1, "requires": ["eng_empire"], "effects": { "defensePct": 0.05, "manpowerFlat": 30000, "warPrep": [{ "target": "JAP", "days": -10 }] } },
+    { "id": "eng_armor", "country": "ENG", "name": "機甲部隊の創設", "description": "戦車部隊を育てる。攻撃+10%", "x": 0, "y": 2, "requires": ["eng_shadow"], "effects": { "attackPct": 0.1 } },
+    { "id": "eng_entente", "country": "ENG", "name": "英仏協商", "description": "大陸への派兵を準備する。防御+5%、ドイツへの宣戦準備-10日", "x": 1, "y": 2, "requires": ["eng_air"], "effects": { "defensePct": 0.05, "warPrep": [{ "target": "GER", "days": -10 }] } },
+
+    { "id": "fra_maginot", "country": "FRA", "name": "マジノ線の強化", "description": "国境の要塞を固める。防御+15%", "x": 0, "y": 0, "requires": [], "effects": { "defensePct": 0.15 } },
+    { "id": "fra_nationalize", "country": "FRA", "name": "産業の国有化", "description": "軍需産業を国の手に。民需工場+2、軍需工場+2", "x": 2, "y": 0, "requires": [], "effects": { "civFactories": 2, "milFactories": 2 } },
+    { "id": "fra_alliance", "country": "FRA", "name": "英仏同盟の準備", "description": "イギリスと歩調を合わせる。人的資源+20000、ドイツへの宣戦準備-10日", "x": 0, "y": 1, "requires": ["fra_maginot"], "effects": { "manpowerFlat": 20000, "warPrep": [{ "target": "GER", "days": -10 }] } },
+    { "id": "fra_colonial", "country": "FRA", "name": "植民地軍の動員", "description": "植民地から兵を集める。人的資源+20%", "x": 1, "y": 1, "requires": ["fra_nationalize"], "effects": { "manpowerPct": 0.2 } },
+    { "id": "fra_armor", "country": "FRA", "name": "機甲師団の創設", "description": "戦車をまとめて使う。攻撃+10%", "x": 2, "y": 1, "requires": ["fra_nationalize"], "effects": { "attackPct": 0.1 } },
+    { "id": "fra_mobilize", "country": "FRA", "name": "総動員令", "description": "国を挙げて戦う準備。軍需工場+3", "x": 1, "y": 2, "requires": ["fra_colonial"], "effects": { "milFactories": 3 } },
+
+    { "id": "jap_manchuria", "country": "JAP", "name": "満州開発", "description": "満州の資源を使う。民需工場+2、工場枠+3", "x": 0, "y": 0, "requires": [], "effects": { "civFactories": 2, "factorySlots": 3 } },
+    { "id": "jap_army", "country": "JAP", "name": "陸軍の拡張", "description": "師団を増やす準備。軍需工場+2", "x": 2, "y": 0, "requires": [], "effects": { "milFactories": 2 } },
+    { "id": "jap_mobilize", "country": "JAP", "name": "国家総動員法", "description": "国の全てを戦争に回す。人的資源+25%", "x": 0, "y": 1, "requires": ["jap_manchuria"], "effects": { "manpowerPct": 0.25 } },
+    { "id": "jap_north", "country": "JAP", "name": "北進論", "description": "陸軍の主張。ソ連を討つ。攻撃+10%、ソ連への宣戦準備-15日（南進論とは両立しない）", "x": 1, "y": 1, "requires": ["jap_army"], "exclusive": ["jap_south"], "effects": { "attackPct": 0.1, "warPrep": [{ "target": "SOV", "days": -15 }] } },
+    { "id": "jap_landing", "country": "JAP", "name": "上陸作戦研究", "description": "海を越えて攻める技術。海上ルートからの攻撃力+30%", "x": 2, "y": 1, "requires": ["jap_army"], "effects": { "seaAttackPct": 0.3 } },
+    { "id": "jap_south", "country": "JAP", "name": "南進論", "description": "海軍の主張。南方の資源を狙う。海上攻撃+20%、英仏への宣戦準備-15日（北進論とは両立しない）", "x": 3, "y": 1, "requires": ["jap_army"], "exclusive": ["jap_north"], "effects": { "seaAttackPct": 0.2, "warPrep": [{ "target": "ENG", "days": -15 }, { "target": "FRA", "days": -15 }] } },
+    { "id": "jap_tairiku", "country": "JAP", "name": "大陸打通", "description": "戦線を押し広げる。攻撃+5%、軍需工場+2", "x": 2, "y": 2, "requires": [], "requiresAny": ["jap_north", "jap_south"], "effects": { "attackPct": 0.05, "milFactories": 2 } },
+    { "id": "jap_new_order", "country": "JAP", "name": "東亜新秩序", "description": "勢力圏をまとめる。民需工場+3、軍需工場+3", "x": 1, "y": 3, "requires": ["jap_mobilize", "jap_tairiku"], "effects": { "civFactories": 3, "milFactories": 3 } }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "countries": [
+    {
+      "id": "GER",
+      "name": "ドイツ",
+      "color": "#8a8f96",
+      "textColor": "#111111",
+      "summary": "工業力と戦車の国。東西を敵に囲まれる。",
+      "manpowerPool": 150000,
+      "divisions": [
+        { "type": "infantry", "stateId": "ber", "count": 3 },
+        { "type": "tank", "stateId": "ber", "count": 1 },
+        { "type": "infantry", "stateId": "ham", "count": 1 },
+        { "type": "infantry", "stateId": "han", "count": 1 },
+        { "type": "infantry", "stateId": "ruh", "count": 2 },
+        { "type": "tank", "stateId": "ruh", "count": 1 },
+        { "type": "infantry", "stateId": "rhl", "count": 2 },
+        { "type": "infantry", "stateId": "frk", "count": 2 },
+        { "type": "infantry", "stateId": "mun", "count": 2 },
+        { "type": "infantry", "stateId": "dre", "count": 2 },
+        { "type": "infantry", "stateId": "bre", "count": 2 },
+        { "type": "infantry", "stateId": "kon", "count": 2 }
+      ]
+    },
+    {
+      "id": "SOV",
+      "name": "ソ連",
+      "color": "#c0392b",
+      "textColor": "#ffffff",
+      "summary": "広大な国土と人的資源。ヨーロッパと極東の二正面。",
+      "manpowerPool": 200000,
+      "divisions": [
+        { "type": "infantry", "stateId": "mos", "count": 4 },
+        { "type": "tank", "stateId": "mos", "count": 1 },
+        { "type": "infantry", "stateId": "len", "count": 3 },
+        { "type": "infantry", "stateId": "min", "count": 3 },
+        { "type": "infantry", "stateId": "kie", "count": 3 },
+        { "type": "tank", "stateId": "kie", "count": 1 },
+        { "type": "infantry", "stateId": "ode", "count": 2 },
+        { "type": "infantry", "stateId": "kha", "count": 2 },
+        { "type": "infantry", "stateId": "sta", "count": 1 },
+        { "type": "infantry", "stateId": "gor", "count": 1 },
+        { "type": "infantry", "stateId": "sve", "count": 1 },
+        { "type": "infantry", "stateId": "nov", "count": 1 },
+        { "type": "infantry", "stateId": "irk", "count": 1 },
+        { "type": "infantry", "stateId": "chi", "count": 2 },
+        { "type": "infantry", "stateId": "mon", "count": 1 },
+        { "type": "infantry", "stateId": "kab", "count": 2 },
+        { "type": "infantry", "stateId": "vla", "count": 2 }
+      ]
+    },
+    {
+      "id": "ENG",
+      "name": "イギリス",
+      "color": "#9b7448",
+      "textColor": "#ffffff",
+      "summary": "海に守られた本土と世界中の植民地。",
+      "manpowerPool": 100000,
+      "divisions": [
+        { "type": "infantry", "stateId": "lon", "count": 3 },
+        { "type": "infantry", "stateId": "sen", "count": 1 },
+        { "type": "infantry", "stateId": "mid", "count": 1 },
+        { "type": "infantry", "stateId": "nen", "count": 1 },
+        { "type": "infantry", "stateId": "hkg", "count": 1 },
+        { "type": "infantry", "stateId": "mal", "count": 1 },
+        { "type": "infantry", "stateId": "bur", "count": 1 },
+        { "type": "infantry", "stateId": "cal", "count": 1 },
+        { "type": "infantry", "stateId": "del", "count": 2 },
+        { "type": "infantry", "stateId": "bom", "count": 1 }
+      ]
+    },
+    {
+      "id": "FRA",
+      "name": "フランス",
+      "color": "#3d6fd6",
+      "textColor": "#ffffff",
+      "summary": "守りの固い陸軍国。インドシナにも領土。",
+      "manpowerPool": 120000,
+      "divisions": [
+        { "type": "infantry", "stateId": "par", "count": 3 },
+        { "type": "infantry", "stateId": "nor", "count": 3 },
+        { "type": "infantry", "stateId": "lor", "count": 3 },
+        { "type": "infantry", "stateId": "als", "count": 2 },
+        { "type": "infantry", "stateId": "lyo", "count": 1 },
+        { "type": "infantry", "stateId": "mar", "count": 1 },
+        { "type": "infantry", "stateId": "bor", "count": 1 },
+        { "type": "infantry", "stateId": "bri", "count": 1 },
+        { "type": "infantry", "stateId": "hni", "count": 1 },
+        { "type": "infantry", "stateId": "sai", "count": 1 }
+      ]
+    },
+    {
+      "id": "JAP",
+      "name": "日本",
+      "color": "#f2f2f2",
+      "textColor": "#111111",
+      "summary": "島国の軍事国家。北のソ連か、南の植民地か。",
+      "manpowerPool": 120000,
+      "divisions": [
+        { "type": "infantry", "stateId": "tok", "count": 2 },
+        { "type": "infantry", "stateId": "osa", "count": 1 },
+        { "type": "infantry", "stateId": "fuk", "count": 1 },
+        { "type": "infantry", "stateId": "sap", "count": 1 },
+        { "type": "infantry", "stateId": "kar", "count": 1 },
+        { "type": "infantry", "stateId": "kei", "count": 2 },
+        { "type": "infantry", "stateId": "hsi", "count": 3 },
+        { "type": "infantry", "stateId": "muk", "count": 2 },
+        { "type": "infantry", "stateId": "har", "count": 2 },
+        { "type": "infantry", "stateId": "tai", "count": 1 }
+      ]
+    }
+  ]
+}

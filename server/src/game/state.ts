@@ -1,0 +1,121 @@
+// 1936年1月1日の初期状態を作る
+import { BALANCE, COUNTRY_IDS, DEFAULT_SPEED, DIVISION_STATS } from '../../../shared/constants';
+import type { Country, CountryId, Division, GameState, Policy, State } from '../../../shared/types';
+import { loadGameData } from '../data';
+
+export function defaultPolicy(): Policy {
+  return {
+    nextFocusId: null,
+    productionRatio: { infantry: 0.5, tank: 0.1, factories: 0.4 },
+    warTargets: [],
+    allianceProposals: [],
+    allianceResponses: [],
+    statement: '',
+  };
+}
+
+export function createInitialState(opts: {
+  roomId: string;
+  humanCountries: CountryId[];
+  seed?: number;
+}): GameState {
+  const data = loadGameData();
+  const states: Record<string, State> = {};
+  for (const s of data.states) states[s.id] = { ...s };
+
+  const countries = {} as Record<CountryId, Country>;
+  for (const c of data.countries) {
+    const capital = data.states.find((s) => s.owner === c.id && s.isCapital);
+    if (!capital) throw new Error(`${c.id} の首都がありません`);
+    countries[c.id] = {
+      id: c.id,
+      name: c.name,
+      color: c.color,
+      textColor: c.textColor,
+      controller: opts.humanCountries.includes(c.id) ? 'human' : 'ai',
+      capital: capital.id,
+      manpowerPool: c.manpowerPool,
+      productionQueue: [],
+      constructionQueue: [],
+      focusDone: [],
+      currentFocus: null,
+      modifiers: {
+        attack: 0,
+        defense: 0,
+        manpower: 0,
+        production: 0,
+        construction: 0,
+        seaAttack: 0,
+        warPrep: {},
+        warPrepAll: 0,
+      },
+      faction: null,
+      offensives: [],
+      capitulated: false,
+      capitulatedDay: null,
+      policy: defaultPolicy(),
+      policySource: 'default',
+      policyDay: -999,
+    };
+  }
+
+  const state: GameState = {
+    roomId: opts.roomId,
+    day: 0,
+    speed: DEFAULT_SPEED,
+    paused: false,
+    states,
+    edges: data.edges,
+    countries,
+    divisions: {},
+    wars: [],
+    declarations: [],
+    proposals: [],
+    factions: [],
+    battles: [],
+    news: [],
+    nextId: 0,
+    rngState: (opts.seed ?? Math.floor(Math.random() * 2 ** 31)) | 0,
+    gameOver: null,
+  };
+
+  for (const c of data.countries) {
+    for (const d of c.divisions) {
+      for (let i = 0; i < d.count; i++) {
+        spawnDivision(state, c.id, d.type, d.stateId, 1);
+      }
+    }
+  }
+  for (const id of COUNTRY_IDS) {
+    if (!state.countries[id]) throw new Error(`countries.json に ${id} がありません`);
+  }
+  return state;
+}
+
+export function spawnDivision(
+  state: GameState,
+  owner: CountryId,
+  type: Division['type'],
+  stateId: string,
+  orgRatio = BALANCE.NEW_DIVISION_ORG_RATIO,
+): Division {
+  state.nextId += 1;
+  const div: Division = {
+    id: `d${state.nextId}`,
+    owner,
+    type,
+    stateId,
+    strength: 100,
+    org: DIVISION_STATS[type].maxOrg * orgRatio,
+    path: [],
+    moveTo: null,
+    moveDaysLeft: 0,
+    moveDaysTotal: 0,
+    attacking: null,
+    attackBySea: false,
+    front: null,
+    frontStateId: null,
+  };
+  state.divisions[div.id] = div;
+  return div;
+}

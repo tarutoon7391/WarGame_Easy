@@ -1,0 +1,165 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
+import { atWar, buildAdjacency, isFriendly } from '../lib/game';
+import { HelpDialog } from './HelpDialog';
+import { MapView } from './MapView';
+import { NewsFeed } from './NewsFeed';
+import { EndOverlay } from './EndOverlay';
+import { SidePanel, type TabId } from './SidePanel';
+import { TopBar } from './TopBar';
+
+type Props = {
+  staticData: StaticData;
+  view: GameView;
+  me: CountryId;
+  llmMode: 'llm' | 'mock';
+  pending: number;
+  onCommand: (cmd: Command) => void;
+  onSpeed: (seconds: number) => void;
+  onPause: (paused: boolean) => void;
+  onLeave: () => void;
+  pushToast: (text: string, kind?: 'error' | 'info') => void;
+};
+
+export function GameScreen({ staticData, view, me, llmMode, pending, onCommand, onSpeed, onPause, onLeave, pushToast }: Props) {
+  const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
+  const [selectedState, setSelectedState] = useState<string | null>(null);
+  const [selectedDivs, setSelectedDivs] = useState<string[]>([]);
+  const [tab, setTab] = useState<TabId>('state');
+  const [menu, setMenu] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [dismissedEnd, setDismissedEnd] = useState<string | null>(null);
+
+  // 消えた師団・別の州へ行った師団は選択から外す
+  useEffect(() => {
+    setSelectedDivs((ids) => {
+      const next = ids.filter((id) => view.divisions[id] && view.divisions[id].stateId === selectedState);
+      return next.length === ids.length ? ids : next;
+    });
+  }, [view, selectedState]);
+
+  // キー操作
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'SELECT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        onPause(!view.paused);
+      } else if (e.key >= '1' && e.key <= '4') {
+        onSpeed(staticData.speedOptions[Number(e.key) - 1]);
+      } else if (e.key === 'Escape') {
+        setSelectedState(null);
+        setSelectedDivs([]);
+        setMenu(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [view.paused, onPause, onSpeed, staticData.speedOptions]);
+
+  const moveTargets = useMemo(() => {
+    const set = new Set<string>();
+    if (!selectedState || selectedDivs.length === 0) return set;
+    for (const n of adjacency.get(selectedState) ?? []) {
+      const owner = view.states[n.id].owner;
+      if (isFriendly(view, me, owner) || atWar(view, me, owner)) set.add(n.id);
+    }
+    return set;
+  }, [selectedState, selectedDivs, adjacency, view, me]);
+
+  const onStateClick = (id: string) => {
+    if (selectedState && id !== selectedState && selectedDivs.length > 0 && moveTargets.has(id)) {
+      onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
+      const hostile = atWar(view, me, view.states[id].owner);
+      pushToast(`${selectedDivs.length}師団に「${view.states[id].name}」への${hostile ? '攻撃' : '移動'}を命令`, 'info');
+      return;
+    }
+    if (selectedState && id !== selectedState && selectedDivs.length > 0 && (adjacency.get(selectedState) ?? []).some((n) => n.id === id)) {
+      pushToast('戦争中でない国の州には入れません');
+    }
+    setSelectedState(id);
+    setSelectedDivs(
+      Object.values(view.divisions)
+        .filter((d) => d.stateId === id && d.owner === me)
+        .map((d) => d.id),
+    );
+    setTab('state');
+  };
+
+  const myCountry = view.countries[me];
+  const endKind = view.gameOver ? 'over' : myCountry.capitulated ? 'capitulated' : null;
+  const showEnd = endKind !== null && dismissedEnd !== endKind;
+
+  return (
+    <div className="game">
+      <TopBar
+        view={view}
+        me={me}
+        speeds={staticData.speedOptions}
+        llmMode={llmMode}
+        pending={pending}
+        onSpeed={onSpeed}
+        onPause={onPause}
+        onMenu={() => setMenu(true)}
+      />
+      <div className="map-area">
+        <MapView
+          view={view}
+          edges={staticData.edges}
+          me={me}
+          selectedState={selectedState}
+          moveTargets={moveTargets}
+          onStateClick={onStateClick}
+          onBackgroundClick={() => {
+            setSelectedState(null);
+            setSelectedDivs([]);
+          }}
+        />
+      </div>
+      <SidePanel
+        tab={tab}
+        setTab={setTab}
+        view={view}
+        staticData={staticData}
+        me={me}
+        selectedState={selectedState}
+        selectedDivs={selectedDivs}
+        setSelectedDivs={setSelectedDivs}
+        onCommand={onCommand}
+      />
+      <NewsFeed view={view} me={me} />
+
+      {menu && (
+        <div className="modal-back" onClick={() => setMenu(false)}>
+          <div className="modal small" onClick={(e) => e.stopPropagation()}>
+            <div className="menu-title">メニュー</div>
+            <div className="menu-list">
+              <button className="btn" onClick={() => setMenu(false)}>
+                ゲームに戻る
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setMenu(false);
+                  setHelp(true);
+                }}
+              >
+                遊び方
+              </button>
+              <button className="btn danger" onClick={onLeave}>
+                タイトルへ戻る（このゲームは終了）
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {endKind && !showEnd && (
+        <button className="btn primary result-btn" onClick={() => setDismissedEnd(null)}>
+          {view.gameOver ? '結果を見る' : '降伏 — 結果を見る'}
+        </button>
+      )}
+      {showEnd && <EndOverlay view={view} me={me} onClose={() => setDismissedEnd(endKind)} onLeave={onLeave} />}
+    </div>
+  );
+}

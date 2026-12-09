@@ -1,0 +1,50 @@
+import { COUNTRY_IDS } from '../../../shared/constants';
+import { dayToJapanese } from '../../../shared/dates';
+import type { CountryId, GameView } from '../../../shared/types';
+import { victoryPoints } from '../lib/game';
+
+type Props = { view: GameView; me: CountryId; onClose: () => void; onLeave: () => void };
+
+export function EndOverlay({ view, me, onClose, onLeave }: Props) {
+  const over = view.gameOver;
+  const scores = over?.scores ?? Object.fromEntries(COUNTRY_IDS.map((c) => [c, victoryPoints(view, c)]));
+  const ranking = [...COUNTRY_IDS].sort((a, b) => scores[b] - scores[a]);
+  const won = over?.winner === me;
+  const title = over ? (won ? '勝利' : '敗北') : '降伏';
+  const sub = over
+    ? over.reason === 'conquest'
+      ? `${view.countries[over.winner].name}がほかの4か国をすべて降伏させた。`
+      : `${dayToJapanese(over.day)}、勝利点で${view.countries[over.winner].name}の勝利。`
+    : `${view.countries[me].name}は首都を失い降伏した。ゲームの続きは観戦できます。`;
+
+  return (
+    <div className="modal-back">
+      <div className="modal end fade-in">
+        <div className={`end-title ${won ? 'win' : 'lose'}`}>{title}</div>
+        <div className="end-sub">{sub}</div>
+        <table className="score-table">
+          <tbody>
+            {ranking.map((c, i) => (
+              <tr key={c} className={c === me ? 'me' : ''}>
+                <td>{i + 1}</td>
+                <td>
+                  <span className="swatch sm" style={{ background: view.countries[c].color }} /> {view.countries[c].name}
+                  {view.countries[c].capitulated && <span className="muted small">（降伏）</span>}
+                </td>
+                <td className="num">{scores[c]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="modal-foot">
+          <button className="btn" onClick={onClose}>
+            {over ? '地図を見る' : '観戦を続ける'}
+          </button>
+          <button className="btn primary" onClick={onLeave}>
+            タイトルへ
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

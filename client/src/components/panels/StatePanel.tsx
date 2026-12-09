@@ -1,0 +1,173 @@
+import { useState } from 'react';
+import { COUNTRY_IDS, DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
+import type { Command, CountryId, GameView } from '../../../../shared/types';
+import { divisionsIn, divisionStatus, orgRatio, sameFaction } from '../../lib/game';
+import { Bar, Chip, Section } from '../ui';
+
+type Props = {
+  view: GameView;
+  me: CountryId;
+  selectedState: string | null;
+  selectedDivs: string[];
+  setSelectedDivs: (ids: string[]) => void;
+  onCommand: (cmd: Command) => void;
+};
+
+export function StatePanel({ view, me, selectedState, selectedDivs, setSelectedDivs, onCommand }: Props) {
+  const [frontTarget, setFrontTarget] = useState<CountryId | ''>('');
+  if (!selectedState) {
+    return (
+      <div className="empty-hint">
+        <p>地図の州をクリックすると、ここに情報が出ます。</p>
+        <p>自国の師団がいる州を選んでから隣の州をクリックすると、移動・攻撃します。</p>
+        <p>国境への割り当てと攻勢は「軍」タブから。</p>
+      </div>
+    );
+  }
+  const s = view.states[selectedState];
+  const divs = divisionsIn(view, s.id);
+  const mine = divs.filter((d) => d.owner === me).sort((a, b) => (a.type === b.type ? (a.id < b.id ? -1 : 1) : a.type === 'tank' ? -1 : 1));
+  const others = COUNTRY_IDS.filter((c) => c !== me)
+    .map((c) => ({ c, ds: divs.filter((d) => d.owner === c) }))
+    .filter((x) => x.ds.length > 0);
+  const free = s.factorySlots - s.civFactories - s.milFactories - view.countries[me].constructionQueue.filter((q) => q.stateId === s.id).length;
+  const battle = view.battles.find((b) => b.stateId === s.id);
+  const frontOptions = COUNTRY_IDS.filter((c) => c !== me && !view.countries[c].capitulated && !sameFaction(view, me, c));
+  const selectedSet = new Set(selectedDivs);
+
+  const toggle = (id: string) => {
+    setSelectedDivs(selectedSet.has(id) ? selectedDivs.filter((x) => x !== id) : [...selectedDivs, id]);
+  };
+
+  return (
+    <div className="panel">
+      <div className="state-head">
+        <div className="state-name">
+          {s.isCapital && <span className="capital-star">★</span>}
+          {s.name}
+        </div>
+        <Chip view={view} id={s.owner} />
+      </div>
+      {s.owner !== s.core && (
+        <div className="muted small">
+          元は<Chip view={view} id={s.core} />の州（占領地）
+        </div>
+      )}
+      <div className="kv-grid">
+        <span>地形</span>
+        <b>{TERRAIN_NAME[s.terrain]}</b>
+        <span>勝利点</span>
+        <b>{s.victoryPoints}</b>
+        <span>工場</span>
+        <b>
+          民{s.civFactories}・軍{s.milFactories}（枠{s.factorySlots}）
+        </b>
+        <span>人的資源</span>
+        <b>+{s.manpower}/日</b>
+      </div>
+      {s.owner === me && (
+        <div className="row-buttons">
+          <button className="btn" disabled={free <= 0} onClick={() => onCommand({ type: 'build', countryId: me, item: 'civFactory', stateId: s.id })}>
+            ＋民需工場
+          </button>
+          <button className="btn" disabled={free <= 0} onClick={() => onCommand({ type: 'build', countryId: me, item: 'milFactory', stateId: s.id })}>
+            ＋軍需工場
+          </button>
+          <span className="muted small">空き枠 {Math.max(0, free)}</span>
+        </div>
+      )}
+
+      {battle && (
+        <Section title="戦闘中">
+          <div className="battle-box">
+            <div>
+              攻撃 {battle.attackers.map((c) => view.countries[c].name).join('・')} {battle.attackerDivisions}師団
+              <Bar value={battle.attackerOrg} color="#d0473a" title="攻撃側の組織力" />
+            </div>
+            <div>
+              防御 {battle.defenders.map((c) => view.countries[c].name).join('・')} {battle.defenderDivisions}師団
+              <Bar value={battle.defenderOrg} color="#4c8fd6" title="防御側の組織力" />
+            </div>
+          </div>
+        </Section>
+      )}
+
+      <Section
+        title={`自国の師団 ${mine.length}`}
+        right={
+          mine.length > 0 && (
+            <span className="head-actions">
+              <button className="link" onClick={() => setSelectedDivs(mine.map((d) => d.id))}>
+                全選択
+              </button>
+              <button className="link" onClick={() => setSelectedDivs([])}>
+                解除
+              </button>
+            </span>
+          )
+        }
+      >
+        {mine.length === 0 ? (
+          <div className="muted small">この州に自国の師団はいません。</div>
+        ) : (
+          <>
+            <div className="div-list">
+              {mine.map((d) => (
+                <label key={d.id} className={`div-row ${selectedSet.has(d.id) ? 'on' : ''}`}>
+                  <input type="checkbox" checked={selectedSet.has(d.id)} onChange={() => toggle(d.id)} />
+                  <span className={`div-type ${d.type}`}>{DIVISION_STATS[d.type].name}</span>
+                  <span className="div-bars">
+                    <Bar value={d.strength / 100} color="#4caf7a" title={`戦力 ${Math.round(d.strength)}`} />
+                    <Bar value={orgRatio(d)} color="#d9a441" title={`組織力 ${d.org.toFixed(1)}`} />
+                  </span>
+                  <span className="div-status">{divisionStatus(view, d)}</span>
+                </label>
+              ))}
+            </div>
+            <div className="hint">選択中 {selectedDivs.length} 師団 → 隣の州をクリックで移動・攻撃</div>
+            <div className="row-buttons">
+              <select value={frontTarget} onChange={(e) => setFrontTarget(e.target.value as CountryId)}>
+                <option value="">国境を選ぶ…</option>
+                {frontOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {view.countries[c].name}との国境
+                  </option>
+                ))}
+              </select>
+              <button
+                className="btn"
+                disabled={!frontTarget || selectedDivs.length === 0}
+                onClick={() => frontTarget && onCommand({ type: 'assignFront', countryId: me, divisionIds: selectedDivs, targetCountryId: frontTarget })}
+              >
+                割り当て
+              </button>
+              <button
+                className="btn"
+                disabled={selectedDivs.length === 0}
+                onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: selectedDivs, targetCountryId: me })}
+              >
+                解除
+              </button>
+            </div>
+          </>
+        )}
+      </Section>
+
+      {others.length > 0 && (
+        <Section title="他国の師団">
+          {others.map(({ c, ds }) => (
+            <div key={c} className="other-row">
+              <Chip view={view} id={c} />
+              <span>
+                歩兵{ds.filter((d) => d.type === 'infantry').length}・戦車{ds.filter((d) => d.type === 'tank').length}
+              </span>
+              <span className="muted small">
+                戦力{Math.round(ds.reduce((a, d) => a + d.strength, 0) / ds.length)}％
+              </span>
+            </div>
+          ))}
+        </Section>
+      )}
+    </div>
+  );
+}

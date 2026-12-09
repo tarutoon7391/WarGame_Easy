@@ -1,0 +1,217 @@
+// 戦線（国境への割り当て）と攻勢。HOI4らしさの中心
+import { BALANCE, DIVISION_STATS, TERRAIN_FACTOR } from '../../../shared/constants';
+import type { CountryId, Division, Edge, GameState } from '../../../shared/types';
+import { distancesFrom, findPath, legDays, neighbors } from './graph';
+import { atWar, isFriendly, maxOrg } from './helpers';
+
+/** country から見た target との国境の州（自国か同盟国の州で、target の州に隣接） */
+export function borderStates(state: GameState, country: CountryId, target: CountryId): string[] {
+  const out: string[] = [];
+  for (const s of Object.values(state.states)) {
+    if (!isFriendly(state, country, s.owner)) continue;
+    if (neighbors(state, s.id).some((n) => state.states[n.id].owner === target)) out.push(s.id);
+  }
+  return out.sort();
+}
+
+function isIdle(d: Division): boolean {
+  return !d.moveTo && !d.attacking && d.path.length === 0;
+}
+
+/** 前線の割り当てに従って師団を国境の州へ振り分け、移動させる */
+export function planFronts(state: GameState): void {
+  const groups = new Map<string, Division[]>();
+  for (const d of Object.values(state.divisions)) {
+    if (!d.front) continue;
+    const target = state.countries[d.front];
+    if (target.capitulated || isFriendly(state, d.owner, d.front)) {
+      d.front = null;
+      d.frontStateId = null;
+      continue;
+    }
+    const key = `${d.owner}>${d.front}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(d);
+  }
+
+  for (const [key, divs] of groups) {
+    const [owner, target] = key.split('>') as [CountryId, CountryId];
+    const border = borderStates(state, owner, target);
+    if (border.length === 0) {
+      for (const d of divs) d.frontStateId = null;
+      continue;
+    }
+    distribute(state, owner, target, border, divs);
+    for (const d of divs) routeTo(state, d, d.frontStateId);
+  }
+}
+
+function distribute(state: GameState, owner: CountryId, target: CountryId, border: string[], divs: Division[]): void {
+  // 重み：敵師団が近い州・自国の州ほど多く置く
+  const weights = border.map((sid) => {
+    let enemyNear = 0;
+    for (const n of neighbors(state, sid)) {
+      if (state.states[n.id].owner !== target) continue;
+      for (const e of Object.values(state.divisions)) if (e.stateId === n.id && e.owner === target) enemyNear++;
+    }
+    return 1 + enemyNear * 0.25 + (state.states[sid].owner === owner ? 0.5 : 0);
+  });
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  const n = divs.length;
+  // 最大剰余法で各州の人数を決める
+  const raw = weights.map((w) => (w / totalW) * n);
+  const desired = raw.map(Math.floor);
+  let rest = n - desired.reduce((a, b) => a + b, 0);
+  const order = raw.map((r, i) => ({ i, frac: r - Math.floor(r) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (let k = 0; k < rest; k++) desired[order[k % order.length].i]++;
+  rest = 0;
+
+  const want = new Map(border.map((sid, i) => [sid, desired[i]]));
+  const unassigned: Division[] = [];
+  const sorted = [...divs].sort((a, b) => (a.id < b.id ? -1 : 1));
+  // 今の配置を保てるものは保つ（ぶれを防ぐ）
+  for (const d of sorted) {
+    const sid = d.frontStateId;
+    if (sid && want.has(sid) && want.get(sid)! > 0) {
+      want.set(sid, want.get(sid)! - 1);
+    } else {
+      d.frontStateId = null;
+      unassigned.push(d);
+    }
+  }
+  if (unassigned.length === 0) return;
+  const passable = (sid: string) => isFriendly(state, owner, state.states[sid].owner);
+  for (const d of unassigned) {
+    const dist = distancesFrom(state, d.stateId, d.type, passable);
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const [sid, left] of want) {
+      if (left <= 0) continue;
+      const dd = dist.get(sid) ?? Infinity;
+      if (dd < bestD) {
+        bestD = dd;
+        best = sid;
+      }
+    }
+    if (!best) {
+      // 届く州がない場合でも一番空きがある州を記録しておく
+      best = [...want.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    }
+    d.frontStateId = best;
+    want.set(best, want.get(best)! - 1);
+  }
+}
+
+/** 味方の州だけを通って目的の州へ向かわせる */
+export function routeTo(state: GameState, d: Division, to: string | null): void {
+  if (!to || d.attacking) return;
+  // 敵の州へ攻め込む途中なら邪魔しない
+  if (d.moveTo && !isFriendly(state, d.owner, state.states[d.moveTo].owner)) return;
+  if (d.stateId === to) {
+    if (d.moveTo) {
+      // 別の味方の州へ向かっていたなら止める
+      d.moveTo = null;
+      d.moveDaysLeft = 0;
+      d.path = [];
+    }
+    return;
+  }
+  const finalDest = d.path.length ? d.path[d.path.length - 1] : d.moveTo;
+  if (finalDest === to) return; // すでに向かっている
+  if (d.moveTo) {
+    // 移動中の区間は最後まで行ってから向きを変える
+    const p = findPath(state, d.moveTo, to, d.type, (sid) => isFriendly(state, d.owner, state.states[sid].owner));
+    d.path = p ?? [];
+    return;
+  }
+  const p = findPath(state, d.stateId, to, d.type, (sid) => isFriendly(state, d.owner, state.states[sid].owner));
+  if (!p || p.length === 0) return;
+  startLeg(state, d, p[0]);
+  d.path = p.slice(1);
+}
+
+export function startLeg(state: GameState, d: Division, next: string): void {
+  const edge = neighbors(state, d.stateId).find((n) => n.id === next)?.edge;
+  if (!edge) {
+    d.moveTo = null;
+    d.path = [];
+    return;
+  }
+  d.moveTo = next;
+  d.moveDaysTotal = legDays(d.type, edge);
+  d.moveDaysLeft = d.moveDaysTotal;
+}
+
+/** 防御力の見積もり（AIと攻勢の目標選びに使う） */
+export function defenseEstimate(state: GameState, stateId: string, attacker: CountryId): number {
+  let sum = 0;
+  for (const d of Object.values(state.divisions)) {
+    if (d.stateId !== stateId || !atWar(state, attacker, d.owner)) continue;
+    sum += DIVISION_STATS[d.type].defense * (d.strength / 100) * (0.3 + (0.7 * d.org) / maxOrg(d));
+  }
+  return sum;
+}
+
+/**
+ * 攻勢ONの国境で、準備のできた師団を隣の敵州へ自動で攻め込ませる。
+ * 複数の州から同じ敵州に攻められる場合はまとめ、勝てる見込みの高い州から順に攻める。
+ */
+export function runOffensives(state: GameState): void {
+  const groups = new Map<string, Division[]>();
+  for (const d of Object.values(state.divisions)) {
+    if (!d.front || !isIdle(d)) continue;
+    const country = state.countries[d.owner];
+    if (!country.offensives.includes(d.front)) continue;
+    if (!atWar(state, d.owner, d.front)) continue;
+    if (d.stateId !== d.frontStateId) continue;
+    if (d.org < maxOrg(d) * BALANCE.OFFENSIVE_MIN_ORG_RATIO) continue;
+    const key = `${d.owner}>${d.front}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(d);
+  }
+  for (const [key, ready] of groups) {
+    const [owner, target] = key.split('>') as [CountryId, CountryId];
+    const seaMod = Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + state.countries[owner].modifiers.seaAttack));
+    // 攻められる敵州と、そこに届く師団
+    const options = new Map<string, { div: Division; edge: Edge }[]>();
+    for (const d of ready) {
+      for (const n of neighbors(state, d.stateId)) {
+        if (state.states[n.id].owner !== target) continue;
+        if (!options.has(n.id)) options.set(n.id, []);
+        options.get(n.id)!.push({ div: d, edge: n.edge });
+      }
+    }
+    const evaluated = [...options.entries()].map(([sid, list]) => {
+      const def = defenseEstimate(state, sid, owner);
+      const terrain = TERRAIN_FACTOR[state.states[sid].terrain];
+      const power = list.reduce((s, x) => s + attackEstimate(state, x.div) * (x.edge.sea ? seaMod : 1), 0);
+      return { sid, list, def, terrain, odds: (power * terrain + 0.01) / (def + 0.01) };
+    });
+    // 空の州 → 勝ち目の大きい州 → 勝利点の多い州 の順
+    evaluated.sort((a, b) => b.odds - a.odds || state.states[b.sid].victoryPoints - state.states[a.sid].victoryPoints || (a.sid < b.sid ? -1 : 1));
+    const used = new Set<string>();
+    for (const opt of evaluated) {
+      const avail = opt.list.filter((x) => !used.has(x.div.id));
+      if (avail.length === 0) continue;
+      if (opt.def > 0) {
+        const power = avail.reduce((s, x) => s + attackEstimate(state, x.div) * (x.edge.sea ? seaMod : 1), 0);
+        const already = Object.values(state.divisions)
+          .filter((x) => x.attacking === opt.sid && isFriendly(state, owner, x.owner))
+          .reduce((s, d) => s + attackEstimate(state, d), 0);
+        // 勝ち目のない攻撃はしない
+        if ((power + already) * opt.terrain < opt.def * BALANCE.OFFENSIVE_MIN_POWER_RATIO) continue;
+      }
+      for (const x of avail) {
+        used.add(x.div.id);
+        x.div.moveTo = opt.sid;
+        x.div.moveDaysTotal = legDays(x.div.type, x.edge);
+        x.div.moveDaysLeft = x.div.moveDaysTotal;
+        x.div.path = [];
+      }
+    }
+  }
+}
+
+function attackEstimate(state: GameState, d: Division): number {
+  return DIVISION_STATS[d.type].attack * (d.strength / 100) * (1 + state.countries[d.owner].modifiers.attack);
+}

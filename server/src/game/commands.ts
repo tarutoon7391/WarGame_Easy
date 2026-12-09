@@ -1,0 +1,241 @@
+// 命令の検証と実行。人間もAIも同じ関数を通る（送り主は区別しない）
+import { BALANCE, DIVISION_STATS, FACTORY_COST } from '../../../shared/constants';
+import type { Command, CountryId, Division, GameState } from '../../../shared/types';
+import { getFocus } from '../data';
+import { beginDeclaration, canAlly, formAlliance, proposeAlliance } from './diplomacy';
+import type { TickContext } from './events';
+import { findEdge, legDays } from './graph';
+import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
+
+/** 命令キューをまとめて処理する（tick の最初に呼ぶ） */
+export function processCommands(state: GameState, ctx: TickContext, queue: Command[]): void {
+  for (const cmd of queue) {
+    let reason: string | null;
+    try {
+      reason = applyCommand(state, ctx, cmd);
+    } catch (err) {
+      reason = '命令の処理中にエラーが起きました';
+      console.error('[command]', err);
+    }
+    if (reason) ctx.rejected.push({ command: cmd, reason });
+  }
+}
+
+/** 命令を検証して実行する。不正なら理由を返して何もしない */
+export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): string | null {
+  if (!cmd || typeof cmd !== 'object' || !isCountryId((cmd as Command).countryId)) return '命令の形が正しくありません';
+  const country = state.countries[cmd.countryId];
+  if (country.capitulated) return '降伏した国は命令できません';
+  if (state.gameOver) return 'ゲームは終了しています';
+
+  switch (cmd.type) {
+    case 'move':
+      return applyMove(state, cmd);
+    case 'assignFront':
+      return applyAssignFront(state, cmd);
+    case 'setOffensive': {
+      if (!isCountryId(cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
+      const set = new Set(country.offensives);
+      if (cmd.on) set.add(cmd.targetCountryId);
+      else set.delete(cmd.targetCountryId);
+      country.offensives = [...set];
+      return null;
+    }
+    case 'build':
+      return applyBuild(state, cmd);
+    case 'cancelBuild': {
+      const before = country.productionQueue.length + country.constructionQueue.length;
+      country.productionQueue = country.productionQueue.filter((q) => q.id !== cmd.queueItemId);
+      country.constructionQueue = country.constructionQueue.filter((q) => q.id !== cmd.queueItemId);
+      return before === country.productionQueue.length + country.constructionQueue.length ? 'その項目はありません' : null;
+    }
+    case 'startFocus': {
+      const reason = canStartFocus(state, cmd.countryId, cmd.focusId);
+      if (reason) return reason;
+      country.currentFocus = { id: cmd.focusId, daysLeft: BALANCE.FOCUS_DAYS };
+      return null;
+    }
+    case 'declareWar': {
+      const t = cmd.targetCountryId;
+      if (!isCountryId(t) || t === cmd.countryId) return '相手国が正しくありません';
+      if (state.countries[t].capitulated) return '相手はすでに降伏しています';
+      if (atWar(state, cmd.countryId, t)) return 'すでに戦争中です';
+      if (sameFaction(state, cmd.countryId, t)) return '同盟国には宣戦できません';
+      if (state.declarations.some((d) => d.from === cmd.countryId && d.to === t)) return 'すでに宣戦布告を通告しています';
+      beginDeclaration(state, ctx, cmd.countryId, t);
+      return null;
+    }
+    case 'proposeAlliance': {
+      const t = cmd.targetCountryId;
+      if (!isCountryId(t)) return '相手国が正しくありません';
+      const reason = canAlly(state, cmd.countryId, t);
+      if (reason) return reason;
+      if (state.proposals.some((p) => (p.from === cmd.countryId && p.to === t) || (p.from === t && p.to === cmd.countryId))) {
+        return 'すでに同盟の提案が出ています';
+      }
+      proposeAlliance(state, ctx, cmd.countryId, t);
+      return null;
+    }
+    case 'respondAlliance': {
+      const from = cmd.fromCountryId;
+      const idx = state.proposals.findIndex((p) => p.from === from && p.to === cmd.countryId);
+      if (idx < 0) return 'その同盟提案はありません';
+      state.proposals.splice(idx, 1);
+      if (!cmd.accept) {
+        addNews(state, 'alliance', `${country.name}は${countryName(state, from)}の同盟提案を断った。`, [from, cmd.countryId]);
+        return null;
+      }
+      const reason = canAlly(state, from, cmd.countryId);
+      if (reason) return reason;
+      formAlliance(state, ctx, from, cmd.countryId);
+      return null;
+    }
+    default:
+      return '知らない命令です';
+  }
+}
+
+function ownDivisions(state: GameState, countryId: CountryId, ids: unknown): Division[] {
+  if (!Array.isArray(ids)) return [];
+  const out: Division[] = [];
+  for (const id of ids) {
+    const d = typeof id === 'string' ? state.divisions[id] : undefined;
+    if (d && d.owner === countryId) out.push(d);
+  }
+  return out;
+}
+
+/** 隣の州への移動（敵の州なら攻撃）。他国の師団・隣でない州は破棄 */
+function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): string | null {
+  const target = state.states[cmd.toStateId];
+  if (!target) return '移動先の州がありません';
+  const divs = ownDivisions(state, cmd.countryId, cmd.divisionIds);
+  if (divs.length === 0) return '自国の師団が指定されていません';
+  const owner = target.owner;
+  const friendly = isFriendly(state, cmd.countryId, owner);
+  if (!friendly && !atWar(state, cmd.countryId, owner)) return '戦争中でない国の州には入れません';
+
+  let moved = 0;
+  for (const d of divs) {
+    // 手動の移動は国境の割り当てを外す
+    d.front = null;
+    d.frontStateId = null;
+    if (d.stateId === cmd.toStateId) {
+      // その場にとどまる（移動・攻撃の取り消し）
+      stopDivision(d);
+      moved++;
+      continue;
+    }
+    const edge = findEdge(state, d.stateId, cmd.toStateId);
+    if (!edge) continue; // 隣接していない師団は動かさない
+    stopDivision(d);
+    d.moveTo = cmd.toStateId;
+    d.moveDaysTotal = legDays(d.type, edge);
+    d.moveDaysLeft = d.moveDaysTotal;
+    moved++;
+  }
+  return moved > 0 ? null : '隣接していない州には移動できません';
+}
+
+export function stopDivision(d: Division): void {
+  d.path = [];
+  d.moveTo = null;
+  d.moveDaysLeft = 0;
+  d.moveDaysTotal = 0;
+  d.attacking = null;
+  d.attackBySea = false;
+}
+
+function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assignFront' }>): string | null {
+  const divs = ownDivisions(state, cmd.countryId, cmd.divisionIds);
+  if (divs.length === 0) return '自国の師団が指定されていません';
+  const t = cmd.targetCountryId;
+  if (!isCountryId(t)) return '相手国が正しくありません';
+  if (t === cmd.countryId) {
+    for (const d of divs) {
+      d.front = null;
+      d.frontStateId = null;
+    }
+    return null;
+  }
+  if (state.countries[t].capitulated) return '相手はすでに降伏しています';
+  if (sameFaction(state, cmd.countryId, t)) return '同盟国との国境には割り当てられません';
+  for (const d of divs) {
+    if (d.front !== t) {
+      d.front = t;
+      d.frontStateId = null;
+    }
+  }
+  return null;
+}
+
+/** 州に建てられる残りの枠（キューに入っている分も引く） */
+export function freeSlots(state: GameState, countryId: CountryId, stateId: string): number {
+  const s = state.states[stateId];
+  if (!s || s.owner !== countryId) return 0;
+  const queued = state.countries[countryId].constructionQueue.filter((q) => q.stateId === stateId).length;
+  return s.factorySlots - s.civFactories - s.milFactories - queued;
+}
+
+/** 工場を建てる州を自動で選ぶ（中核州で空きが多い順） */
+export function pickFactoryState(state: GameState, countryId: CountryId): string | null {
+  let best: string | null = null;
+  let bestScore = -Infinity;
+  for (const s of Object.values(state.states)) {
+    if (s.owner !== countryId) continue;
+    const free = freeSlots(state, countryId, s.id);
+    if (free <= 0) continue;
+    const score = free + (s.core === countryId ? 100 : 0) + (s.isCapital ? 5 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = s.id;
+    }
+  }
+  return best;
+}
+
+function applyBuild(state: GameState, cmd: Extract<Command, { type: 'build' }>): string | null {
+  const country = state.countries[cmd.countryId];
+  if (cmd.item === 'infantry' || cmd.item === 'tank') {
+    if (country.productionQueue.length >= BALANCE.MAX_QUEUE) return '生産キューがいっぱいです';
+    country.productionQueue.push({
+      id: newId(state, 'p'),
+      item: cmd.item,
+      progress: 0,
+      cost: DIVISION_STATS[cmd.item].cost,
+    });
+    return null;
+  }
+  if (cmd.item === 'civFactory' || cmd.item === 'milFactory') {
+    if (country.constructionQueue.length >= BALANCE.MAX_QUEUE) return '建設キューがいっぱいです';
+    const stateId = cmd.stateId ?? pickFactoryState(state, cmd.countryId);
+    if (!stateId) return '工場を建てる空き枠がありません';
+    const s = state.states[stateId];
+    if (!s) return '州がありません';
+    if (s.owner !== cmd.countryId) return '自国の州ではありません';
+    if (freeSlots(state, cmd.countryId, stateId) <= 0) return 'この州には空き枠がありません';
+    country.constructionQueue.push({
+      id: newId(state, 'c'),
+      item: cmd.item,
+      stateId,
+      progress: 0,
+      cost: FACTORY_COST,
+    });
+    return null;
+  }
+  return '作れないものです';
+}
+
+export function canStartFocus(state: GameState, countryId: CountryId, focusId: string): string | null {
+  const country = state.countries[countryId];
+  const f = getFocus(focusId);
+  if (!f || f.country !== countryId) return 'その国家方針はありません';
+  if (country.currentFocus) return '別の国家方針を進めています';
+  if (country.focusDone.includes(focusId)) return 'すでに完了しています';
+  if (!f.requires.every((r) => country.focusDone.includes(r))) return '前提の国家方針が終わっていません';
+  if (f.requiresAny && f.requiresAny.length && !f.requiresAny.some((r) => country.focusDone.includes(r))) {
+    return '前提の国家方針が終わっていません';
+  }
+  if (f.exclusive && f.exclusive.some((x) => country.focusDone.includes(x))) return '両立しない国家方針を選んでいます';
+  return null;
+}

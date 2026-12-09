@@ -1,0 +1,131 @@
+import { DIVISION_STATS, FACTORY_COST } from '../../../../shared/constants';
+import type { BuildItem, Command, CountryId, GameView } from '../../../../shared/types';
+import { dailyManpower, factoryTotals, formatManpower } from '../../lib/game';
+import { Bar, Section } from '../ui';
+
+type Props = {
+  view: GameView;
+  me: CountryId;
+  onCommand: (cmd: Command) => void;
+};
+
+const ITEM_NAME: Record<BuildItem, string> = {
+  infantry: '歩兵師団',
+  tank: '戦車師団',
+  civFactory: '民需工場',
+  milFactory: '軍需工場',
+};
+
+export function ProductionPanel({ view, me, onCommand }: Props) {
+  const c = view.countries[me];
+  const f = factoryTotals(view, me);
+  const cp = f.civ * (1 + c.modifiers.construction);
+  const pp = f.mil * (1 + c.modifiers.production);
+  const build = (item: BuildItem, n = 1) => {
+    for (let i = 0; i < n; i++) onCommand({ type: 'build', countryId: me, item });
+  };
+
+  return (
+    <div className="panel">
+      <div className="kv-grid">
+        <span>建設力</span>
+        <b>{cp.toFixed(1)}/日</b>
+        <span>生産力</span>
+        <b>{pp.toFixed(1)}/日</b>
+        <span>人的資源</span>
+        <b>
+          {formatManpower(c.manpowerPool)}（+{Math.round(dailyManpower(view, me))}/日）
+        </b>
+      </div>
+
+      <Section title="師団の生産（軍需工場）">
+        <div className="build-grid">
+          <button className="btn" onClick={() => build('infantry')}>
+            ＋歩兵
+            <small>
+              {DIVISION_STATS.infantry.cost}・{formatManpower(DIVISION_STATS.infantry.manpower)}人
+            </small>
+          </button>
+          <button className="btn" onClick={() => build('infantry', 5)}>
+            ＋歩兵×5
+          </button>
+          <button className="btn" onClick={() => build('tank')}>
+            ＋戦車
+            <small>
+              {DIVISION_STATS.tank.cost}・{formatManpower(DIVISION_STATS.tank.manpower)}人
+            </small>
+          </button>
+          <button className="btn" onClick={() => build('tank', 3)}>
+            ＋戦車×3
+          </button>
+        </div>
+        <QueueList
+          empty="生産キューは空です。軍需工場が遊んでいます。"
+          items={c.productionQueue.map((q) => ({
+            id: q.id,
+            name: ITEM_NAME[q.item],
+            progress: q.progress / q.cost,
+            note:
+              q.progress >= q.cost - 1e-6
+                ? c.manpowerPool < DIVISION_STATS[q.item].manpower
+                  ? '人的資源待ち'
+                  : '完成'
+                : `${Math.round(q.progress)}/${q.cost}`,
+          }))}
+          onCancel={(id) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id })}
+        />
+        <div className="hint">完成した師団は首都に出ます。人的資源は既存の師団の補充が優先です。</div>
+      </Section>
+
+      <Section title="工場の建設（民需工場）">
+        <div className="build-grid">
+          <button className="btn" onClick={() => build('civFactory')}>
+            ＋民需工場
+            <small>{FACTORY_COST}</small>
+          </button>
+          <button className="btn" onClick={() => build('milFactory')}>
+            ＋軍需工場
+            <small>{FACTORY_COST}</small>
+          </button>
+        </div>
+        <QueueList
+          empty="建設キューは空です。"
+          items={c.constructionQueue.map((q) => ({
+            id: q.id,
+            name: `${ITEM_NAME[q.item]}（${view.states[q.stateId]?.name ?? '?'}）`,
+            progress: q.progress / q.cost,
+            note: `${Math.round(q.progress)}/${q.cost}`,
+          }))}
+          onCancel={(id) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id })}
+        />
+        <div className="hint">州を選ばずに追加すると、空き枠の多い自国の州に建てます。</div>
+      </Section>
+    </div>
+  );
+}
+
+function QueueList({
+  items,
+  empty,
+  onCancel,
+}: {
+  items: { id: string; name: string; progress: number; note: string }[];
+  empty: string;
+  onCancel: (id: string) => void;
+}) {
+  if (items.length === 0) return <div className="muted small queue-empty">{empty}</div>;
+  return (
+    <div className="queue">
+      {items.map((q) => (
+        <div key={q.id} className="queue-row">
+          <span className="queue-name">{q.name}</span>
+          <Bar value={q.progress} color="#d9a441" />
+          <span className="muted small queue-note">{q.note}</span>
+          <button className="link danger" onClick={() => onCancel(q.id)} title="取り消し">
+            ✕
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}

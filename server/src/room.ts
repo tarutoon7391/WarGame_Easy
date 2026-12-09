@@ -1,0 +1,136 @@
+// ルーム = 1つのゲーム。Phase 1 は人間1人＋AI4か国だが、構造は複数人に広げられる形にしてある
+import { COUNTRY_IDS, SPEED_OPTIONS } from '../../shared/constants';
+import type { Command, CountryId, GameState } from '../../shared/types';
+import { newFieldMemory, runFieldAI, type FieldMemory } from './ai/field';
+import type { LlmConfig } from './ai/llm';
+import { GeneralStaff } from './ai/staff';
+import { processCommands } from './game/commands';
+import { newContext, type RejectedCommand, type TickContext } from './game/events';
+import { createInitialState } from './game/state';
+import { runDay } from './game/tick';
+
+export type RoomOptions = {
+  id: string;
+  humanCountries: CountryId[];
+  seed?: number;
+  llm: LlmConfig | null;
+  /** テスト用：1日のミリ秒を固定する */
+  msPerDayOverride?: number;
+  onUpdate?: (room: Room) => void;
+  onRejected?: (room: Room, rejected: RejectedCommand[]) => void;
+};
+
+export class Room {
+  readonly id: string;
+  readonly state: GameState;
+  readonly staff: GeneralStaff;
+  readonly createdAt = Date.now();
+  lastSeen = Date.now();
+  private queue: Command[] = [];
+  private timer: NodeJS.Timeout | null = null;
+  private pausedFlush: NodeJS.Timeout | null = null;
+  private fieldMemory: Record<CountryId, FieldMemory>;
+  private disposed = false;
+
+  constructor(private readonly opts: RoomOptions) {
+    this.id = opts.id;
+    this.state = createInitialState({ roomId: opts.id, humanCountries: opts.humanCountries, seed: opts.seed });
+    this.fieldMemory = Object.fromEntries(COUNTRY_IDS.map((id) => [id, newFieldMemory()])) as Record<CountryId, FieldMemory>;
+    this.staff = new GeneralStaff(() => this.state, opts.llm);
+  }
+
+  /** ゲーム開始（AIの初期方針を入れ、時計を動かす） */
+  start(autoRun = true): void {
+    this.staff.start();
+    this.collectAiCommands();
+    if (autoRun) this.schedule();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.staff.dispose();
+    if (this.timer) clearTimeout(this.timer);
+    if (this.pausedFlush) clearTimeout(this.pausedFlush);
+    this.timer = null;
+  }
+
+  /** 人間もAIも、ここに命令を入れるだけ */
+  enqueue(cmd: Command): void {
+    this.queue.push(cmd);
+    // 一時停止中は命令だけすぐ処理する（時間は進めない）
+    if (this.state.paused && !this.pausedFlush) {
+      this.pausedFlush = setTimeout(() => {
+        this.pausedFlush = null;
+        this.flushWhilePaused();
+      }, 30);
+    }
+  }
+
+  setSpeed(seconds: number): void {
+    if (!SPEED_OPTIONS.includes(seconds)) return;
+    this.state.speed = seconds;
+    this.schedule();
+    this.opts.onUpdate?.(this);
+  }
+
+  setPaused(paused: boolean): void {
+    if (this.state.gameOver) paused = true;
+    this.state.paused = paused;
+    if (paused) this.flushWhilePaused();
+    this.schedule();
+    this.opts.onUpdate?.(this);
+  }
+
+  private msPerDay(): number {
+    return this.opts.msPerDayOverride ?? this.state.speed * 1000;
+  }
+
+  private schedule(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.disposed || this.state.paused || this.state.gameOver) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.step();
+      this.schedule();
+    }, this.msPerDay());
+  }
+
+  /** 1日進める */
+  step(): TickContext {
+    const ctx = newContext();
+    const queue = this.queue;
+    this.queue = [];
+    runDay(this.state, ctx, queue);
+    this.staff.onDay(ctx.events);
+    this.collectAiCommands();
+    if (ctx.rejected.length) this.opts.onRejected?.(this, ctx.rejected);
+    this.opts.onUpdate?.(this);
+    return ctx;
+  }
+
+  /** テスト・シミュレーション用：時計を使わずに n 日進める */
+  runDays(n: number): void {
+    for (let i = 0; i < n && !this.state.gameOver; i++) this.step();
+  }
+
+  private flushWhilePaused(): void {
+    if (this.disposed || this.queue.length === 0) return;
+    const ctx = newContext();
+    const queue = this.queue;
+    this.queue = [];
+    processCommands(this.state, ctx, queue);
+    this.staff.onDay(ctx.events);
+    if (ctx.rejected.length) this.opts.onRejected?.(this, ctx.rejected);
+    this.opts.onUpdate?.(this);
+  }
+
+  /** AI現場層が翌日の命令を作ってキューに入れる */
+  private collectAiCommands(): void {
+    for (const id of COUNTRY_IDS) {
+      const c = this.state.countries[id];
+      if (c.controller !== 'ai' || c.capitulated) continue;
+      for (const cmd of runFieldAI(this.state, id, this.fieldMemory[id])) this.queue.push(cmd);
+    }
+  }
+}

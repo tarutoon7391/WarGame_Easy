@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { BALANCE, COUNTRY_IDS, END_DAY } from '../shared/constants';
+import { applyCommand } from '../server/src/game/commands';
+import { captureState, capitulate, checkCapitulations, formAlliance, startWar } from '../server/src/game/diplomacy';
+import { newContext } from '../server/src/game/events';
+import { atWar } from '../server/src/game/helpers';
+import { advance, quietState } from './helpers';
+
+test('宣戦布告は準備日数のあとに開戦する', () => {
+  const state = quietState();
+  advance(state, 1, [{ type: 'declareWar', countryId: 'GER', targetCountryId: 'FRA' }]);
+  assert.equal(state.declarations.length, 1);
+  assert.equal(atWar(state, 'GER', 'FRA'), false);
+  advance(state, BALANCE.WAR_PREP_DAYS + 1);
+  assert.equal(atWar(state, 'GER', 'FRA'), true);
+  assert.equal(state.declarations.length, 0);
+});
+
+test('同盟は提案→受諾で成立し、同盟国は戦争に自動で参加する', () => {
+  const state = quietState();
+  const ctx = newContext();
+  assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'FRA', targetCountryId: 'ENG' }), null);
+  assert.equal(applyCommand(state, ctx, { type: 'respondAlliance', countryId: 'ENG', fromCountryId: 'FRA', accept: true }), null);
+  assert.equal(state.factions.length, 1);
+  assert.deepEqual([...state.factions[0].members].sort(), ['ENG', 'FRA']);
+  startWar(state, ctx, 'GER', 'FRA');
+  assert.ok(atWar(state, 'GER', 'FRA'));
+  assert.ok(atWar(state, 'GER', 'ENG'), 'イギリスが参戦していない');
+});
+
+test('同盟国には宣戦できない', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'JAP');
+  assert.ok(applyCommand(state, ctx, { type: 'declareWar', countryId: 'GER', targetCountryId: 'JAP' }));
+});
+
+test('首都を取られると降伏し、州は占領国と主導国に分かれる', () => {
+  const state = quietState();
+  const ctx = newContext();
+  startWar(state, ctx, 'GER', 'FRA');
+  captureState(state, ctx, 'par', 'GER');
+  checkCapitulations(state, ctx);
+  const fra = state.countries.FRA;
+  assert.ok(fra.capitulated, 'フランスが降伏していない');
+  assert.ok(Object.values(state.states).every((s) => s.owner !== 'FRA'), 'フランス領が残っている');
+  assert.ok(Object.values(state.divisions).every((d) => d.owner !== 'FRA'), 'フランスの師団が残っている');
+  assert.equal(atWar(state, 'GER', 'FRA'), false);
+  assert.ok(state.news.some((n) => n.kind === 'capitulation'));
+});
+
+test('占領している州は占領国のまま、残りは主導国へ', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'JAP');
+  startWar(state, ctx, 'GER', 'FRA');
+  assert.ok(atWar(state, 'JAP', 'FRA'));
+  // 日本がサイゴンを、ドイツがパリとリヨンを占領
+  captureState(state, ctx, 'sai', 'JAP');
+  captureState(state, ctx, 'lyo', 'GER');
+  captureState(state, ctx, 'par', 'GER');
+  checkCapitulations(state, ctx);
+  assert.equal(state.states.sai.owner, 'JAP');
+  assert.equal(state.states.lyo.owner, 'GER');
+  assert.equal(state.states.bor.owner, 'GER', '残りの州は主導国（ドイツ）へ');
+});
+
+test('終了日には勝利点が一番多い国が勝つ', () => {
+  const state = quietState();
+  state.day = END_DAY;
+  advance(state, 1);
+  assert.ok(state.gameOver);
+  assert.equal(state.gameOver!.reason, 'victoryPoints');
+  const sc = state.gameOver!.scores;
+  const best = Math.max(...COUNTRY_IDS.map((c) => sc[c]));
+  assert.equal(sc[state.gameOver!.winner], best);
+  assert.ok(state.paused);
+});
+
+test('ほかの4か国が降伏するとその時点で勝利', () => {
+  const state = quietState();
+  const ctx = newContext();
+  for (const c of ['SOV', 'ENG', 'FRA', 'JAP'] as const) {
+    startWar(state, ctx, 'GER', c);
+    capitulate(state, ctx, c);
+  }
+  advance(state, 1);
+  assert.ok(state.gameOver);
+  assert.equal(state.gameOver!.reason, 'conquest');
+  assert.equal(state.gameOver!.winner, 'GER');
+});

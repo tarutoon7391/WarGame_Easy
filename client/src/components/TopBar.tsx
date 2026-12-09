@@ -1,0 +1,76 @@
+import { dayToJapanese } from '../../../shared/dates';
+import type { CountryId, GameView } from '../../../shared/types';
+import { divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../lib/game';
+
+type Props = {
+  view: GameView;
+  me: CountryId;
+  speeds: number[];
+  llmMode: 'llm' | 'mock';
+  pending: number;
+  onSpeed: (s: number) => void;
+  onPause: (p: boolean) => void;
+  onMenu: () => void;
+};
+
+export function TopBar({ view, me, speeds, llmMode, pending, onSpeed, onPause, onMenu }: Props) {
+  const c = view.countries[me];
+  const f = factoryTotals(view, me);
+  const divs = divisionsOf(view, me);
+  return (
+    <div className="topbar">
+      <div className="tb-country">
+        <span className="swatch" style={{ background: c.color }} />
+        <span className="tb-name">{c.name}</span>
+      </div>
+      <div className="tb-date">
+        <span className="tb-date-text">{dayToJapanese(view.day)}</span>
+        {view.paused && !view.gameOver && <span className="tb-paused">一時停止中</span>}
+        {pending > 0 && !view.paused && (
+          <span className="tb-pending" title="命令は次の日の始めに実行されます">
+            命令{pending}件 → 次の日に実行
+          </span>
+        )}
+      </div>
+      <div className="tb-controls">
+        <button className={`btn icon ${view.paused ? 'primary' : ''}`} onClick={() => onPause(!view.paused)} title="一時停止 (Space)">
+          {view.paused ? '▶' : '❚❚'}
+        </button>
+        {speeds.map((s, i) => (
+          <button
+            key={s}
+            className={`btn speed ${view.speed === s ? 'active' : ''}`}
+            onClick={() => onSpeed(s)}
+            title={`1日${s}秒 (${i + 1})`}
+          >
+            {s}秒
+          </button>
+        ))}
+      </div>
+      <div className="tb-stats">
+        <Stat label="民需" value={f.civ} />
+        <Stat label="軍需" value={f.mil} />
+        <Stat label="人的資源" value={formatManpower(c.manpowerPool)} />
+        <Stat label="師団" value={divs.length} />
+        <Stat label="勝利点" value={victoryPoints(view, me)} />
+      </div>
+      <div className="tb-right">
+        <span className={`badge ${llmMode === 'llm' ? 'ok' : ''}`} title="AIの作戦部">
+          作戦部 {llmMode === 'llm' ? 'LLM' : 'モック'}
+        </span>
+        <button className="btn" onClick={onMenu}>
+          メニュー
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="stat">
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+    </div>
+  );
+}

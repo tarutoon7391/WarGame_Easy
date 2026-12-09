@@ -43,6 +43,15 @@ export class GeneralStaff {
     }
   }
 
+  /** 人間が抜けた国を途中から引き継ぐ（呼ぶ前に controller を 'ai' にしておく） */
+  adopt(id: CountryId): void {
+    const c = this.getState().countries[id];
+    if (c.controller !== 'ai' || c.capitulated) return;
+    this.applyMock(id, false);
+    if (this.mode === 'llm') this.callLlm(id);
+    else this.lastCall[id] = this.getState().day;
+  }
+
   /** 毎日呼ぶ：30日ごと、または大きい出来事で作戦部を呼ぶ */
   onDay(events: GameEvent[]): void {
     const state = this.getState();

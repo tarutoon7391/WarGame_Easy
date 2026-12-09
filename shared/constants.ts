@@ -77,3 +77,14 @@ export const LLM_SETTINGS = {
   /** statement の最大文字数 */
   STATEMENT_MAX: 80,
 };
+
+/** 複数人ルーム */
+export const MATCH_SETTINGS = {
+  /** 1ルームの最大人数（1国1人） */
+  MAX_PLAYERS: 5,
+  /** 招待コードの長さ・使う文字（0/O・1/I など見間違えやすい文字は使わない） */
+  CODE_LENGTH: 5,
+  CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
+  /** プレイヤー名の最大文字数 */
+  NAME_MAX: 12,
+};

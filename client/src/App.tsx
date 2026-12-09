@@ -1,22 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Command, CountryId, CountryMeta, GameView, StaticData } from '../../shared/types';
+import type { Command, CountryId, CountryMeta, GameView, MatchView, StaticData } from '../../shared/types';
 import { GameScreen } from './components/GameScreen';
-import { StartScreen } from './components/StartScreen';
+import { HelpDialog } from './components/HelpDialog';
+import { LobbyScreen } from './components/LobbyScreen';
+import { OnlineScreen } from './components/title/OnlineScreen';
+import { SoloScreen } from './components/title/SoloScreen';
+import { TitleScreen } from './components/title/TitleScreen';
+import { PlayersContext } from './lib/players';
 import { socket } from './socket';
 
 const SAVE_KEY = 'wargame-easy:session';
+const NAME_KEY = 'wargame-easy:name';
 
-type Session = { roomId: string; token: string; countryId: CountryId; static: StaticData };
+type Game = { roomId: string; countryId: CountryId; static: StaticData };
+type Menu = 'title' | 'solo' | 'online';
 export type Toast = { id: number; text: string; kind: 'error' | 'info' };
+
+/** 招待リンク（/?code=XXXXX）から来たときのコード */
+function codeFromUrl(): string {
+  const code = new URLSearchParams(location.search).get('code') ?? '';
+  if (code) history.replaceState(null, '', location.pathname);
+  return code.toUpperCase();
+}
 
 export function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [countries, setCountries] = useState<CountryMeta[]>([]);
   const [llmMode, setLlmMode] = useState<'llm' | 'mock'>('mock');
-  const [session, setSession] = useState<Session | null>(null);
+  const [initialCode] = useState(codeFromUrl);
+  const [menu, setMenu] = useState<Menu>(initialCode ? 'online' : 'title');
+  const [help, setHelp] = useState(false);
+  const [name, setNameState] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
+  const [match, setMatch] = useState<MatchView | null>(null);
+  const [game, setGame] = useState<Game | null>(null);
   const [view, setView] = useState<GameView | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [resuming, setResuming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(0);
   const toastId = useRef(0);
 
@@ -26,19 +45,31 @@ export function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'info' ? 2500 : 3500);
   }, []);
 
+  const setName = (v: string) => {
+    setNameState(v);
+    localStorage.setItem(NAME_KEY, v);
+  };
+
+  const resetToTitle = useCallback(() => {
+    setMatch(null);
+    setGame(null);
+    setView(null);
+    setBusy(false);
+  }, []);
+
   useEffect(() => {
     const onConnect = () => {
       setConnected(true);
-      // 前のゲームが残っていれば続きから
+      // 前のゲーム（ロビー）が残っていれば続きから
       const saved = localStorage.getItem(SAVE_KEY);
-      if (saved) {
-        try {
-          const { roomId, token } = JSON.parse(saved);
-          setResuming(true);
-          socket.emit('resumeGame', { roomId, token });
-        } catch {
-          localStorage.removeItem(SAVE_KEY);
-        }
+      if (!saved) return;
+      try {
+        const { code, token } = JSON.parse(saved);
+        if (typeof code !== 'string' || typeof token !== 'string') throw new Error('old format');
+        setBusy(true);
+        socket.emit('resumeGame', { code, token });
+      } catch {
+        localStorage.removeItem(SAVE_KEY);
       }
     };
     const onDisconnect = () => setConnected(false);
@@ -48,10 +79,16 @@ export function App() {
       setCountries(data.countries);
       setLlmMode(data.llmMode);
     });
+    socket.on('session', (data) => {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ code: data.code, token: data.token }));
+    });
+    socket.on('match', (m) => {
+      setBusy(false);
+      setMatch(m);
+    });
     socket.on('joined', (data) => {
-      setResuming(false);
-      setSession(data);
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ roomId: data.roomId, token: data.token }));
+      setBusy(false);
+      setGame(data);
     });
     socket.on('state', (v) => {
       setView(v);
@@ -59,35 +96,34 @@ export function App() {
       setPending(0);
     });
     socket.on('commandRejected', (data) => pushToast(data.reason));
+    socket.on('notice', (data) => {
+      setBusy(false);
+      pushToast(data.text, data.kind);
+    });
     socket.on('errorMessage', (data) => {
-      setResuming(false);
-      localStorage.removeItem(SAVE_KEY);
-      setSession(null);
-      setView(null);
+      if (!data.keepSave) localStorage.removeItem(SAVE_KEY);
+      resetToTitle();
       if (data.message) pushToast(data.message);
     });
     if (socket.connected) onConnect();
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
-      socket.off('welcome');
-      socket.off('joined');
-      socket.off('state');
-      socket.off('commandRejected');
-      socket.off('errorMessage');
+      for (const ev of ['welcome', 'session', 'match', 'joined', 'state', 'commandRejected', 'notice', 'errorMessage'] as const) socket.off(ev);
     };
-  }, [pushToast]);
+  }, [pushToast, resetToTitle]);
 
-  const start = (countryId: CountryId) => {
+  const startSolo = (countryId: CountryId) => {
+    setBusy(true);
     setView(null);
-    socket.emit('startGame', { countryId });
+    socket.emit('startGame', { countryId, name });
   };
 
-  const leave = () => {
+  const leave = (back: Menu = 'title') => {
     socket.emit('leaveGame');
     localStorage.removeItem(SAVE_KEY);
-    setSession(null);
-    setView(null);
+    resetToTitle();
+    setMenu(back);
   };
 
   const sendCommand = useCallback((cmd: Command) => {
@@ -95,44 +131,102 @@ export function App() {
     socket.emit('command', cmd);
   }, []);
 
-  const inGame = session && view && view.roomId === session.roomId;
+  const players = match?.players ?? [];
+  const inGame = game && view && view.roomId === game.roomId;
+  const inLobby = !inGame && match?.phase === 'lobby';
+  const screenKey = inGame ? 'game' : inLobby ? 'lobby' : menu;
 
-  return (
-    <div className="app">
-      {inGame ? (
-        <div className="screen fade-in" key="game">
-          <GameScreen
-            staticData={session.static}
-            view={view}
-            me={session.countryId}
-            llmMode={llmMode}
-            pending={pending}
-            onCommand={sendCommand}
-            onSpeed={(seconds) => socket.emit('setSpeed', { seconds })}
-            onPause={(paused) => socket.emit('setPaused', { paused })}
-            onLeave={leave}
-            pushToast={pushToast}
-          />
-        </div>
-      ) : (
-        <div className="screen fade-in" key="start">
-          <StartScreen
-            countries={countries}
+  // 速度・一時停止：ホスト。ホストが切断中なら誰でも（サーバーと同じ決まり）
+  const host = players.find((p) => p.host);
+  const canControl = !host || host.id === match?.you || !host.connected;
+
+  let screen: React.ReactNode;
+  if (inGame) {
+    screen = (
+      <GameScreen
+        staticData={game.static}
+        view={view}
+        me={game.countryId}
+        llmMode={llmMode}
+        pending={pending}
+        canControl={canControl}
+        hostName={host?.name ?? ''}
+        others={players.length - 1}
+        onCommand={sendCommand}
+        onSpeed={(seconds) => socket.emit('setSpeed', { seconds })}
+        onPause={(paused) => socket.emit('setPaused', { paused })}
+        onLeave={() => leave('title')}
+        pushToast={pushToast}
+      />
+    );
+  } else if (inLobby && match) {
+    screen = (
+      <div className="start">
+        <LobbyScreen
+          match={match}
+          countries={countries}
+          connected={connected}
+          onPick={(countryId) => socket.emit('pickCountry', { countryId })}
+          onStart={() => socket.emit('startMatch')}
+          onLeave={() => leave('online')}
+          pushToast={pushToast}
+        />
+      </div>
+    );
+  } else {
+    screen = (
+      <div className="start">
+        {menu === 'title' && (
+          <TitleScreen
             connected={connected}
             llmMode={llmMode}
-            busy={resuming}
-            onStart={start}
+            onSolo={() => setMenu('solo')}
+            onOnline={() => setMenu('online')}
+            onHelp={() => setHelp(true)}
           />
-        </div>
-      )}
-      <div className="toasts">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>
-            {t.text}
-          </div>
-        ))}
+        )}
+        {menu === 'solo' && (
+          <SoloScreen countries={countries} connected={connected} busy={busy} onStart={startSolo} onBack={() => setMenu('title')} />
+        )}
+        {menu === 'online' && (
+          <OnlineScreen
+            connected={connected}
+            busy={busy}
+            name={name}
+            setName={setName}
+            initialCode={initialCode}
+            onCreate={() => {
+              setBusy(true);
+              socket.emit('createMatch', { name });
+            }}
+            onJoin={(code) => {
+              setBusy(true);
+              socket.emit('joinMatch', { code, name });
+            }}
+            onBack={() => setMenu('title')}
+          />
+        )}
       </div>
-      {!connected && <div className="offline">サーバーに接続しています…</div>}
-    </div>
+    );
+  }
+
+  return (
+    <PlayersContext.Provider value={players}>
+      <div className="app">
+        <div className="screen fade-in" key={screenKey}>
+          {screen}
+        </div>
+        {busy && !inGame && <div className="busy-note">サーバーとやりとりしています…</div>}
+        {help && <HelpDialog onClose={() => setHelp(false)} />}
+        <div className="toasts">
+          {toasts.map((t) => (
+            <div key={t.id} className={`toast ${t.kind}`}>
+              {t.text}
+            </div>
+          ))}
+        </div>
+        {!connected && <div className="offline">サーバーに接続しています…</div>}
+      </div>
+    </PlayersContext.Provider>
   );
 }

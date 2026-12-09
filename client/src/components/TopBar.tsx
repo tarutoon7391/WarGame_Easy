@@ -1,6 +1,7 @@
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView } from '../../../shared/types';
 import { LlmBadge } from './LlmBadge';
+import { PlayersBadge } from './PlayersBadge';
 import { divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../lib/game';
 
 type Props = {
@@ -9,12 +10,14 @@ type Props = {
   speeds: number[];
   llmMode: 'llm' | 'mock';
   pending: number;
+  canControl: boolean;
+  hostName: string;
   onSpeed: (s: number) => void;
   onPause: (p: boolean) => void;
   onMenu: () => void;
 };
 
-export function TopBar({ view, me, speeds, llmMode, pending, onSpeed, onPause, onMenu }: Props) {
+export function TopBar({ view, me, speeds, llmMode, pending, canControl, hostName, onSpeed, onPause, onMenu }: Props) {
   const c = view.countries[me];
   const f = factoryTotals(view, me);
   const divs = divisionsOf(view, me);
@@ -33,7 +36,7 @@ export function TopBar({ view, me, speeds, llmMode, pending, onSpeed, onPause, o
           </span>
         )}
       </div>
-      <div className="tb-controls">
+      <div className={`tb-controls ${canControl ? '' : 'locked'}`} title={canControl ? undefined : `速度と一時停止はホスト（${hostName}さん）が操作します`}>
         <button className={`btn icon ${view.paused ? 'primary' : ''}`} onClick={() => onPause(!view.paused)} title="一時停止 (Space)">
           {view.paused ? '▶' : '❚❚'}
         </button>
@@ -56,6 +59,7 @@ export function TopBar({ view, me, speeds, llmMode, pending, onSpeed, onPause, o
         <Stat label="勝利点" value={victoryPoints(view, me)} />
       </div>
       <div className="tb-right">
+        <PlayersBadge view={view} />
         <LlmBadge fallback={llmMode} />
         <button className="btn" onClick={onMenu}>
           メニュー

@@ -1,6 +1,5 @@
 // サーバー入口：Express + Socket.io。ビルド済みクライアントも配信する1サービス構成
 import './env'; // .env を最初に読む（他のモジュールより先）
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -11,15 +10,17 @@ import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
 import { loadGameData } from './data';
 import { isCountryId } from './game/helpers';
 import { buildStaticData, buildView } from './game/view';
+import { Match, newCode, normalizeCode, type Player } from './match';
 import { Room } from './room';
 
 const DEV = process.argv.includes('--dev');
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 30;
-const IDLE_MS = 3 * 60 * 1000; // 誰もいないルームを片付けるまでの時間
+const IDLE_MS = 3 * 60 * 1000; // 誰もつながっていないルームを片付けるまでの時間
+const LOBBY_GRACE_MS = 60 * 1000; // ロビーで切断した人を外すまでの時間（ゲーム中は外さない）
 const llm = llmConfigFromEnv();
 
-type SocketData = { roomId?: string; countryId?: CountryId };
+type SocketData = { code?: string; playerId?: string; countryId?: CountryId };
 type GameSocket = Socket<ClientToServer, ServerToClient, Record<string, never>, SocketData>;
 
 const app = express();
@@ -28,12 +29,18 @@ const io = new Server<ClientToServer, ServerToClient, Record<string, never>, Soc
   maxHttpBufferSize: 64 * 1024,
 });
 
-app.get('/healthz', (_req, res) => {
-  res.json({ ok: true, rooms: rooms.size, llm: llmStats });
-});
+// ---- ルーム管理 ----
+const matches = new Map<string, Match>();
+/** プレイヤーID → 今つながっているソケットID（1人1タブ） */
+const playerSockets = new Map<string, string>();
+/** 最後に誰かがつながっていた時刻（片付け用） */
+const lastActive = new Map<string, number>();
 
-// ---- ルーム管理（Phase 1 はプレイヤーごとに1ルーム） ----
-const rooms = new Map<string, { room: Room; token: string; countryId: CountryId }>();
+app.get('/healthz', (_req, res) => {
+  let players = 0;
+  for (const m of matches.values()) players += m.connectedCount;
+  res.json({ ok: true, rooms: matches.size, players, llm: llmStats });
+});
 
 function countryMeta(): CountryMeta[] {
   const data = loadGameData();
@@ -52,130 +59,284 @@ function countryMeta(): CountryMeta[] {
   });
 }
 
-function broadcast(room: Room): void {
-  const sockets = io.sockets.adapter.rooms.get(`room:${room.id}`);
-  if (!sockets) return;
-  for (const sid of sockets) {
+const channel = (code: string) => `match:${code}`;
+
+function socketsOf(code: string): GameSocket[] {
+  const ids = io.sockets.adapter.rooms.get(channel(code));
+  if (!ids) return [];
+  const out: GameSocket[] = [];
+  for (const sid of ids) {
     const s = io.sockets.sockets.get(sid) as GameSocket | undefined;
-    if (!s) continue;
-    s.emit('state', buildView(room.state, s.data.countryId ?? null));
+    if (s) out.push(s);
   }
+  return out;
 }
 
-function createRoom(countryId: CountryId): { room: Room; token: string } {
-  if (rooms.size >= MAX_ROOMS) {
-    // 一番長く放置されたルームを片付ける
-    const oldest = [...rooms.values()].sort((a, b) => a.room.lastSeen - b.room.lastSeen)[0];
-    if (oldest) disposeRoom(oldest.room.id);
+function broadcastState(room: Room): void {
+  for (const s of socketsOf(room.id)) s.emit('state', buildView(room.state, s.data.countryId ?? null));
+}
+
+function broadcastMatch(match: Match): void {
+  for (const s of socketsOf(match.code)) if (s.data.playerId) s.emit('match', match.view(s.data.playerId));
+}
+
+function noticeOthers(match: Match, exceptPlayerId: string, text: string): void {
+  for (const s of socketsOf(match.code)) if (s.data.playerId !== exceptPlayerId) s.emit('notice', { text, kind: 'info' });
+}
+
+function newMatch(): Match {
+  if (matches.size >= MAX_ROOMS) {
+    // つながっている人が少なく、長く放置されたルームから片付ける
+    const victim = [...matches.values()].sort(
+      (a, b) => a.connectedCount - b.connectedCount || (lastActive.get(a.code) ?? 0) - (lastActive.get(b.code) ?? 0),
+    )[0];
+    if (victim) disposeMatch(victim.code, 'サーバーが混み合っているため、このルームは終了しました。');
   }
-  const id = crypto.randomBytes(4).toString('hex');
-  const token = crypto.randomBytes(16).toString('hex');
+  const match = new Match(newCode((c) => matches.has(c)));
+  matches.set(match.code, match);
+  lastActive.set(match.code, Date.now());
+  return match;
+}
+
+function makeRoom(match: Match, humanCountries: CountryId[]): Room {
   const room = new Room({
-    id,
-    humanCountries: [countryId],
+    id: match.code,
+    humanCountries,
     llm: llmStats.disabled ? null : llm,
     msPerDayOverride: process.env.MS_PER_DAY ? Number(process.env.MS_PER_DAY) : undefined,
-    onUpdate: broadcast,
+    onUpdate: broadcastState,
     onRejected: (r, rejected) => {
-      const sockets = io.sockets.adapter.rooms.get(`room:${r.id}`);
-      if (!sockets) return;
-      for (const sid of sockets) {
-        const s = io.sockets.sockets.get(sid) as GameSocket | undefined;
-        if (!s) continue;
+      for (const s of socketsOf(r.id)) {
         for (const x of rejected) if (x.command.countryId === s.data.countryId) s.emit('commandRejected', x);
       }
     },
   });
-  rooms.set(id, { room, token, countryId });
   room.start();
-  console.log(`[room] ${id} 開始 (${countryId}) / ルーム数 ${rooms.size}`);
-  return { room, token };
+  console.log(`[room] ${match.code} 開始 (人間: ${humanCountries.join(',')}) / ルーム数 ${matches.size}`);
+  return room;
 }
 
-function disposeRoom(id: string): void {
-  const entry = rooms.get(id);
-  if (!entry) return;
-  entry.room.dispose();
-  rooms.delete(id);
-  console.log(`[room] ${id} 終了 / ルーム数 ${rooms.size}`);
+function disposeMatch(code: string, message?: string): void {
+  const match = matches.get(code);
+  if (!match) return;
+  for (const s of socketsOf(code)) {
+    if (message) s.emit('errorMessage', { message });
+    detach(s);
+  }
+  for (const p of match.players) playerSockets.delete(p.id);
+  match.room?.dispose();
+  matches.delete(code);
+  lastActive.delete(code);
+  console.log(`[room] ${code} 終了 / ルーム数 ${matches.size}`);
 }
 
-function joinRoom(socket: GameSocket, roomId: string, token: string, countryId: CountryId): void {
-  leaveCurrent(socket, false);
-  const entry = rooms.get(roomId)!;
-  socket.data.roomId = roomId;
-  socket.data.countryId = countryId;
-  socket.join(`room:${roomId}`);
-  entry.room.lastSeen = Date.now();
-  socket.emit('joined', { roomId, token, countryId, static: buildStaticData(entry.room.state) });
-  socket.emit('state', buildView(entry.room.state, countryId));
+/** ソケットをプレイヤーの席につなぐ。同じ人が別のタブで開いていたら古いほうを外す */
+function attach(socket: GameSocket, match: Match, player: Player): void {
+  const oldId = playerSockets.get(player.id);
+  if (oldId && oldId !== socket.id) {
+    const old = io.sockets.sockets.get(oldId) as GameSocket | undefined;
+    if (old) {
+      old.emit('errorMessage', { message: '別のタブ（または端末）で同じ席を開いたため、こちらは切り離しました。', keepSave: true });
+      detach(old);
+    }
+  }
+  playerSockets.set(player.id, socket.id);
+  socket.data.code = match.code;
+  socket.data.playerId = player.id;
+  socket.data.countryId = player.countryId ?? undefined;
+  socket.join(channel(match.code));
+  const wasConnected = player.connected;
+  match.setConnected(player.id, true);
+  lastActive.set(match.code, Date.now());
+
+  socket.emit('session', { code: match.code, token: player.token, playerId: player.id });
+  if (match.phase === 'playing' && match.room && player.countryId) {
+    socket.emit('joined', { roomId: match.code, countryId: player.countryId, static: buildStaticData(match.room.state) });
+    socket.emit('state', buildView(match.room.state, player.countryId));
+  }
+  broadcastMatch(match);
+  if (!wasConnected) noticeOthers(match, player.id, `${player.name}さんが戻ってきました`);
 }
 
-function leaveCurrent(socket: GameSocket, dispose: boolean): void {
-  const id = socket.data.roomId;
-  if (!id) return;
-  socket.leave(`room:${id}`);
-  socket.data.roomId = undefined;
+function detach(socket: GameSocket): void {
+  const { code, playerId } = socket.data;
+  if (code) socket.leave(channel(code));
+  if (playerId && playerSockets.get(playerId) === socket.id) playerSockets.delete(playerId);
+  socket.data.code = undefined;
+  socket.data.playerId = undefined;
   socket.data.countryId = undefined;
-  if (dispose) disposeRoom(id);
 }
 
+/** 自分からルームを抜ける（ゲーム中なら国は AI が引き継ぐ。最後の1人ならルームを終了） */
+function leave(socket: GameSocket): void {
+  const match = currentMatch(socket);
+  const playerId = socket.data.playerId;
+  detach(socket);
+  if (!match || !playerId) return;
+  const player = match.removePlayer(playerId);
+  playerSockets.delete(playerId);
+  if (match.empty) {
+    disposeMatch(match.code);
+    return;
+  }
+  if (player) {
+    const handed = match.phase === 'playing' && player.countryId ? '（国はAIが引き継ぎます）' : '';
+    noticeOthers(match, playerId, `${player.name}さんが退出しました${handed}`);
+  }
+  broadcastMatch(match);
+}
+
+function currentMatch(socket: GameSocket): Match | undefined {
+  return socket.data.code ? matches.get(socket.data.code) : undefined;
+}
+
+function currentPlayer(socket: GameSocket): { match: Match; player: Player } | undefined {
+  const match = currentMatch(socket);
+  const player = match?.byId(socket.data.playerId);
+  return match && player ? { match, player } : undefined;
+}
+
+function notice(socket: GameSocket, text: string): void {
+  socket.emit('notice', { text, kind: 'error' });
+}
+
+// 片付け：ロビーで切断したままの人を外す・誰もいないルームを終える
 setInterval(() => {
   const now = Date.now();
-  for (const [id, entry] of rooms) {
-    const members = io.sockets.adapter.rooms.get(`room:${id}`)?.size ?? 0;
-    if (members > 0) entry.room.lastSeen = now;
-    else if (now - entry.room.lastSeen > IDLE_MS) disposeRoom(id);
+  for (const match of [...matches.values()]) {
+    if (match.connectedCount > 0) lastActive.set(match.code, now);
+    if (match.phase === 'lobby') {
+      const gone = match.players.filter((p) => !p.connected && now - p.lastSeen > LOBBY_GRACE_MS);
+      for (const p of gone) {
+        match.removePlayer(p.id);
+        playerSockets.delete(p.id);
+      }
+      if (gone.length && !match.empty) broadcastMatch(match);
+    }
+    if (match.empty || now - (lastActive.get(match.code) ?? 0) > IDLE_MS) disposeMatch(match.code);
   }
-}, 30 * 1000).unref();
+}, 15 * 1000).unref();
 
 io.on('connection', (socket: GameSocket) => {
   socket.emit('welcome', { countries: countryMeta(), llmMode: llm && !llmStats.disabled ? 'llm' : 'mock' });
 
+  // 1人で遊ぶ：自分だけのルームを作ってすぐ始める
   socket.on('startGame', (data) => {
     if (!data || !isCountryId(data.countryId)) return;
-    // 前のゲームは片付ける（Phase 1 は1人1ゲーム）
-    leaveCurrent(socket, true);
-    const { room, token } = createRoom(data.countryId);
-    joinRoom(socket, room.id, token, data.countryId);
+    leave(socket);
+    const match = newMatch();
+    const player = match.addPlayer(data.name ?? '');
+    if (typeof player === 'string') return notice(socket, player);
+    match.pick(player.id, data.countryId);
+    match.start(player.id, (humans) => makeRoom(match, humans));
+    attach(socket, match, player);
+  });
+
+  socket.on('createMatch', (data) => {
+    leave(socket);
+    const match = newMatch();
+    const player = match.addPlayer(data?.name ?? '');
+    if (typeof player === 'string') return notice(socket, player);
+    attach(socket, match, player);
+    console.log(`[room] ${match.code} ロビー作成 / ルーム数 ${matches.size}`);
+  });
+
+  socket.on('joinMatch', (data) => {
+    const code = normalizeCode(data?.code);
+    const match = matches.get(code);
+    if (!match) return notice(socket, `ルーム「${code || '（空）'}」が見つかりません`);
+    if (socket.data.code === code) return; // もう入っている
+    const player = match.addPlayer(data?.name ?? '');
+    if (typeof player === 'string') return notice(socket, player);
+    leave(socket);
+    attach(socket, match, player);
+    noticeOthers(match, player.id, `${player.name}さんが参加しました`);
+  });
+
+  socket.on('pickCountry', (data) => {
+    const cur = currentPlayer(socket);
+    if (!cur || !data) return;
+    const id = data.countryId === null ? null : isCountryId(data.countryId) ? data.countryId : undefined;
+    if (id === undefined) return;
+    const err = cur.match.pick(cur.player.id, id);
+    if (err) return notice(socket, err);
+    broadcastMatch(cur.match);
+  });
+
+  socket.on('startMatch', () => {
+    const cur = currentPlayer(socket);
+    if (!cur) return;
+    const { match } = cur;
+    const before = new Set(match.players.map((p) => p.id));
+    const err = match.start(cur.player.id, (humans) => makeRoom(match, humans));
+    if (err) return notice(socket, err);
+    // 国を選ばずに切断していた人は外れている
+    for (const id of before) if (!match.byId(id)) playerSockets.delete(id);
+    for (const s of socketsOf(match.code)) {
+      const p = match.byId(s.data.playerId);
+      if (!p || !p.countryId || !match.room) {
+        s.emit('errorMessage', { message: 'ゲームが始まりました（国を選んでいなかったため参加できませんでした）。' });
+        detach(s);
+        continue;
+      }
+      s.data.countryId = p.countryId;
+      s.emit('joined', { roomId: match.code, countryId: p.countryId, static: buildStaticData(match.room.state) });
+      s.emit('state', buildView(match.room.state, p.countryId));
+    }
+    broadcastMatch(match);
   });
 
   socket.on('resumeGame', (data) => {
-    const entry = data && typeof data.roomId === 'string' ? rooms.get(data.roomId) : undefined;
-    if (!entry || entry.token !== data.token) {
+    const match = matches.get(normalizeCode(data?.code));
+    const player = match?.byToken(data?.token);
+    if (!match || !player) {
       socket.emit('errorMessage', { message: '前のゲームは見つかりませんでした。' });
       return;
     }
-    joinRoom(socket, entry.room.id, entry.token, entry.countryId);
+    if (socket.data.playerId !== player.id) leave(socket);
+    attach(socket, match, player);
   });
 
-  socket.on('leaveGame', () => leaveCurrent(socket, true));
+  socket.on('leaveGame', () => leave(socket));
 
   socket.on('command', (cmd: Command) => {
-    const entry = socket.data.roomId ? rooms.get(socket.data.roomId) : undefined;
-    if (!entry || !cmd || typeof cmd !== 'object') return;
+    const match = currentMatch(socket);
+    if (!match?.room || match.phase !== 'playing' || !cmd || typeof cmd !== 'object') return;
     // 自分の国の命令だけ受け付ける（中身の検証は tick でサーバーが行う）
-    if (cmd.countryId !== socket.data.countryId) {
+    if (!socket.data.countryId || cmd.countryId !== socket.data.countryId) {
       socket.emit('commandRejected', { command: cmd, reason: '他国の命令は出せません' });
       return;
     }
-    entry.room.lastSeen = Date.now();
-    entry.room.enqueue(cmd);
+    if (match.room.state.countries[socket.data.countryId].controller !== 'human') return;
+    match.room.enqueue(cmd);
   });
 
+  const control = (fn: (room: Room) => void) => {
+    const cur = currentPlayer(socket);
+    if (!cur?.match.room) return;
+    if (!cur.match.canControl(cur.player.id)) {
+      const host = cur.match.byId(cur.match.hostId ?? undefined);
+      return notice(socket, `速度と一時停止はホスト（${host?.name ?? '?'}さん）が操作します`);
+    }
+    fn(cur.match.room);
+  };
+
   socket.on('setSpeed', (data) => {
-    const entry = socket.data.roomId ? rooms.get(socket.data.roomId) : undefined;
-    if (entry && data && typeof data.seconds === 'number') entry.room.setSpeed(data.seconds);
+    if (data && typeof data.seconds === 'number') control((room) => room.setSpeed(data.seconds));
   });
 
   socket.on('setPaused', (data) => {
-    const entry = socket.data.roomId ? rooms.get(socket.data.roomId) : undefined;
-    if (entry && data) entry.room.setPaused(!!data.paused);
+    if (data) control((room) => room.setPaused(!!data.paused));
   });
 
   socket.on('disconnect', () => {
-    const entry = socket.data.roomId ? rooms.get(socket.data.roomId) : undefined;
-    if (entry) entry.room.lastSeen = Date.now();
+    const cur = currentPlayer(socket);
+    if (!cur || playerSockets.get(cur.player.id) !== socket.id) return;
+    playerSockets.delete(cur.player.id);
+    cur.match.setConnected(cur.player.id, false);
+    lastActive.set(cur.match.code, Date.now());
+    noticeOthers(cur.match, cur.player.id, `${cur.player.name}さんの接続が切れました`);
+    broadcastMatch(cur.match);
   });
 });
 

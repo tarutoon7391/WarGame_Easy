@@ -14,6 +14,11 @@ type Props = {
   me: CountryId;
   llmMode: 'llm' | 'mock';
   pending: number;
+  /** 速度・一時停止を変えられるか（ホストだけ） */
+  canControl: boolean;
+  hostName: string;
+  /** 自分以外の人間プレイヤーの数 */
+  others: number;
   onCommand: (cmd: Command) => void;
   onSpeed: (seconds: number) => void;
   onPause: (paused: boolean) => void;
@@ -21,7 +26,11 @@ type Props = {
   pushToast: (text: string, kind?: 'error' | 'info') => void;
 };
 
-export function GameScreen({ staticData, view, me, llmMode, pending, onCommand, onSpeed, onPause, onLeave, pushToast }: Props) {
+export function GameScreen(props: Props) {
+  const { staticData, view, me, llmMode, pending, canControl, hostName, others, onCommand, onLeave, pushToast } = props;
+  // ホスト以外が速度・一時停止を触ったら、サーバーに送らずに知らせる
+  const onSpeed = (seconds: number) => (canControl ? props.onSpeed(seconds) : pushToast(`速度はホスト（${hostName}さん）が操作します`));
+  const onPause = (paused: boolean) => (canControl ? props.onPause(paused) : pushToast(`一時停止はホスト（${hostName}さん）が操作します`));
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [selectedDivs, setSelectedDivs] = useState<string[]>([]);
@@ -41,7 +50,8 @@ export function GameScreen({ staticData, view, me, llmMode, pending, onCommand, 
   // キー操作
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'SELECT') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'SELECT' || tag === 'INPUT') return;
       if (e.code === 'Space') {
         e.preventDefault();
         onPause(!view.paused);
@@ -55,7 +65,7 @@ export function GameScreen({ staticData, view, me, llmMode, pending, onCommand, 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view.paused, onPause, onSpeed, staticData.speedOptions]);
+  });
 
   const moveTargets = useMemo(() => {
     const set = new Set<string>();
@@ -98,6 +108,8 @@ export function GameScreen({ staticData, view, me, llmMode, pending, onCommand, 
         speeds={staticData.speedOptions}
         llmMode={llmMode}
         pending={pending}
+        canControl={canControl}
+        hostName={hostName}
         onSpeed={onSpeed}
         onPause={onPause}
         onMenu={() => setMenu(true)}
@@ -147,7 +159,13 @@ export function GameScreen({ staticData, view, me, llmMode, pending, onCommand, 
                 遊び方
               </button>
               <button className="btn danger" onClick={onLeave}>
-                タイトルへ戻る（このゲームは終了）
+                {view.gameOver
+                  ? 'タイトルへ戻る'
+                  : others > 0
+                    ? myCountry.capitulated
+                      ? '退出してタイトルへ'
+                      : '退出する（あなたの国はAIが引き継ぎます）'
+                    : 'タイトルへ戻る（このゲームは終了）'}
               </button>
             </div>
           </div>

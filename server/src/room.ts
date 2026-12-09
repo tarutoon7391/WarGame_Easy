@@ -1,4 +1,4 @@
-// ルーム = 1つのゲーム。Phase 1 は人間1人＋AI4か国だが、構造は複数人に広げられる形にしてある
+// ルーム = 1つのゲーム（時計・命令キュー・AI）。誰がどの国を動かすかは match.ts が決める
 import { COUNTRY_IDS, SPEED_OPTIONS } from '../../shared/constants';
 import type { Command, CountryId, GameState } from '../../shared/types';
 import { newFieldMemory, runFieldAI, type FieldMemory } from './ai/field';
@@ -6,6 +6,7 @@ import type { LlmConfig } from './ai/llm';
 import { GeneralStaff } from './ai/staff';
 import { processCommands } from './game/commands';
 import { newContext, type RejectedCommand, type TickContext } from './game/events';
+import { addNews } from './game/helpers';
 import { createInitialState } from './game/state';
 import { runDay } from './game/tick';
 
@@ -64,6 +65,17 @@ export class Room {
         this.flushWhilePaused();
       }, 30);
     }
+  }
+
+  /** 人間が抜けた国を AI に任せる（降伏済み・終了後は何もしない） */
+  handOverToAi(countryId: CountryId, playerName: string): void {
+    const c = this.state.countries[countryId];
+    if (c.controller === 'ai') return;
+    c.controller = 'ai';
+    if (c.capitulated || this.state.gameOver) return;
+    this.staff.adopt(countryId);
+    addNews(this.state, 'info', `${playerName}が退出した。${c.name}はAIが引き継ぐ。`, [countryId]);
+    this.opts.onUpdate?.(this);
   }
 
   setSpeed(seconds: number): void {

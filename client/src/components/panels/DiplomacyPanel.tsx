@@ -3,6 +3,7 @@ import { COUNTRY_IDS } from '../../../../shared/constants';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView } from '../../../../shared/types';
 import { atWar, divisionsOf, factoryTotals, sameFaction, victoryPoints } from '../../lib/game';
+import { PlayerTag } from '../PlayerTag';
 import { Chip, Section } from '../ui';
 
 type Props = {
@@ -36,6 +37,7 @@ export function DiplomacyPanel({ view, me, onCommand }: Props) {
           {incoming.map((p) => (
             <div key={p.from} className="proposal-row">
               <Chip view={view} id={p.from} />
+              <PlayerTag countryId={p.from} />
               <span className="muted small">{dayToJapanese(p.day)}</span>
               <button className="btn sm primary" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: p.from, accept: true })}>
                 受ける
@@ -62,7 +64,10 @@ export function DiplomacyPanel({ view, me, onCommand }: Props) {
             return (
               <div key={c} className="dip-row">
                 <div className="dip-top">
-                  <Chip view={view} id={c} />
+                  <span>
+                    <Chip view={view} id={c} />
+                    <PlayerTag countryId={c} />
+                  </span>
                   <span className={`tag ${rel.cls}`}>{rel.text}</span>
                 </div>
                 <div className="muted small">

@@ -2,7 +2,7 @@
   "name": "wargame-easy",
   "version": "0.1.0",
   "private": true,
-  "description": "1936-1939 簡易戦略シミュレーション（Phase 1: 1人プレイ＋AI4か国）",
+  "description": "1936-1939 簡易戦略シミュレーション（Phase 2: 1人プレイ／最大5人のルーム＋AI）",
   "type": "module",
   "engines": {
     "node": ">=20"

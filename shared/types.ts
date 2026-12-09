@@ -205,7 +205,7 @@ export type GameState = {
   gameOver: GameOver | null;
 };
 
-/** クライアントに送る「その国から見た」状態。Phase 1 では全情報を見せる */
+/** クライアントに送る「その国から見た」状態。今は全情報を見せる（霧は Phase 3） */
 export type GameView = Omit<GameState, 'rngState' | 'nextId' | 'edges'> & {
   viewer: CountryId | null;
 };
@@ -230,18 +230,53 @@ export type CountryMeta = {
   divisions: number;
 };
 
+// ---- ルーム（ロビー） ----
+export type MatchPhase = 'lobby' | 'playing';
+
+export type PlayerInfo = {
+  id: string;
+  name: string;
+  countryId: CountryId | null;
+  connected: boolean;
+  host: boolean;
+};
+
+/** ルームの参加者の見え方（token は含まない） */
+export type MatchView = {
+  code: string;
+  phase: MatchPhase;
+  you: string; // 自分のプレイヤーID
+  players: PlayerInfo[];
+  maxPlayers: number;
+};
+
 // ---- Socket.io イベント ----
 export type ServerToClient = {
   welcome: (data: { countries: CountryMeta[]; llmMode: 'llm' | 'mock' }) => void;
-  joined: (data: { roomId: string; token: string; countryId: CountryId; static: StaticData }) => void;
+  /** ルームに入った（作った・参加した・戻った）。token は再接続用にブラウザへ保存する */
+  session: (data: { code: string; token: string; playerId: string }) => void;
+  /** ルームの参加者・国の割り当て・接続状態が変わった */
+  match: (view: MatchView) => void;
+  /** ゲームが始まった（または途中から戻った） */
+  joined: (data: { roomId: string; countryId: CountryId; static: StaticData }) => void;
   state: (view: GameView) => void;
   commandRejected: (data: { command: Command; reason: string }) => void;
-  errorMessage: (data: { message: string }) => void;
+  /** ちょっとしたお知らせ（断られた操作・誰かの切断など）。画面はそのまま */
+  notice: (data: { text: string; kind: 'error' | 'info' }) => void;
+  /** ルームから外れた → タイトルへ。keepSave=true なら保存した再接続情報は消さない（別タブで開いたときなど） */
+  errorMessage: (data: { message: string; keepSave?: boolean }) => void;
 };
 
 export type ClientToServer = {
-  startGame: (data: { countryId: CountryId }) => void;
-  resumeGame: (data: { roomId: string; token: string }) => void;
+  /** 1人で遊ぶ：自分だけのルームを作ってすぐ始める */
+  startGame: (data: { countryId: CountryId; name?: string }) => void;
+  createMatch: (data: { name: string }) => void;
+  joinMatch: (data: { code: string; name: string }) => void;
+  /** null で選択を外す */
+  pickCountry: (data: { countryId: CountryId | null }) => void;
+  startMatch: () => void;
+  resumeGame: (data: { code: string; token: string }) => void;
+  /** ロビーなら抜ける。ゲーム中なら自分の国を AI に任せて抜ける（最後の1人ならゲーム終了） */
   leaveGame: () => void;
   command: (command: Command) => void;
   setSpeed: (data: { seconds: number }) => void;

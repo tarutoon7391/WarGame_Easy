@@ -13,7 +13,7 @@ export function TitleScreen({ connected, llmMode, onSolo, onOnline, onHelp }: Pr
       <div className="start-title">
         <div className="start-year">1936 — 1939</div>
         <h1>WarGame Easy</h1>
-        <p className="start-sub">5か国の大戦略。1日3秒、約73分の戦い。</p>
+        <p className="start-sub">主要7か国と世界の小国。1日3秒、約73分の戦い。</p>
       </div>
       <div className="title-menu">
         <button className="btn big primary" disabled={!connected} onClick={onSolo}>

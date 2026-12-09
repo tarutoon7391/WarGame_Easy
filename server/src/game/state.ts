@@ -1,5 +1,5 @@
 // 1936年1月1日の初期状態を作る
-import { BALANCE, COUNTRY_IDS, DEFAULT_SPEED, DIVISION_STATS } from '../../../shared/constants';
+import { BALANCE, DEFAULT_SPEED, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, Policy, State } from '../../../shared/types';
 import { loadGameData } from '../data';
 
@@ -30,9 +30,10 @@ export function createInitialState(opts: {
     countries[c.id] = {
       id: c.id,
       name: c.name,
+      major: !c.minor,
       color: c.color,
       textColor: c.textColor,
-      controller: opts.humanCountries.includes(c.id) ? 'human' : 'ai',
+      controller: !c.minor && opts.humanCountries.includes(c.id) ? 'human' : 'ai',
       capital: capital.id,
       manpowerPool: c.manpowerPool,
       productionQueue: [],
@@ -86,9 +87,10 @@ export function createInitialState(opts: {
       }
     }
   }
-  for (const id of COUNTRY_IDS) {
-    if (!state.countries[id]) throw new Error(`countries.json に ${id} がありません`);
+  for (const id of MAJOR_IDS) {
+    if (!state.countries[id]?.major) throw new Error(`countries.json に主要国 ${id} がありません`);
   }
+  for (const [a, b] of data.wars) state.wars.push({ a, b, since: 0 });
   return state;
 }
 

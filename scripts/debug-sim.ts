@@ -1,5 +1,5 @@
 // デバッグ用：一定日数ごとに各国の状況を表示
-import { COUNTRY_IDS } from '../shared/constants';
+import { MAJOR_IDS } from '../shared/constants';
 import { dayToIso } from '../shared/dates';
 import { divisionsOf, enemiesOf } from '../server/src/game/helpers';
 import { Room } from '../server/src/room';
@@ -20,7 +20,7 @@ while (!room.state.gameOver && room.state.day < until) {
   }
   if (s.day % every === 0) {
     console.log(`== ${dayToIso(s.day)} 戦闘${s.battles.length}`);
-    for (const id of COUNTRY_IDS) {
+    for (const id of MAJOR_IDS) {
       const c = s.countries[id];
       if (c.capitulated) continue;
       const divs = divisionsOf(s, id);

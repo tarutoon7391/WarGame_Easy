@@ -1,5 +1,5 @@
 // 1日の処理の流れ（順番が大事）
-import { COUNTRY_IDS, END_DAY } from '../../../shared/constants';
+import { END_DAY, MAJOR_IDS } from '../../../shared/constants';
 import type { Command, CountryId, GameState } from '../../../shared/types';
 import { processCombat } from './combat';
 import { processCommands } from './commands';
@@ -8,7 +8,7 @@ import { processEconomy, processFocus } from './economy';
 import type { TickContext } from './events';
 import { applyFocusEffects } from './focus';
 import { planFronts, runOffensives } from './fronts';
-import { activeCountries, addNews, victoryPointsOf } from './helpers';
+import { activeMajors, addNews, victoryPointsOf } from './helpers';
 import { processMovement } from './movement';
 
 /**
@@ -36,23 +36,24 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
 
 export function scores(state: GameState): Record<CountryId, number> {
   const out = {} as Record<CountryId, number>;
-  for (const id of COUNTRY_IDS) out[id] = victoryPointsOf(state, id);
+  for (const id of MAJOR_IDS) out[id] = victoryPointsOf(state, id);
   return out;
 }
 
 export function checkVictory(state: GameState): void {
   if (state.gameOver) return;
-  const active = activeCountries(state);
+  // 勝敗は主要国だけで決める（小国は数えない）
+  const active = activeMajors(state);
   if (active.length === 1) {
     const winner = active[0].id;
     state.gameOver = { winner, reason: 'conquest', scores: scores(state), day: state.day };
-    addNews(state, 'game', `ほかの4か国がすべて降伏した。${active[0].name}の勝利！`, [winner]);
+    addNews(state, 'game', `ほかの主要国がすべて降伏した。${active[0].name}の勝利！`, [winner]);
     state.paused = true;
     return;
   }
   if (state.day >= END_DAY) {
     const sc = scores(state);
-    const winner = [...COUNTRY_IDS].sort((a, b) => sc[b] - sc[a] || (a < b ? -1 : 1))[0];
+    const winner = [...MAJOR_IDS].sort((a, b) => sc[b] - sc[a] || (a < b ? -1 : 1))[0];
     state.gameOver = { winner, reason: 'victoryPoints', scores: sc, day: state.day };
     addNews(state, 'game', `1939年12月31日、終戦。勝利点${sc[winner]}で${state.countries[winner].name}の勝利！`, [winner]);
     state.paused = true;

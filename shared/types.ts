@@ -1,7 +1,8 @@
 // サーバーとクライアントで共有する型。
 // ゲーム状態の「正しい値」はサーバーだけが持ち、クライアントは buildView() で作った見え方を受け取る。
 
-export type CountryId = 'GER' | 'SOV' | 'ENG' | 'FRA' | 'JAP';
+/** 国のID。主要国（プレイ可能）は MAJOR_IDS、それ以外は小国（server/data/countries.json） */
+export type CountryId = string;
 export type Terrain = 'plain' | 'mountain' | 'river';
 export type DivisionType = 'infantry' | 'tank';
 export type BuildItem = 'infantry' | 'tank' | 'civFactory' | 'milFactory';
@@ -123,6 +124,8 @@ export type PolicySource = 'default' | 'mock' | 'llm';
 export type Country = {
   id: CountryId;
   name: string;
+  /** true = 主要国（プレイできる・勝敗に数える）。false = 小国（守るだけ・降伏すると併合される） */
+  major: boolean;
   color: string;
   textColor: string;
   controller: Controller;

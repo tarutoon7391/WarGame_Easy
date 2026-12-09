@@ -1,7 +1,7 @@
 // ルーム = 1つのゲーム（時計・命令キュー・AI）。誰がどの国を動かすかは match.ts が決める
-import { COUNTRY_IDS, SPEED_OPTIONS } from '../../shared/constants';
+import { SPEED_OPTIONS } from '../../shared/constants';
 import type { Command, CountryId, GameState } from '../../shared/types';
-import { newFieldMemory, runFieldAI, type FieldMemory } from './ai/field';
+import { buildAiIndex, newFieldMemory, runFieldAI, type FieldMemory } from './ai/field';
 import type { LlmConfig } from './ai/llm';
 import { GeneralStaff } from './ai/staff';
 import { processCommands } from './game/commands';
@@ -30,13 +30,12 @@ export class Room {
   private queue: Command[] = [];
   private timer: NodeJS.Timeout | null = null;
   private pausedFlush: NodeJS.Timeout | null = null;
-  private fieldMemory: Record<CountryId, FieldMemory>;
+  private fieldMemory = new Map<CountryId, FieldMemory>();
   private disposed = false;
 
   constructor(private readonly opts: RoomOptions) {
     this.id = opts.id;
     this.state = createInitialState({ roomId: opts.id, humanCountries: opts.humanCountries, seed: opts.seed });
-    this.fieldMemory = Object.fromEntries(COUNTRY_IDS.map((id) => [id, newFieldMemory()])) as Record<CountryId, FieldMemory>;
     this.staff = new GeneralStaff(() => this.state, opts.llm);
   }
 
@@ -139,10 +138,12 @@ export class Room {
 
   /** AI現場層が翌日の命令を作ってキューに入れる */
   private collectAiCommands(): void {
-    for (const id of COUNTRY_IDS) {
-      const c = this.state.countries[id];
+    const index = buildAiIndex(this.state);
+    for (const c of Object.values(this.state.countries)) {
       if (c.controller !== 'ai' || c.capitulated) continue;
-      for (const cmd of runFieldAI(this.state, id, this.fieldMemory[id])) this.queue.push(cmd);
+      let memory = this.fieldMemory.get(c.id);
+      if (!memory) this.fieldMemory.set(c.id, (memory = newFieldMemory()));
+      for (const cmd of runFieldAI(this.state, c.id, memory, index)) this.queue.push(cmd);
     }
   }
 }

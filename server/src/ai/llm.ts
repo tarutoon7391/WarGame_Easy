@@ -1,6 +1,6 @@
 // LLM作戦部：Anthropic API に状況の要約を渡し、tool use で方針(JSON)を返させる
 import Anthropic from '@anthropic-ai/sdk';
-import { COUNTRY_IDS, LLM_SETTINGS } from '../../../shared/constants';
+import { LLM_SETTINGS, MAJOR_IDS } from '../../../shared/constants';
 import type { CountryId } from '../../../shared/types';
 import { PERSONALITIES } from './personalities';
 import type { CountrySummary } from './summary';
@@ -153,11 +153,13 @@ const SYSTEM_PROMPT = `あなたは1936〜1939年を舞台にした戦略シミ�
 - warTargets は攻める予定の国の id。宣戦布告には準備日数がかかり、相手の同盟国も参戦します。勝ち目のない戦争は避けてください。
 - allianceProposals は同盟を申し込む国の id。allianceResponses は incomingAllianceProposals への返事です。
 - statement は画面のニュース欄に出す、その国の指導部らしい一言です。日本語で80字以内。
-- 国の id は GER(ドイツ) SOV(ソ連) ENG(イギリス) FRA(フランス) JAP(日本) です。
-- ゲームは1939年12月31日に終わり、そのとき支配している州の勝利点の合計が一番多い国が勝ちます。首都を取られた国は降伏します。`;
+- 主要国の id は GER(ドイツ) SOV(ソ連) ENG(イギリス) FRA(フランス) ITA(イタリア) JAP(日本) USA(アメリカ) です。
+- それ以外は小国です（minors に載っています）。小国は自分からは攻めず、同盟もしません。小国に宣戦すると10日で開戦し、首都を取ると降伏して、全土（工場・人的資源ごと）が自国に併合されます。
+- 同盟を申し込めるのは主要国だけです。
+- ゲームは1939年12月31日に終わり、そのとき支配している州の勝利点の合計が一番多い主要国が勝ちます。首都を取られた国は降伏します。`;
 
-function policyTool(self: CountryId, focusIds: string[]): Anthropic.Tool {
-  const others = COUNTRY_IDS.filter((id) => id !== self);
+function policyTool(self: CountryId, focusIds: string[], targets: CountryId[]): Anthropic.Tool {
+  const others = MAJOR_IDS.filter((id) => id !== self);
   return {
     name: 'set_policy',
     description: 'この国のこれから約1か月の方針を決める。必ず1回だけ呼ぶ。',
@@ -179,7 +181,7 @@ function policyTool(self: CountryId, focusIds: string[]): Anthropic.Tool {
           required: ['infantry', 'tank', 'factories'],
           additionalProperties: false,
         },
-        warTargets: { type: 'array', items: { type: 'string', enum: others }, description: '攻める予定の国' },
+        warTargets: { type: 'array', items: { type: 'string', enum: targets }, description: '攻める予定の国（主要国・小国）' },
         allianceProposals: { type: 'array', items: { type: 'string', enum: others }, description: '同盟を申し込む国' },
         allianceResponses: {
           type: 'array',
@@ -219,7 +221,7 @@ export async function askGeneralStaff(config: LlmConfig, self: CountryId, summar
       model: config.model,
       max_tokens: 8000,
       system: SYSTEM_PROMPT,
-      tools: [policyTool(self, focusIds)],
+      tools: [policyTool(self, focusIds, [...summary.others.map((o) => o.id), ...summary.minors.map((m) => m.id)])],
       tool_choice: { type: 'auto' },
       ...(config.effort ? { output_config: { effort: config.effort } } : {}),
       messages: [{ role: 'user', content: userText }],

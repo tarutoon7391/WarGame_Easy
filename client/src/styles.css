@@ -234,7 +234,7 @@ select {
   background: radial-gradient(ellipse at 50% 30%, #1d2631 0%, #0f1318 70%);
 }
 .start-inner {
-  width: min(1100px, 94vw);
+  width: min(1240px, 96vw);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -260,8 +260,8 @@ select {
 }
 .country-cards {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
   width: 100%;
 }
 .country-card {
@@ -270,13 +270,13 @@ select {
   gap: 6px;
   align-items: flex-start;
   text-align: left;
-  padding: 14px;
+  padding: 12px 10px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   cursor: pointer;
   transition: border-color 0.15s, transform 0.15s, background 0.15s;
-  min-height: 150px;
+  min-height: 160px;
 }
 .country-card:hover {
   border-color: #4a5a6e;
@@ -484,12 +484,20 @@ select {
   letter-spacing: 0.3em;
   pointer-events: none;
 }
-.neutral-label {
-  fill: #5a636e;
+/* 国名：州の色の上に薄く大きく。都市名（白・小さい）と見分けられるように */
+.country-label {
+  fill: #f4efe2;
+  fill-opacity: 0.6;
+  stroke: #05070a;
+  stroke-opacity: 0.4;
+  paint-order: stroke;
+  stroke-linejoin: round;
   text-anchor: middle;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  dominant-baseline: central;
+  font-weight: 800;
+  letter-spacing: 0.12em;
   pointer-events: none;
+  transition: opacity 0.2s;
 }
 .route {
   fill: none;
@@ -996,6 +1004,21 @@ select {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.dip-row.minor {
+  padding: 4px 8px;
+}
+.dip-row.picked {
+  border-color: var(--accent);
+}
+.dip-stats {
+  margin-left: auto;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.link-btn {
+  align-self: flex-start;
+  margin-top: 6px;
 }
 .dip-top {
   display: flex;

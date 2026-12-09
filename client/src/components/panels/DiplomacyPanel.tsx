@@ -1,19 +1,23 @@
-import { useState } from 'react';
-import { COUNTRY_IDS } from '../../../../shared/constants';
+import { useMemo, useState } from 'react';
+import { BALANCE } from '../../../../shared/constants';
 import { dayToJapanese } from '../../../../shared/dates';
-import type { Command, CountryId, GameView } from '../../../../shared/types';
-import { atWar, divisionsOf, factoryTotals, sameFaction, victoryPoints } from '../../lib/game';
+import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
+import { atWar, buildAdjacency, declared, divisionsOf, factoryTotals, majors, minors, neighborCountries, sameFaction, victoryPoints } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
 import { Chip, Section } from '../ui';
 
 type Props = {
   view: GameView;
+  staticData: StaticData;
   me: CountryId;
+  selectedState: string | null;
   onCommand: (cmd: Command) => void;
 };
 
-export function DiplomacyPanel({ view, me, onCommand }: Props) {
+export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand }: Props) {
   const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
+  const [allMinors, setAllMinors] = useState(false);
+  const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const incoming = view.proposals.filter((p) => p.to === me);
   const myCapitulated = view.countries[me].capitulated;
 
@@ -29,6 +33,39 @@ export function DiplomacyPanel({ view, me, onCommand }: Props) {
     if (view.proposals.some((p) => p.from === me && p.to === c)) return { text: '同盟を提案中', cls: '' };
     return { text: '中立', cls: '' };
   };
+
+  // 小国：ふだんは「接している・戦争中・開戦前・地図で選んだ州の国」だけ出す
+  const near = neighborCountries(view, adjacency, me);
+  const picked = selectedState ? view.states[selectedState].owner : null;
+  const minorIds = minors(view).filter((c) => {
+    if (allMinors) return true;
+    return near.has(c) || atWar(view, me, c) || declared(view, me, c) || c === picked;
+  });
+  const minorRank = (c: CountryId) => (view.countries[c].capitulated ? 3 : atWar(view, me, c) ? 0 : declared(view, me, c) ? 1 : 2);
+  minorIds.sort((a, b) => minorRank(a) - minorRank(b));
+  const totalMinors = minors(view).filter((c) => !view.countries[c].capitulated).length;
+
+  const warButton = (c: CountryId, disabled: boolean) =>
+    confirmWar === c ? (
+      <>
+        <button
+          className="btn sm danger"
+          onClick={() => {
+            onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
+            setConfirmWar(null);
+          }}
+        >
+          本当に宣戦する
+        </button>
+        <button className="btn sm" onClick={() => setConfirmWar(null)}>
+          やめる
+        </button>
+      </>
+    ) : (
+      <button className="btn sm danger-outline" disabled={disabled} onClick={() => setConfirmWar(c)}>
+        宣戦布告
+      </button>
+    );
 
   return (
     <div className="panel">
@@ -50,16 +87,18 @@ export function DiplomacyPanel({ view, me, onCommand }: Props) {
         </Section>
       )}
 
-      <Section title="各国">
+      <Section title="主要国">
         <div className="dip-list">
-          {COUNTRY_IDS.filter((c) => c !== me).map((c) => {
+          {majors(view)
+            .filter((c) => c !== me)
+            .map((c) => {
             const cc = view.countries[c];
             const rel = relation(c);
             const f = factoryTotals(view, c);
             const canAct = !cc.capitulated && !myCapitulated;
             const war = atWar(view, me, c);
             const ally = sameFaction(view, me, c);
-            const declared = view.declarations.some((d) => d.from === me && d.to === c);
+            const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
             const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
             return (
               <div key={c} className="dip-row">
@@ -78,29 +117,10 @@ export function DiplomacyPanel({ view, me, onCommand }: Props) {
                 </div>
                 {canAct && (
                   <div className="row-buttons">
-                    {confirmWar === c ? (
-                      <>
-                        <button
-                          className="btn sm danger"
-                          onClick={() => {
-                            onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
-                            setConfirmWar(null);
-                          }}
-                        >
-                          本当に宣戦する
-                        </button>
-                        <button className="btn sm" onClick={() => setConfirmWar(null)}>
-                          やめる
-                        </button>
-                      </>
-                    ) : (
-                      <button className="btn sm danger-outline" disabled={war || ally || declared} onClick={() => setConfirmWar(c)}>
-                        宣戦布告
-                      </button>
-                    )}
+                    {warButton(c, war || ally || isDeclared)}
                     <button
                       className="btn sm"
-                      disabled={war || ally || proposed || declared}
+                      disabled={war || ally || proposed || isDeclared}
                       onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
                     >
                       同盟を提案
@@ -112,6 +132,39 @@ export function DiplomacyPanel({ view, me, onCommand }: Props) {
           })}
         </div>
         <div className="hint">宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。同盟国は自動で参戦します。</div>
+      </Section>
+
+      <Section title={`小国 ${allMinors ? `全${minorIds.length}` : `${minorIds.length}／${totalMinors}`}`}>
+        <div className="dip-list">
+          {minorIds.length === 0 && <div className="muted small">接している小国はありません。</div>}
+          {minorIds.map((c) => {
+            const cc = view.countries[c];
+            const rel = relation(c);
+            const f = factoryTotals(view, c);
+            const war = atWar(view, me, c);
+            const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
+            return (
+              <div key={c} className={`dip-row minor ${c === picked ? 'picked' : ''}`}>
+                <div className="dip-top">
+                  <Chip view={view} id={c} />
+                  <span className="muted small dip-stats">
+                    点{victoryPoints(view, c)} 師{divisionsOf(view, c).length} 工{f.civ + f.mil}
+                  </span>
+                  <span className={`tag ${rel.cls}`}>{rel.text}</span>
+                </div>
+                {!cc.capitulated && !myCapitulated && !war && (
+                  <div className="row-buttons">{warButton(c, sameFaction(view, me, c) || isDeclared)}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <button className="btn sm link-btn" onClick={() => setAllMinors(!allMinors)}>
+          {allMinors ? '関わりのある小国だけ表示' : 'すべての小国を表示'}
+        </button>
+        <div className="hint">
+          小国とは同盟できません。準備は{BALANCE.WAR_PREP_DAYS_MINOR}日。首都を取ると降伏し、すべての州・工場があなたのものに（人的資源は半分）。攻めるときは、同盟国は加わりません。
+        </div>
       </Section>
 
       {view.factions.length > 0 && (

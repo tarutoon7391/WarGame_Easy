@@ -1,7 +1,8 @@
 // 調整用の数値はすべてここにまとめる（バランス調整はこのファイルを触る）
 import type { CountryId, DivisionType, Terrain } from './types';
 
-export const COUNTRY_IDS: CountryId[] = ['GER', 'SOV', 'ENG', 'FRA', 'JAP'];
+/** 主要国（プレイできる国）。それ以外の国は小国 */
+export const MAJOR_IDS: CountryId[] = ['GER', 'SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA'];
 
 export const START_DATE = '1936-01-01';
 /** 1939-12-31 の日番号（0 = 1936-01-01） */
@@ -55,12 +56,19 @@ export const BALANCE = {
   OFFENSIVE_MIN_POWER_RATIO: 0.9,
   /** 宣戦布告から開戦までの日数（国家方針で短縮できる） */
   WAR_PREP_DAYS: 20,
+  /** 小国への宣戦布告から開戦までの日数 */
+  WAR_PREP_DAYS_MINOR: 10,
   /** 国家方針1つにかかる日数 */
   FOCUS_DAYS: 35,
   /** 同盟提案の有効日数 */
   ALLIANCE_PROPOSAL_EXPIRE_DAYS: 30,
   /** 占領地（中核でない州）からの人的資源の割合 */
   OCCUPIED_MANPOWER_FACTOR: 0.3,
+  /** 降伏した国から得た州（併合地・植民地）からの人的資源の割合 */
+  ANNEXED_MANPOWER_FACTOR: 0.5,
+  /** 小国が持てる師団の上限 = 2 + 州の数 × これ（最大 MINOR_MAX_DIVISIONS） */
+  MINOR_DIVISIONS_PER_STATE: 2,
+  MINOR_MAX_DIVISIONS: 20,
   /** キューの最大長 */
   MAX_QUEUE: 20,
   /** 保持するニュースの数 */
@@ -80,8 +88,8 @@ export const LLM_SETTINGS = {
 
 /** 複数人ルーム */
 export const MATCH_SETTINGS = {
-  /** 1ルームの最大人数（1国1人） */
-  MAX_PLAYERS: 5,
+  /** 1ルームの最大人数（1国1人。主要国の数） */
+  MAX_PLAYERS: 7,
   /** 招待コードの長さ・使う文字（0/O・1/I など見間違えやすい文字は使わない） */
   CODE_LENGTH: 5,
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',

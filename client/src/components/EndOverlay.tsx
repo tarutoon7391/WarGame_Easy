@@ -1,4 +1,4 @@
-import { COUNTRY_IDS } from '../../../shared/constants';
+import { MAJOR_IDS } from '../../../shared/constants';
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView } from '../../../shared/types';
 import { victoryPoints } from '../lib/game';
@@ -7,13 +7,13 @@ type Props = { view: GameView; me: CountryId; onClose: () => void; onLeave: () =
 
 export function EndOverlay({ view, me, onClose, onLeave }: Props) {
   const over = view.gameOver;
-  const scores = over?.scores ?? Object.fromEntries(COUNTRY_IDS.map((c) => [c, victoryPoints(view, c)]));
-  const ranking = [...COUNTRY_IDS].sort((a, b) => scores[b] - scores[a]);
+  const scores = over?.scores ?? Object.fromEntries(MAJOR_IDS.map((c) => [c, victoryPoints(view, c)]));
+  const ranking = [...MAJOR_IDS].sort((a, b) => scores[b] - scores[a]);
   const won = over?.winner === me;
   const title = over ? (won ? '勝利' : '敗北') : '降伏';
   const sub = over
     ? over.reason === 'conquest'
-      ? `${view.countries[over.winner].name}がほかの4か国をすべて降伏させた。`
+      ? `${view.countries[over.winner].name}がほかの主要国をすべて降伏させた。`
       : `${dayToJapanese(over.day)}、勝利点で${view.countries[over.winner].name}の勝利。`
     : `${view.countries[me].name}は首都を失い降伏した。ゲームの続きは観戦できます。`;
 

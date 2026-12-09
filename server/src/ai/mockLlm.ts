@@ -2,7 +2,7 @@
 import { isoToDay } from '../../../shared/dates';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
-import { borderStates } from '../game/fronts';
+import { borderStates, sharesOwnBorder } from '../game/fronts';
 import { alliesOf, divisionsOf, enemiesOf, sameFaction } from '../game/helpers';
 import { PERSONALITIES } from './personalities';
 
@@ -22,6 +22,8 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
   const me = state.countries[self];
   const enemies = enemiesOf(state, self);
   const atWar = enemies.length > 0;
+  // 国境を接する相手との戦争中か（同盟で遠くの戦争に加わっただけなら手は空いている）
+  const busy = enemies.some((e) => sharesOwnBorder(state, self, e));
 
   // ---- 国家方針 ----
   if (p.focusChoice && !memory.focusChoice) {
@@ -48,17 +50,28 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     if (state.day < isoToDay(plan.earliest)) continue;
     if (plan.requiresFocus && !me.focusDone.includes(plan.requiresFocus)) continue;
     const t = state.countries[plan.target];
-    if (t.capitulated || sameFaction(state, self, plan.target)) continue;
+    if (!t || t.capitulated || sameFaction(state, self, plan.target)) continue;
+    if (plan.whenTargetAtWarWith && !enemiesOf(state, plan.target).includes(plan.whenTargetAtWarWith)) continue;
     if (enemies.includes(plan.target)) {
       warTargets.push(plan.target); // すでに戦争中なら続ける
       continue;
     }
-    // 自分で始めた戦争が続いているうちは新しい戦争を始めない
-    if (atWar) continue;
+    // 国境での戦争が続いているうちは新しい戦争を始めない
+    if (busy) continue;
     const ratio = myPower / Math.max(1, factionPower(state, plan.target));
     if (ratio >= plan.minRatio && borderStates(state, self, plan.target).length > 0) {
       warTargets.push(plan.target);
       break;
+    }
+  }
+
+  // 守ると約束した小国が主要国に攻められたら、攻めた国と戦う
+  for (const m of p.protects ?? []) {
+    const mc = state.countries[m];
+    if (!mc || mc.capitulated) continue;
+    for (const aggressor of enemiesOf(state, m)) {
+      if (aggressor === self || !state.countries[aggressor].major || sameFaction(state, self, aggressor)) continue;
+      if (!warTargets.includes(aggressor)) warTargets.push(aggressor);
     }
   }
 
@@ -70,9 +83,10 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     if (enemiesOf(state, a.country).some((e) => sameFaction(state, self, e) || e === self)) continue;
     allianceProposals.push(a.country);
   }
-  // 共通の敵がいる国にも声をかける
+  // 共通の敵がいる主要国にも声をかける
   for (const e of enemies) {
     for (const other of enemiesOf(state, e)) {
+      if (!state.countries[other].major) continue;
       if (other !== self && !sameFaction(state, self, other) && !allianceProposals.includes(other)) {
         if (!state.countries[other].capitulated) allianceProposals.push(other);
       }

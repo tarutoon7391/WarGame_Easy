@@ -14,6 +14,44 @@ export function borderStates(state: GameState, country: CountryId, target: Count
   return out.sort();
 }
 
+/** country 自身の州（同盟国の州は含めない）が target の州に接しているか */
+export function sharesOwnBorder(state: GameState, country: CountryId, target: CountryId): boolean {
+  for (const s of Object.values(state.states)) {
+    if (s.owner !== country) continue;
+    if (neighbors(state, s.id).some((n) => state.states[n.id].owner === target)) return true;
+  }
+  return false;
+}
+
+/** country から見た、すべての国との国境の州（相手国 → 州）。borderStates をまとめて1回で求める */
+export function borderMap(state: GameState, country: CountryId): Map<CountryId, string[]> {
+  const out = new Map<CountryId, string[]>();
+  for (const s of Object.values(state.states)) {
+    if (!isFriendly(state, country, s.owner)) continue;
+    const seen = new Set<CountryId>();
+    for (const n of neighbors(state, s.id)) {
+      const o = state.states[n.id].owner;
+      if (seen.has(o)) continue;
+      seen.add(o);
+      const list = out.get(o);
+      if (list) list.push(s.id);
+      else out.set(o, [s.id]);
+    }
+  }
+  for (const list of out.values()) list.sort();
+  return out;
+}
+
+/** 州ごと・国ごとの師団数（`州ID|国ID` → 数） */
+function divisionCounts(state: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const d of Object.values(state.divisions)) {
+    const k = `${d.stateId}|${d.owner}`;
+    out.set(k, (out.get(k) ?? 0) + 1);
+  }
+  return out;
+}
+
 function isIdle(d: Division): boolean {
   return !d.moveTo && !d.attacking && d.path.length === 0;
 }
@@ -34,25 +72,35 @@ export function planFronts(state: GameState): void {
     groups.get(key)!.push(d);
   }
 
+  const borders = new Map<CountryId, Map<CountryId, string[]>>();
+  const counts = divisionCounts(state);
   for (const [key, divs] of groups) {
     const [owner, target] = key.split('>') as [CountryId, CountryId];
-    const border = borderStates(state, owner, target);
+    if (!borders.has(owner)) borders.set(owner, borderMap(state, owner));
+    const border = borders.get(owner)!.get(target) ?? [];
     if (border.length === 0) {
       for (const d of divs) d.frontStateId = null;
       continue;
     }
-    distribute(state, owner, target, border, divs);
+    distribute(state, owner, target, border, divs, counts);
     for (const d of divs) routeTo(state, d, d.frontStateId);
   }
 }
 
-function distribute(state: GameState, owner: CountryId, target: CountryId, border: string[], divs: Division[]): void {
+function distribute(
+  state: GameState,
+  owner: CountryId,
+  target: CountryId,
+  border: string[],
+  divs: Division[],
+  counts: Map<string, number>,
+): void {
   // 重み：敵師団が近い州・自国の州ほど多く置く
   const weights = border.map((sid) => {
     let enemyNear = 0;
     for (const n of neighbors(state, sid)) {
       if (state.states[n.id].owner !== target) continue;
-      for (const e of Object.values(state.divisions)) if (e.stateId === n.id && e.owner === target) enemyNear++;
+      enemyNear += counts.get(`${n.id}|${target}`) ?? 0;
     }
     return 1 + enemyNear * 0.25 + (state.states[sid].owner === owner ? 0.5 : 0);
   });

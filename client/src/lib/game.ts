@@ -1,5 +1,5 @@
 // クライアント側で状態を読むための小さな関数群（計算の正しさはサーバーが持つ）
-import { COUNTRY_IDS, DIVISION_STATS } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
 
 export function atWar(v: GameView, a: CountryId, b: CountryId): boolean {
@@ -17,7 +17,64 @@ export function isFriendly(v: GameView, a: CountryId, b: CountryId): boolean {
 }
 
 export function enemiesOf(v: GameView, c: CountryId): CountryId[] {
-  return COUNTRY_IDS.filter((x) => atWar(v, c, x));
+  const out: CountryId[] = [];
+  for (const w of v.wars) {
+    if (w.a === c) out.push(w.b);
+    else if (w.b === c) out.push(w.a);
+  }
+  return out;
+}
+
+/** 主要国（プレイできる国） */
+export function majors(v: GameView): CountryId[] {
+  return MAJOR_IDS.filter((id) => v.countries[id]);
+}
+
+/** 小国（名前順） */
+export function minors(v: GameView): CountryId[] {
+  return Object.values(v.countries)
+    .filter((c) => !c.major)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+    .map((c) => c.id);
+}
+
+/** me の州（同盟国の州も含む）と接している国 */
+export function neighborCountries(v: GameView, adjacency: Adjacency, me: CountryId): Set<CountryId> {
+  const out = new Set<CountryId>();
+  for (const s of Object.values(v.states)) {
+    if (!isFriendly(v, me, s.owner)) continue;
+    for (const n of adjacency.get(s.id) ?? []) {
+      const o = v.states[n.id].owner;
+      if (!isFriendly(v, me, o)) out.add(o);
+    }
+  }
+  return out;
+}
+
+/** 宣戦通告が出ている（どちら向きでも） */
+export function declared(v: GameView, a: CountryId, b: CountryId): boolean {
+  return v.declarations.some((d) => (d.from === a && d.to === b) || (d.from === b && d.to === a));
+}
+
+/**
+ * 戦線の候補：主要国すべて＋戦争中・開戦前・師団を割り当て済みの小国。
+ * 小国は数が多いので、関わりのある国だけ出す（宣戦すれば開戦までに割り当てられる）
+ */
+export function frontTargets(v: GameView, me: CountryId): CountryId[] {
+  const mine = v.countries[me];
+  const assigned = new Set(divisionsOf(v, me).map((d) => d.front));
+  const ids = Object.values(v.countries)
+    .filter((c) => c.id !== me && !c.capitulated && !sameFaction(v, me, c.id))
+    .filter((c) => c.major || atWar(v, me, c.id) || declared(v, me, c.id) || assigned.has(c.id) || mine.offensives.includes(c.id))
+    .map((c) => c.id);
+  const rank = (c: CountryId) => (atWar(v, me, c) ? 0 : declared(v, me, c) ? 1 : v.countries[c].major ? 2 : 3);
+  return ids.sort((a, b) => rank(a) - rank(b) || MAJOR_IDS.indexOf(a) - MAJOR_IDS.indexOf(b) || v.countries[a].name.localeCompare(v.countries[b].name, 'ja'));
+}
+
+/** 州の人的資源のうち持ち主が使える割合（中核州は全部・併合地は半分・占領地は3割） */
+export function manpowerFactor(v: GameView, core: CountryId, owner: CountryId): number {
+  if (core === owner) return 1;
+  return v.countries[core]?.capitulated ? BALANCE.ANNEXED_MANPOWER_FACTOR : BALANCE.OCCUPIED_MANPOWER_FACTOR;
 }
 
 export type Adjacency = Map<string, { id: string; edge: Edge }[]>;
@@ -62,7 +119,7 @@ export function dailyManpower(v: GameView, c: CountryId): number {
   let sum = 0;
   for (const s of Object.values(v.states)) {
     if (s.owner !== c) continue;
-    sum += s.core === c ? s.manpower : s.manpower * 0.3;
+    sum += s.manpower * manpowerFactor(v, s.core, c);
   }
   return sum * (1 + v.countries[c].modifiers.manpower);
 }

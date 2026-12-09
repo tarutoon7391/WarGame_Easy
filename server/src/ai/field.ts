@@ -1,12 +1,12 @@
 // AI 現場層（普通のコード、毎日動く）。今の方針に従って、人間と同じ Command を作るだけ
-import { DIVISION_STATS } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { canAlly } from '../game/diplomacy';
 import { pickFactoryState } from '../game/commands';
 import { availableFocuses } from '../game/focus';
-import { borderStates } from '../game/fronts';
+import { borderMap } from '../game/fronts';
 import { distancesFrom, findPath } from '../game/graph';
-import { atWar, divisionsOf, enemiesOf, factoryTotals, isFriendly, maxOrg, sameFaction } from '../game/helpers';
+import { atWar, enemiesOf, factoryTotals, isFriendly, maxOrg, sameFaction } from '../game/helpers';
 import { neighbors } from '../game/graph';
 import { PERSONALITIES } from './personalities';
 
@@ -19,15 +19,41 @@ export function newFieldMemory(): FieldMemory {
   return { proposedAt: {}, declaredAt: {} };
 }
 
-export function runFieldAI(state: GameState, id: CountryId, memory: FieldMemory): Command[] {
+/** 師団の索引（全部の国のAIで使い回す。国が多いので毎回数え直さない） */
+export type AiIndex = { byOwner: Map<CountryId, Division[]>; byState: Map<string, Division[]> };
+
+export function buildAiIndex(state: GameState): AiIndex {
+  const byOwner = new Map<CountryId, Division[]>();
+  const byState = new Map<string, Division[]>();
+  for (const d of Object.values(state.divisions)) {
+    const o = byOwner.get(d.owner);
+    if (o) o.push(d);
+    else byOwner.set(d.owner, [d]);
+    const s = byState.get(d.stateId);
+    if (s) s.push(d);
+    else byState.set(d.stateId, [d]);
+  }
+  return { byOwner, byState };
+}
+
+const divsOf = (idx: AiIndex, c: CountryId): Division[] => idx.byOwner.get(c) ?? [];
+
+export function runFieldAI(state: GameState, id: CountryId, memory: FieldMemory, index?: AiIndex): Command[] {
   const c = state.countries[id];
   if (c.capitulated || c.controller !== 'ai' || state.gameOver) return [];
   const cmds: Command[] = [];
+  const idx = index ?? buildAiIndex(state);
+  if (!c.major) {
+    // 小国：工場は建てず、少しずつ歩兵を作り、攻められたら国境を守るだけ
+    planMinorProduction(state, id, idx, cmds);
+    planMilitary(state, id, idx, cmds, true);
+    return cmds;
+  }
   planFocus(state, id, cmds);
   planConstruction(state, id, cmds);
-  planProduction(state, id, cmds);
-  planDiplomacy(state, id, memory, cmds);
-  planMilitary(state, id, cmds);
+  planProduction(state, id, idx, cmds);
+  planDiplomacy(state, id, memory, idx, cmds);
+  planMilitary(state, id, idx, cmds);
   return cmds;
 }
 
@@ -55,14 +81,14 @@ function planConstruction(state: GameState, id: CountryId, cmds: Command[]): voi
   cmds.push({ type: 'build', countryId: id, item: share < civShare ? 'civFactory' : 'milFactory' });
 }
 
-function planProduction(state: GameState, id: CountryId, cmds: Command[]): void {
+function planProduction(state: GameState, id: CountryId, idx: AiIndex, cmds: Command[]): void {
   const c = state.countries[id];
   if (c.productionQueue.length >= 3) return;
   // 人的資源が尽きているときは積みすぎない
   if (c.productionQueue.length >= 1 && c.manpowerPool < DIVISION_STATS.tank.manpower) return;
   const r = c.policy.productionRatio;
   const tankShare = r.tank / Math.max(0.0001, r.tank + r.infantry);
-  const divs = divisionsOf(state, id);
+  const divs = divsOf(idx, id);
   const tanks = divs.filter((d) => d.type === 'tank').length + c.productionQueue.filter((q) => q.item === 'tank').length;
   const total = divs.length + c.productionQueue.length;
   let item: 'infantry' | 'tank' = tanks / Math.max(1, total) < tankShare ? 'tank' : 'infantry';
@@ -70,17 +96,27 @@ function planProduction(state: GameState, id: CountryId, cmds: Command[]): void 
   cmds.push({ type: 'build', countryId: id, item });
 }
 
-function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, cmds: Command[]): void {
+function planMinorProduction(state: GameState, id: CountryId, idx: AiIndex, cmds: Command[]): void {
+  const c = state.countries[id];
+  if (c.productionQueue.length > 0 || c.manpowerPool < DIVISION_STATS.infantry.manpower) return;
+  let owned = 0;
+  for (const s of Object.values(state.states)) if (s.owner === id) owned++;
+  const cap = Math.min(BALANCE.MINOR_MAX_DIVISIONS, 2 + owned * BALANCE.MINOR_DIVISIONS_PER_STATE);
+  if (divsOf(idx, id).length >= cap) return;
+  cmds.push({ type: 'build', countryId: id, item: 'infantry' });
+}
+
+function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx: AiIndex, cmds: Command[]): void {
   const c = state.countries[id];
   const p = c.policy;
-  const myDivs = divisionsOf(state, id).length;
+  const myDivs = divsOf(idx, id).length;
 
   for (const t of p.warTargets) {
     if (atWar(state, id, t) || sameFaction(state, id, t) || state.countries[t].capitulated) continue;
     if (state.declarations.some((d) => d.from === id && d.to === t)) continue;
     if (state.day - (memory.declaredAt[t] ?? -999) < 30) continue;
     // 明らかに準備不足なら待つ
-    if (myDivs < divisionsOf(state, t).length * 0.5) continue;
+    if (myDivs < divsOf(idx, t).length * 0.5) continue;
     memory.declaredAt[t] = state.day;
     cmds.push({ type: 'declareWar', countryId: id, targetCountryId: t });
   }
@@ -109,31 +145,44 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, cmd
 }
 
 /** 相手国の、こちらの国境に接する州にいる師団 */
-function enemyNearBorder(state: GameState, id: CountryId, target: CountryId, border: string[]): Division[] {
+function enemyNearBorder(state: GameState, id: CountryId, target: CountryId, border: string[], idx: AiIndex): Division[] {
   const near = new Set<string>();
   for (const sid of border) {
     for (const n of neighbors(state, sid)) if (state.states[n.id].owner === target) near.add(n.id);
   }
-  return Object.values(state.divisions).filter((d) => near.has(d.stateId) && !isFriendly(state, id, d.owner));
+  const out: Division[] = [];
+  for (const sid of near) for (const d of idx.byState.get(sid) ?? []) if (!isFriendly(state, id, d.owner)) out.push(d);
+  return out;
 }
 
-function planMilitary(state: GameState, id: CountryId, cmds: Command[]): void {
+function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Command[], minor = false): void {
   // 2日に1回で十分（命令の出しすぎを防ぐ）
   if (state.day % 2 !== 0) return;
   const c = state.countries[id];
-  const divs = divisionsOf(state, id).sort((a, b) => (a.id < b.id ? -1 : 1));
+  // 小国は攻められているときだけ考える
+  if (minor && !state.wars.some((w) => w.a === id || w.b === id) && !state.declarations.some((d) => d.to === id)) return;
+  const divs = [...divsOf(idx, id)].sort((a, b) => (a.id < b.id ? -1 : 1));
   if (divs.length === 0) return;
+  const borders = borderMap(state, id);
 
   // ---- どの国境に何割置くか ----
   const fronts = new Map<CountryId, { weight: number; border: string[] }>();
   const addFront = (t: CountryId, mult: number) => {
     if (fronts.has(t) || t === id || state.countries[t].capitulated || sameFaction(state, id, t)) return;
-    const border = borderStates(state, id, t);
+    const border = borders.get(t) ?? [];
     if (border.length === 0) return;
-    fronts.set(t, { weight: (1 + enemyNearBorder(state, id, t, border).length) * mult, border });
+    fronts.set(t, { weight: (1 + enemyNearBorder(state, id, t, border, idx).length) * mult, border });
   };
   const enemies = enemiesOf(state, id);
   for (const e of enemies) addFront(e, 2);
+  if (minor) {
+    // 小国は攻められたときだけ動く（平時は今の場所のまま）
+    for (const d of state.declarations) if (d.to === id) addFront(d.from, 2);
+    if (fronts.size === 0) return;
+  } else if (fronts.size > 0) {
+    // 戦争中でも、接している主要国との国境を空にはしない
+    for (const m of MAJOR_IDS) addFront(m, 0.4);
+  }
   if (fronts.size === 0) {
     for (const d of state.declarations) if (d.from === id) addFront(d.to, 1.5);
     for (const d of state.declarations) if (d.to === id) addFront(d.from, 2);
@@ -149,9 +198,11 @@ function planMilitary(state: GameState, id: CountryId, cmds: Command[]): void {
 
   // ---- 首都の守備隊：首都を取られたら降伏なので、首都に近い師団から残す ----
   const tense = enemies.length > 0 || state.declarations.some((d) => d.to === id || d.from === id);
-  const garrisonSize = tense
-    ? Math.min(6, 2 + Math.floor(divs.length / 12))
-    : Math.min(3, 1 + Math.floor(divs.length / 20));
+  const garrisonSize = minor
+    ? Math.max(1, Math.ceil(divs.length / 3))
+    : tense
+      ? Math.min(6, 2 + Math.floor(divs.length / 12))
+      : Math.min(3, 1 + Math.floor(divs.length / 20));
   const friendlyPass = (sid: string) => isFriendly(state, id, state.states[sid].owner);
   const capDist = distancesFrom(state, c.capital, 'infantry', friendlyPass);
   const candidates = divs
@@ -234,7 +285,8 @@ function planMilitary(state: GameState, id: CountryId, cmds: Command[]): void {
   }
   for (const [t, ids] of changes) cmds.push({ type: 'assignFront', countryId: id, divisionIds: ids, targetCountryId: t });
 
-  // ---- 攻勢のON/OFF：優勢ならON、劣勢ならOFF ----
+  // ---- 攻勢のON/OFF：優勢ならON、劣勢ならOFF（小国は攻めない） ----
+  if (minor) return;
   const aggression = PERSONALITIES[id].aggression;
   const onAt = 1.3 - aggression * 0.3;
   const offAt = onAt - 0.35;
@@ -250,7 +302,7 @@ function planMilitary(state: GameState, id: CountryId, cmds: Command[]): void {
       (s, d) => s + DIVISION_STATS[d.type].attack * (d.strength / 100) * (1 + c.modifiers.attack),
       0,
     );
-    const theirs = enemyNearBorder(state, id, e, f.border);
+    const theirs = enemyNearBorder(state, id, e, f.border, idx);
     const theirDef =
       1 +
       theirs.reduce(

@@ -6,6 +6,7 @@ export type WarPlan = {
   earliest: string; // この日以降に考える
   minRatio: number; // 自陣営/相手陣営の戦力比がこれ以上なら
   requiresFocus?: string; // この国家方針を終えていたら
+  whenTargetAtWarWith?: CountryId; // 相手がこの国と戦争中なら（火事場泥棒）
 };
 
 export type Personality = {
@@ -18,24 +19,30 @@ export type Personality = {
   preferredAllies: { country: CountryId; from: string }[];
   /** 提案されたら受ける相手（共通の敵がいれば誰でも受ける） */
   friendly: CountryId[];
+  /** 守ると約束している小国。主要国に攻められたら、攻めた国に宣戦する */
+  protects?: CountryId[];
   tankShare: number;
   /** 攻勢をかける積極性（0〜1） */
   aggression: number;
   peaceLines: string[];
 };
 
+/** 主要国の性格（小国には作戦部がない） */
 export const PERSONALITIES: Record<CountryId, Personality> = {
   GER: {
     text:
-      '1936年のドイツ。ヴェルサイユ体制の打破と再軍備を急ぐ全体主義国家。西のフランス・イギリスを警戒しつつ、' +
-      '将来は東方（ソ連）での「生存圏」獲得を狙う。日本とは反共産主義で接近している。準備が整う前の二正面戦争は避けたい。',
+      '1936年のドイツ。ヴェルサイユ体制の打破と再軍備を急ぐ全体主義国家。まずオーストリア・チェコスロバキア・ポーランドを手に入れ、' +
+      '西のフランス・イギリスを警戒しつつ、将来は東方（ソ連）での「生存圏」獲得を狙う。日本・イタリアとは接近している。準備が整う前の二正面戦争は避けたい。',
     focusOrder: ['ger_rearm', 'ger_four_year', 'ger_blitz', 'ger_rhineland', 'ger_autobahn', 'ger_west', 'ger_total_war', 'ger_east'],
     warPlans: [
-      { target: 'FRA', earliest: '1938-03-01', minRatio: 1.05 },
-      { target: 'SOV', earliest: '1939-04-01', minRatio: 1.2 },
+      { target: 'AUS', earliest: '1937-06-01', minRatio: 1 },
+      { target: 'CZE', earliest: '1938-03-01', minRatio: 1 },
+      { target: 'POL', earliest: '1938-10-01', minRatio: 1 },
+      { target: 'FRA', earliest: '1939-03-01', minRatio: 1.05 },
+      { target: 'SOV', earliest: '1939-06-01', minRatio: 1.2 },
     ],
     preferredAllies: [{ country: 'JAP', from: '1936-11-25' }],
-    friendly: ['JAP'],
+    friendly: ['JAP', 'ITA'],
     tankShare: 0.25,
     aggression: 0.8,
     peaceLines: ['ドイツは再び強国の座を取り戻す。', '再軍備を急げ。我々の時代が来る。', '東西の国境に目を光らせよ。'],
@@ -45,7 +52,14 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
       '1936年のソビエト連邦。五カ年計画で重工業化を進める共産主義国家。西のドイツと東の日本の両方を脅威と見ている。' +
       '自分から大戦争を始めるより国力を蓄えることを優先するが、好機があれば勢力拡大をためらわない。',
     focusOrder: ['sov_fyp', 'sov_army', 'sov_heavy', 'sov_defend', 'sov_siberia', 'sov_deep', 'sov_west'],
-    warPlans: [{ target: 'JAP', earliest: '1938-08-01', minRatio: 1.5 }],
+    warPlans: [
+      { target: 'JAP', earliest: '1938-08-01', minRatio: 1.5 },
+      { target: 'POL', earliest: '1939-01-01', minRatio: 1, whenTargetAtWarWith: 'GER' },
+      { target: 'EST', earliest: '1939-10-01', minRatio: 1.5 },
+      { target: 'LAT', earliest: '1939-10-01', minRatio: 1.5 },
+      { target: 'LIT', earliest: '1939-10-01', minRatio: 1.5 },
+      { target: 'FIN', earliest: '1939-11-01', minRatio: 1.5 },
+    ],
     preferredAllies: [],
     friendly: ['FRA'],
     tankShare: 0.15,
@@ -59,7 +73,8 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
     focusOrder: ['eng_rearm', 'eng_empire', 'eng_shadow', 'eng_air', 'eng_far_east', 'eng_entente', 'eng_armor'],
     warPlans: [],
     preferredAllies: [{ country: 'FRA', from: '1936-03-01' }],
-    friendly: ['FRA'],
+    friendly: ['FRA', 'USA'],
+    protects: ['POL', 'BEL', 'HOL', 'DEN', 'NOR', 'GRE', 'ROM', 'EGY', 'POR'],
     tankShare: 0.1,
     aggression: 0.3,
     peaceLines: ['平和を望むが、備えは怠らない。', '大英帝国の海の道を守り抜く。', '大陸の均衡が崩れることは許さない。'],
@@ -71,25 +86,56 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
     focusOrder: ['fra_maginot', 'fra_nationalize', 'fra_alliance', 'fra_colonial', 'fra_armor', 'fra_mobilize'],
     warPlans: [],
     preferredAllies: [{ country: 'ENG', from: '1936-01-15' }],
-    friendly: ['ENG', 'SOV'],
+    friendly: ['ENG', 'SOV', 'USA'],
+    protects: ['POL', 'BEL', 'LUX', 'SWI'],
     tankShare: 0.1,
     aggression: 0.3,
     peaceLines: ['国境の守りは万全である。', 'ドイツの動きから目を離すな。', '共和国は二度と侵略を許さない。'],
   },
   JAP: {
     text:
-      '1936年の日本。満州を勢力圏に置き、資源を求めて大陸と南方への進出を狙う軍国主義国家。' +
+      '1936年の日本。満州を勢力圏に置き、資源を求めて中国大陸と南方への進出を狙う軍国主義国家。' +
       '陸軍は北のソ連（北進論）、海軍は南の英仏植民地（南進論）を重視して対立している。ドイツとは反共産主義で接近している。',
     focusOrder: ['jap_army', 'jap_manchuria', 'CHOICE', 'jap_landing', 'jap_mobilize', 'jap_tairiku', 'jap_new_order'],
     focusChoice: ['jap_north', 'jap_south'],
     warPlans: [
+      { target: 'CHI', earliest: '1937-07-01', minRatio: 0.6 },
       { target: 'SOV', earliest: '1938-06-01', minRatio: 0.9, requiresFocus: 'jap_north' },
       { target: 'ENG', earliest: '1938-01-01', minRatio: 0.8, requiresFocus: 'jap_south' },
     ],
     preferredAllies: [{ country: 'GER', from: '1936-11-25' }],
-    friendly: ['GER'],
+    friendly: ['GER', 'ITA'],
     tankShare: 0.05,
     aggression: 0.7,
     peaceLines: ['東亜の安定は帝国の使命である。', '資源なくして帝国の未来なし。', '大陸の守りを固めよ。'],
+  },
+  ITA: {
+    text:
+      '1936年のイタリア。ムッソリーニのファシズム国家で、ローマ帝国の再興を夢見る。エチオピアと戦争中で、' +
+      '地中海を「我らの海」にしたい。アルバニアやバルカン半島、北アフリカでの拡大を狙う。英仏とは地中海で張り合い、ドイツに接近しつつある。',
+    focusOrder: ['ita_army', 'ita_autarky', 'ita_mare', 'ita_balkans', 'ita_industry', 'ita_axis', 'ita_total'],
+    warPlans: [
+      { target: 'ETH', earliest: '1936-01-01', minRatio: 0.5 },
+      { target: 'ALB', earliest: '1939-04-01', minRatio: 1 },
+      { target: 'GRE', earliest: '1939-10-01', minRatio: 1.3, requiresFocus: 'ita_balkans' },
+    ],
+    preferredAllies: [{ country: 'GER', from: '1939-05-22' }],
+    friendly: ['GER', 'JAP'],
+    tankShare: 0.1,
+    aggression: 0.6,
+    peaceLines: ['地中海は我らの海である。', 'ローマの栄光を再び。', '帝国の版図をアフリカに広げよ。'],
+  },
+  USA: {
+    text:
+      '1936年のアメリカ合衆国。世界一の工業力を持つが、孤立主義で軍は小さい。ヨーロッパやアジアの戦争に自分からは関わらない。' +
+      'ただし南北アメリカに手を出す国や、自国を攻める国は許さない。太平洋では日本の拡大を警戒している。',
+    focusOrder: ['usa_newdeal', 'usa_neutrality', 'usa_arsenal', 'usa_draft', 'usa_industry', 'usa_navy', 'usa_pacific'],
+    warPlans: [],
+    preferredAllies: [],
+    friendly: ['ENG', 'FRA'],
+    protects: ['MEX', 'GUA', 'HON', 'ELS', 'NIC', 'COS', 'PAN', 'CUB', 'HAI', 'DOM', 'COL', 'VEN', 'ECU', 'PRU', 'BOL', 'PAR', 'BRA', 'URU', 'ARG', 'CHL'],
+    tankShare: 0.15,
+    aggression: 0.4,
+    peaceLines: ['アメリカは戦争に加わらない。', '景気の回復が最優先だ。', '西半球に手を出す者は許さない。'],
   },
 };

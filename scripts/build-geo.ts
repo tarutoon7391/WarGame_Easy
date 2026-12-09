@@ -1,48 +1,36 @@
 // 世界地図の生成：Natural Earth（world-atlas）＋ scripts/geo/places.ts → client/src/generated/geo.json
 // 使い方: npm run geo
-// - 投影はミラー図法（ふつうの世界地図に近い見た目）
+// - 投影はミラー図法（ふつうの世界地図に近い見た目）。全世界で、つなぎ目はベーリング海峡
 // - 各国の1936年の領土を作り、国の中で「州の都市に一番近い場所」で分けて州の形にする（島ごとに分ける）
-// - 州どうしの境界線、中立国、海上ルートも作る。州の表示位置(x,y)は server/data/map.json に書き戻す
+// - 州どうしが接していれば陸路、places.ts の SEA_LINKS は海上ルート（通り道は海の上を自動で探す）
+// - 州の表示位置(x,y)と隣接（edges）は server/data/map.json に書き戻す
 import fs from 'node:fs';
 import path from 'node:path';
 import { Delaunay } from 'd3-delaunay';
-import { geoProjection } from 'd3-geo';
 import polygonClipping, { type MultiPolygon, type Pair, type Polygon, type Ring } from 'polygon-clipping';
 import { feature } from 'topojson-client';
 import { presimplify, simplify } from 'topojson-simplify';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-import type { CountryId } from '../shared/types';
-import {
-  AREAS,
-  MAP_WIDTH,
-  NEUTRAL_LABELS,
-  NEUTRAL_NAMES,
-  PLACES,
-  SEA_LABELS,
-  SEA_ROUTES,
-  TERRITORY,
-  VIEW,
-} from './geo/places';
+import { AREAS, CANALS, LAND_LINKS, MAP_WIDTH, NEUTRAL_NAMES, PLACES, SEA_LABELS, SEA_LINKS, TERRITORY, VIEW } from './geo/places';
 
 const root = path.resolve(import.meta.dirname, '..');
-const SIMPLIFY_WEIGHT = Number(process.env.GEO_SIMPLIFY ?? 0.0015); // 経緯度²。大きいほど粗い
+const SIMPLIFY_WEIGHT = Number(process.env.GEO_SIMPLIFY ?? 0.002); // 経緯度²。大きいほど粗い
+/** 接している長さがこれ未満（点で触れているだけなど）なら陸路にしない */
+const MIN_SHARED_BORDER = 3;
+/** 海上ルートの長さ：通り道がこの長さ（SVG単位）ごとに移動日数の倍率+1 */
+const SEA_LENGTH_UNIT = 420;
 
 // ---------- 投影（ミラー図法） ----------
 const rad = Math.PI / 180;
 const millerY = (phi: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * phi));
-const centerLon = (VIEW.west + VIEW.east) / 2;
 const scale = MAP_WIDTH / ((VIEW.east - VIEW.west) * rad);
 const height = Math.round(scale * (millerY(VIEW.north * rad) - millerY(VIEW.south * rad)));
-const projection = geoProjection((lambda: number, phi: number) => [lambda, millerY(phi)])
-  .rotate([-centerLon, 0])
-  .scale(scale)
-  .translate([MAP_WIDTH / 2, scale * millerY(VIEW.north * rad)])
-  .precision(0);
-const project = (p: [number, number]): Pair => {
-  const xy = projection(p);
-  if (!xy) throw new Error(`投影できない: ${p}`);
-  return [xy[0], xy[1]];
-};
+const topY = scale * millerY(VIEW.north * rad);
+/** 経度は west〜west+360 の続きの値で渡す（それ以外も、そのまま横にずれた位置になる） */
+const project = ([lon, lat]: [number, number]): Pair => [(lon - VIEW.west) * rad * scale, topY - scale * millerY(lat * rad)];
+/** 経度を west〜west+360 にそろえる */
+const wrapLon = (lon: number) => (lon < VIEW.west ? lon + 360 : lon >= VIEW.east ? lon - 360 : lon);
+const projectPlace = (p: [number, number]): Pair => project([wrapLon(p[0]), p[1]]);
 
 // ---------- 地図データ ----------
 const topo = JSON.parse(
@@ -59,26 +47,27 @@ function polygonsOf(geom: GeoJSON.Geometry | null): GeoPolygon[] {
   return [];
 }
 
-// 表示範囲に関係する部分だけ（アメリカ大陸・南極などを落とす）。投影の切れ目をまたぐ部分も落とす
-function keepPolygon(poly: GeoPolygon): boolean {
-  const outer = poly[0];
-  let minLon = Infinity;
-  let maxLon = -Infinity;
-  let minLat = Infinity;
-  for (const [lon, lat] of outer) {
-    minLon = Math.min(minLon, lon);
-    maxLon = Math.max(maxLon, lon);
-    minLat = Math.min(minLat, lat);
-  }
-  if (minLat < -50) return false;
-  return minLon >= -30 || maxLon <= -165;
+/** 経度をつなぎ目の内側にそろえる。つなぎ目をまたぐ多角形は null */
+function normalize(poly: GeoPolygon): GeoPolygon | null {
+  const out = poly.map((ring) => ring.map(([lon, lat]) => [wrapLon(lon), lat] as [number, number]));
+  const lons = out[0].map((p) => p[0]);
+  if (Math.max(...lons) - Math.min(...lons) > 180) return null;
+  return out;
 }
 
-// 180度線をまたぐ多角形（ロシア本土・チュクチなど）は、西経側を +360 して続きの経度にする
-function unwrapAntimeridian(poly: GeoPolygon): GeoPolygon {
-  const lons = poly[0].map((p) => p[0]);
-  if (Math.max(...lons) - Math.min(...lons) <= 180) return poly;
-  return poly.map((ring) => ring.map(([lon, lat]) => [lon < 0 ? lon + 360 : lon, lat] as [number, number]));
+// 南極と、つなぎ目の向こう側に出てしまうアリューシャン列島などの小島は落とす
+function keepPolygon(poly: GeoPolygon): boolean {
+  let minLon = Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  for (const [lon, lat] of poly[0]) {
+    minLon = Math.min(minLon, lon);
+    minLat = Math.min(minLat, lat);
+    maxLat = Math.max(maxLat, lat);
+  }
+  if (maxLat < -58) return false;
+  if (minLon > 172 && minLat > 45) return false;
+  return true;
 }
 
 const VIEW_RECT: Polygon = [
@@ -94,9 +83,9 @@ const VIEW_RECT: Polygon = [
 function projectPolygons(geom: GeoJSON.Geometry | null): MultiPolygon {
   const out: MultiPolygon = [];
   for (const raw of polygonsOf(geom)) {
-    const poly = unwrapAntimeridian(raw);
-    if (!keepPolygon(poly)) continue;
-    out.push(poly.map((ring) => ring.map((p) => project(p as [number, number]))));
+    const poly = normalize(raw);
+    if (!poly || !keepPolygon(poly)) continue;
+    out.push(poly.map((ring) => ring.map((p) => project(p))));
   }
   if (out.length === 0) return [];
   return polygonClipping.intersection(out, VIEW_RECT);
@@ -110,36 +99,41 @@ for (const f of fc.features) {
   if (mp.length) byName.set(name, mp);
 }
 const area = (key: string): Polygon => [AREAS[key].map((p) => project(p))];
-const country = (name: string): MultiPolygon => {
-  const mp = byName.get(name);
-  if (!mp) throw new Error(`地図データに国がない: ${name}`);
-  return mp;
-};
+const unionAll = (list: MultiPolygon[]): MultiPolygon =>
+  list.length === 0 ? [] : list.length === 1 ? list[0] : polygonClipping.union(list[0], ...list.slice(1));
 
 // ---------- 各国の領土 ----------
-const COUNTRIES = Object.keys(TERRITORY) as CountryId[];
-const territory = {} as Record<CountryId, MultiPolygon>;
+const COUNTRIES = Object.keys(TERRITORY);
+const territory: Record<string, MultiPolygon> = {};
+const usedParts = new Map<string, MultiPolygon[]>(); // Natural Earth の国名 → 使った部分
 for (const c of COUNTRIES) {
   const parts: MultiPolygon[] = [];
   for (const t of TERRITORY[c]) {
-    let mp = country(t.name);
+    let mp = byName.get(t.name);
+    if (!mp) {
+      console.log(`  （地図データにない・小さすぎる: ${t.name}）`);
+      continue;
+    }
     if (t.area) mp = polygonClipping.intersection(mp, area(t.area));
     for (const m of t.minus ?? []) mp = polygonClipping.difference(mp, area(m));
-    if (mp.length) parts.push(mp);
+    if (!mp.length) continue;
+    parts.push(mp);
+    if (!usedParts.has(t.name)) usedParts.set(t.name, []);
+    usedParts.get(t.name)!.push(mp);
   }
-  territory[c] = parts.length > 1 ? polygonClipping.union(parts[0], ...parts.slice(1)) : parts[0];
+  territory[c] = unionAll(parts);
 }
-const playable = polygonClipping.union(territory[COUNTRIES[0]], ...COUNTRIES.slice(1).map((c) => territory[c]));
 
 // ---------- 州の形（島ごとに、都市に一番近い場所で分ける） ----------
-type MapJson = { states: { id: string; owner: CountryId; x: number; y: number; [k: string]: unknown }[]; edges: { a: string; b: string; sea?: boolean }[] };
+type MapState = { id: string; owner: string; x: number; y: number; [k: string]: unknown };
+type MapEdge = { a: string; b: string; sea: boolean; length?: number; name?: string };
 const mapPath = path.join(root, 'server/data/map.json');
-const mapJson = JSON.parse(fs.readFileSync(mapPath, 'utf8')) as MapJson;
+const mapJson = JSON.parse(fs.readFileSync(mapPath, 'utf8')) as { states: MapState[]; edges: MapEdge[] };
 const center: Record<string, Pair> = {};
 for (const s of mapJson.states) {
   const p = PLACES[s.id];
   if (!p) throw new Error(`PLACES に位置がない州: ${s.id}`);
-  center[s.id] = project(p);
+  center[s.id] = projectPlace(p);
 }
 
 function insideRing(p: Pair, ring: Ring): boolean {
@@ -152,44 +146,52 @@ function insideRing(p: Pair, ring: Ring): boolean {
   return inside;
 }
 const insidePolygon = (p: Pair, poly: Polygon) => insideRing(p, poly[0]) && !poly.slice(1).some((h) => insideRing(p, h));
+const dist = (a: Pair, b: Pair) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-const stateShape: Record<string, MultiPolygon> = {};
-const add = (id: string, mp: MultiPolygon) => {
+/** 都市のある島の部分（陸路の判定に使う） */
+const mainShape: Record<string, MultiPolygon> = {};
+/** 都市のない島（飛び地。形には含めるが陸路にはしない） */
+const extraShape: Record<string, MultiPolygon> = {};
+const addTo = (target: Record<string, MultiPolygon>, id: string, mp: MultiPolygon) => {
   if (!mp.length) return;
-  stateShape[id] = stateShape[id] ? polygonClipping.union(stateShape[id], mp) : mp;
+  target[id] = target[id] ? polygonClipping.union(target[id], mp) : mp;
 };
 for (const c of COUNTRIES) {
   const ids = mapJson.states.filter((s) => s.owner === c).map((s) => s.id);
+  if (ids.length === 0) throw new Error(`${c} に州がない`);
+  const polys = territory[c];
   // 都市を島（領土のかたまり）に割り当てる。海岸ぎりぎりで外に出た都市は一番近い島へ
   const home = new Map<string, number>();
   for (const id of ids) {
-    let idx = territory[c].findIndex((poly) => insidePolygon(center[id], poly));
-    if (idx < 0) {
+    let idx = polys.findIndex((poly) => insidePolygon(center[id], poly));
+    if (idx < 0 && polys.length) {
       let best = Infinity;
-      territory[c].forEach((poly, i) => {
+      polys.forEach((poly, i) => {
         for (const p of poly[0]) {
-          const dd = Math.hypot(p[0] - center[id][0], p[1] - center[id][1]);
+          const dd = dist(p, center[id]);
           if (dd < best) {
             best = dd;
             idx = i;
           }
         }
       });
-      console.log(`  ${id} は海岸の外 → 最寄りの陸地へ（${best.toFixed(1)}）`);
+      if (best > 25) console.log(`  ${id} は海岸から遠い → 最寄りの陸地へ（${best.toFixed(1)}）`);
     }
     home.set(id, idx);
   }
-  for (const [pi, poly] of territory[c].entries()) {
-    let inside = ids.filter((id) => home.get(id) === pi);
+  for (const [pi, poly] of polys.entries()) {
+    const inside = ids.filter((id) => home.get(id) === pi);
     if (inside.length === 0) {
-      // 都市のない島（四国・コルシカ・セイロンなど）は一番近い都市の州へ
+      // 都市のない島（四国・コルシカ・セイロンなど）は一番近い都市の州の飛び地
       const ring = poly[0];
       const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length;
       const cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
-      inside = [ids.reduce((best, id) => (Math.hypot(center[id][0] - cx, center[id][1] - cy) < Math.hypot(center[best][0] - cx, center[best][1] - cy) ? id : best))];
+      const near = ids.reduce((best, id) => (dist(center[id], [cx, cy]) < dist(center[best], [cx, cy]) ? id : best));
+      addTo(extraShape, near, [poly]);
+      continue;
     }
     if (inside.length === 1) {
-      add(inside[0], [poly]);
+      addTo(mainShape, inside[0], [poly]);
       continue;
     }
     const xs = poly[0].map((p) => p[0]);
@@ -199,70 +201,451 @@ for (const c of COUNTRIES) {
     inside.forEach((id, i) => {
       const cell = voronoi.cellPolygon(i) as Pair[] | null;
       if (!cell) return;
-      add(id, polygonClipping.intersection([poly], [cell]));
+      addTo(mainShape, id, polygonClipping.intersection([poly], [cell]));
     });
   }
 }
-for (const s of mapJson.states) if (!stateShape[s.id]) throw new Error(`州の形が作れなかった: ${s.id}`);
+// 地図データでは消えてしまう小さな島（グアム・サイパンなど）は、都市のまわりに小さな島を描く
+for (const s of mapJson.states) {
+  if (mainShape[s.id]) continue;
+  const [x, y] = center[s.id];
+  const ring: Ring = [];
+  for (let i = 0; i <= 8; i++) ring.push([x + 7 * Math.cos((i / 8) * Math.PI * 2), y + 5 * Math.sin((i / 8) * Math.PI * 2)]);
+  console.log(`  ${s.id} の島が地図データにない → 小さな島を描く`);
+  mainShape[s.id] = [[ring]];
+}
+const stateShape: Record<string, MultiPolygon> = {};
+for (const s of mapJson.states) {
+  stateShape[s.id] = extraShape[s.id] ? polygonClipping.union(mainShape[s.id], extraShape[s.id]) : mainShape[s.id];
+}
 
-// ---------- 中立国 ----------
+// ---------- どの国にも属さない土地 ----------
 const neutral: { name: string; d: string }[] = [];
 for (const [name, mp] of byName) {
-  const rest = polygonClipping.difference(mp, playable);
-  if (!rest.length) continue;
+  const used = usedParts.get(name);
+  const rest = used ? polygonClipping.difference(mp, ...used) : mp;
   // 面積が小さすぎるかけら（切り出しのすき間）は捨てる
-  const pieces = rest.filter((poly) => Math.abs(ringArea(poly[0])) > 4);
+  const pieces = rest.filter((poly) => Math.abs(ringArea(poly[0])) > 6);
   if (!pieces.length) continue;
   neutral.push({ name: NEUTRAL_NAMES[name] ?? name, d: toPath(pieces) });
 }
 
-// ---------- 州どうしの境界線 ----------
-const key = (p: Pair) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
-const segOwners = new Map<string, Set<string>>();
-const segPts = new Map<string, [Pair, Pair]>();
-for (const [id, mp] of Object.entries(stateShape)) {
-  for (const poly of mp) {
-    for (const ring of poly) {
-      for (let i = 0; i < ring.length - 1; i++) {
-        const a = ring[i];
-        const b = ring[i + 1];
-        const ka = key(a);
-        const kb = key(b);
-        if (ka === kb) continue;
-        const sk = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
-        if (!segOwners.has(sk)) segOwners.set(sk, new Set());
-        segOwners.get(sk)!.add(id);
-        segPts.set(sk, [a, b]);
+// ---------- 州どうしの境界線と、接しているか ----------
+type Seg = { id: string; main: boolean; a: Pair; b: Pair };
+const segs: Seg[] = [];
+for (const s of mapJson.states) {
+  for (const [shape, main] of [[mainShape[s.id], true], [extraShape[s.id] ?? [], false]] as const) {
+    for (const poly of shape) {
+      for (const ring of poly) {
+        for (let i = 0; i < ring.length - 1; i++) {
+          if (dist(ring[i], ring[i + 1]) > 1e-6) segs.push({ id: s.id, main, a: ring[i], b: ring[i + 1] });
+        }
       }
     }
   }
 }
-const pairSegs = new Map<string, [Pair, Pair][]>();
-for (const [sk, owners] of segOwners) {
-  if (owners.size !== 2) continue;
-  const [a, b] = [...owners].sort();
-  const pk = `${a}|${b}`;
-  if (!pairSegs.has(pk)) pairSegs.set(pk, []);
-  pairSegs.get(pk)!.push(segPts.get(sk)!);
-}
-const borders = [...pairSegs.entries()].map(([pk, segs]) => {
-  const [a, b] = pk.split('|');
-  return { a, b, d: chain(segs) };
-});
-const touching = new Set(pairSegs.keys());
-
-// ---------- 海上ルート・陸路のつながり ----------
-const routes: Record<string, number[][]> = {};
-const passes: string[] = []; // 隣り合っていない（中立国などをまたぐ）陸路
-for (const e of mapJson.edges) {
-  const k = `${e.a}|${e.b}`;
-  if (e.sea) {
-    const via = SEA_ROUTES[k] ?? [];
-    routes[k] = [center[e.a], ...via.map((p) => project(p)), center[e.b]].map(round2);
-  } else {
-    const pk = e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`;
-    if (!touching.has(pk)) passes.push(k);
+const GRID = 6;
+const buckets = new Map<string, number[]>();
+segs.forEach((sg, i) => {
+  const x0 = Math.floor(Math.min(sg.a[0], sg.b[0]) / GRID);
+  const x1 = Math.floor(Math.max(sg.a[0], sg.b[0]) / GRID);
+  const y0 = Math.floor(Math.min(sg.a[1], sg.b[1]) / GRID);
+  const y1 = Math.floor(Math.max(sg.a[1], sg.b[1]) / GRID);
+  for (let gx = x0; gx <= x1; gx++) {
+    for (let gy = y0; gy <= y1; gy++) {
+      const k = `${gx},${gy}`;
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k)!.push(i);
+    }
   }
+});
+function segDist(p: Pair, a: Pair, b: Pair): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+/** p の近くにある、ほかの州の線分（州ID → main か） */
+function statesNear(p: Pair, except: string): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  const k = `${Math.floor(p[0] / GRID)},${Math.floor(p[1] / GRID)}`;
+  for (const i of buckets.get(k) ?? []) {
+    const sg = segs[i];
+    if (sg.id === except) continue;
+    if (segDist(p, sg.a, sg.b) < 0.35) out.set(sg.id, (out.get(sg.id) ?? false) || sg.main);
+  }
+  return out;
+}
+const pairSegs = new Map<string, [Pair, Pair][]>();
+const sharedMain = new Map<string, number>(); // 都市のある島どうしが接している長さ
+for (const sg of segs) {
+  const mid: Pair = [(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2];
+  const na = statesNear(sg.a, sg.id);
+  if (na.size === 0) continue;
+  const nb = statesNear(sg.b, sg.id);
+  const nm = statesNear(mid, sg.id);
+  for (const [other, otherMain] of na) {
+    if (!nb.has(other) || !nm.has(other)) continue;
+    // 同じ境界は両方の州から見つかるので、ID の小さい州の側だけ使う
+    if (sg.id > other) continue;
+    const pk = `${sg.id}|${other}`;
+    if (!pairSegs.has(pk)) pairSegs.set(pk, []);
+    pairSegs.get(pk)!.push([sg.a, sg.b]);
+    if (sg.main && otherMain && nb.get(other) && nm.get(other)) sharedMain.set(pk, (sharedMain.get(pk) ?? 0) + dist(sg.a, sg.b));
+  }
+}
+const borders = [...pairSegs.entries()].map(([pk, list]) => {
+  const [a, b] = pk.split('|');
+  return { a, b, d: chain(list) };
+});
+const touching = [...sharedMain.entries()].filter(([, len]) => len >= MIN_SHARED_BORDER).map(([pk]) => pk).sort();
+const touchingSet = new Set(touching);
+
+// ---------- 海の道（海の上をマス目で最短経路探索） ----------
+const CELL = 6;
+const cols = Math.ceil(MAP_WIDTH / CELL);
+const rows = Math.ceil(height / CELL);
+const land = new Uint8Array(cols * rows);
+const cellOf = (p: Pair): [number, number] => [Math.floor(p[0] / CELL), Math.floor(p[1] / CELL)];
+const wrapC = (cx: number) => ((cx % cols) + cols) % cols;
+const idx = (cx: number, cy: number) => cy * cols + wrapC(cx);
+for (const mp of byName.values()) {
+  for (const poly of mp) {
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of poly[0]) {
+      y0 = Math.min(y0, p[1]);
+      y1 = Math.max(y1, p[1]);
+    }
+    const r0 = Math.max(0, Math.floor(y0 / CELL));
+    const r1 = Math.min(rows - 1, Math.ceil(y1 / CELL));
+    for (let r = r0; r <= r1; r++) {
+      const y = (r + 0.5) * CELL;
+      const xs: number[] = [];
+      for (const ring of poly) {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [xi, yi] = ring[i];
+          const [xj, yj] = ring[j];
+          if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
+        }
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const c0 = Math.max(0, Math.ceil(xs[k] / CELL - 0.5));
+        const c1 = Math.min(cols - 1, Math.floor(xs[k + 1] / CELL - 0.5));
+        for (let c = c0; c <= c1; c++) land[r * cols + c] = 1;
+      }
+    }
+  }
+}
+// 運河・狭い海峡は海にする
+for (const line of CANALS) {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = project(line[i]);
+    const b = project(line[i + 1]);
+    const steps = Math.ceil(dist(a, b) / (CELL / 3)) + 1;
+    for (let k = 0; k <= steps; k++) {
+      const [cx, cy] = cellOf([a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (cy + dy >= 0 && cy + dy < rows) land[idx(cx + dx, cy + dy)] = 0;
+    }
+  }
+}
+// 外洋につながっている海だけを通れる海にする（カスピ海・五大湖は除く）
+const sea = new Uint8Array(cols * rows);
+{
+  const [sx, sy] = cellOf(project([-30, 0]));
+  const stack = [idx(sx, sy)];
+  sea[stack[0]] = 1;
+  while (stack.length) {
+    const i = stack.pop()!;
+    const cx = i % cols;
+    const cy = (i - cx) / cols;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ny = cy + dy;
+      if (ny < 0 || ny >= rows) continue;
+      const j = idx(cx + dx, ny);
+      if (!sea[j] && !land[j]) {
+        sea[j] = 1;
+        stack.push(j);
+      }
+    }
+  }
+}
+// 岸からの距離（岸すれすれを通らないように、岸の近くは少し遠回り扱い）
+const shore = new Uint8Array(cols * rows).fill(9);
+{
+  let frontier: number[] = [];
+  for (let i = 0; i < sea.length; i++) if (!sea[i]) (shore[i] = 0), frontier.push(i);
+  for (let d = 1; d <= 3; d++) {
+    const next: number[] = [];
+    for (const i of frontier) {
+      const cx = i % cols;
+      const cy = (i - cx) / cols;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ny = cy + dy;
+        if (ny < 0 || ny >= rows) continue;
+        const j = idx(cx + dx, ny);
+        if (shore[j] > d) {
+          shore[j] = d;
+          next.push(j);
+        }
+      }
+    }
+    frontier = next;
+  }
+}
+const SHORE_COST = [0, 1.2, 0.5, 0.2, 0, 0, 0, 0, 0, 0];
+
+/** 都市から一番近い、外洋につながる海のマス */
+function portCell(id: string): [number, number] {
+  const [sx, sy] = cellOf(center[id]);
+  const seen = new Set([idx(sx, sy)]);
+  let frontier: [number, number][] = [[sx, sy]];
+  for (let step = 0; step < 80 && frontier.length; step++) {
+    let best: [number, number] | null = null;
+    let bestD = Infinity;
+    for (const [cx, cy] of frontier) {
+      if (sea[idx(cx, cy)]) {
+        const dd = Math.hypot(cx - sx, cy - sy);
+        if (dd < bestD) (bestD = dd), (best = [cx, cy]);
+      }
+    }
+    if (best) return best;
+    const next: [number, number][] = [];
+    for (const [cx, cy] of frontier) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ny = cy + dy;
+          if (ny < 0 || ny >= rows) continue;
+          const j = idx(cx + dx, ny);
+          if (seen.has(j)) continue;
+          seen.add(j);
+          next.push([cx + dx, ny]);
+        }
+      }
+    }
+    frontier = next;
+  }
+  throw new Error(`${id} の近くに海がない`);
+}
+
+class Heap {
+  private items: number[] = [];
+  private keys: number[] = [];
+  get size() {
+    return this.items.length;
+  }
+  push(item: number, key: number) {
+    this.items.push(item);
+    this.keys.push(key);
+    let i = this.items.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.keys[p] <= this.keys[i]) break;
+      this.swap(i, p);
+      i = p;
+    }
+  }
+  pop(): number {
+    const top = this.items[0];
+    const lastI = this.items.pop()!;
+    const lastK = this.keys.pop()!;
+    if (this.items.length) {
+      this.items[0] = lastI;
+      this.keys[0] = lastK;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < this.items.length && this.keys[l] < this.keys[m]) m = l;
+        if (r < this.items.length && this.keys[r] < this.keys[m]) m = r;
+        if (m === i) break;
+        this.swap(i, m);
+        i = m;
+      }
+    }
+    return top;
+  }
+  private swap(a: number, b: number) {
+    [this.items[a], this.items[b]] = [this.items[b], this.items[a]];
+    [this.keys[a], this.keys[b]] = [this.keys[b], this.keys[a]];
+  }
+}
+
+/** 海のマス目での最短経路。戻り値は横につながった（つなぎ目をまたいでも途切れない）マス座標の列 */
+function seaPath(from: [number, number], to: [number, number]): [number, number][] {
+  const n = cols * rows;
+  const g = new Float64Array(n).fill(Infinity);
+  const parent = new Int32Array(n).fill(-1);
+  const closed = new Uint8Array(n);
+  const start = idx(from[0], from[1]);
+  const goal = idx(to[0], to[1]);
+  const h = (i: number) => {
+    const cx = i % cols;
+    const cy = (i - cx) / cols;
+    const dx = Math.abs(cx - wrapC(to[0]));
+    return Math.hypot(Math.min(dx, cols - dx), cy - to[1]);
+  };
+  const heap = new Heap();
+  g[start] = 0;
+  heap.push(start, h(start));
+  while (heap.size) {
+    const i = heap.pop();
+    if (closed[i]) continue;
+    closed[i] = 1;
+    if (i === goal) break;
+    const cx = i % cols;
+    const cy = (i - cx) / cols;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const ny = cy + dy;
+        if (ny < 0 || ny >= rows) continue;
+        const j = idx(cx + dx, ny);
+        if (!sea[j] || closed[j]) continue;
+        // 斜めに陸の角をすり抜けない
+        if (dx && dy && (!sea[idx(cx + dx, cy)] || !sea[idx(cx, ny)])) continue;
+        const cost = (dx && dy ? Math.SQRT2 : 1) * (1 + SHORE_COST[shore[j]]);
+        if (g[i] + cost < g[j]) {
+          g[j] = g[i] + cost;
+          parent[j] = i;
+          heap.push(j, g[j] + h(j));
+        }
+      }
+    }
+  }
+  if (!closed[goal]) throw new Error('海の道が見つからない');
+  const cells: number[] = [];
+  for (let i = goal; i !== -1; i = parent[i]) cells.unshift(i);
+  // 横方向をつなげる（つなぎ目をまたいだら cols ずつずらす）
+  const out: [number, number][] = [];
+  let offset = 0;
+  let prev = -1;
+  for (const i of cells) {
+    const cx = i % cols;
+    const cy = (i - cx) / cols;
+    if (prev >= 0) {
+      if (cx - prev > cols / 2) offset -= cols;
+      else if (prev - cx > cols / 2) offset += cols;
+    }
+    prev = cx;
+    out.push([cx + offset, cy]);
+  }
+  return out;
+}
+
+/** 線分がずっと海の上か */
+function clearLine(a: [number, number], b: [number, number]): boolean {
+  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1;
+  for (let k = 0; k <= steps; k++) {
+    const x = Math.floor(a[0] + 0.5 + ((b[0] - a[0]) * k) / steps);
+    const y = Math.floor(a[1] + 0.5 + ((b[1] - a[1]) * k) / steps);
+    if (y < 0 || y >= rows || !sea[idx(x, y)] || shore[idx(x, y)] < 1) return false;
+  }
+  return true;
+}
+
+/** 見通せる点まで飛ばして、折れ線を短くする */
+function straighten(cells: [number, number][]): [number, number][] {
+  if (cells.length <= 2) return cells;
+  const out = [cells[0]];
+  let i = 0;
+  while (i < cells.length - 1) {
+    let j = i + 1;
+    while (j + 1 < cells.length && clearLine(cells[i], cells[j + 1])) j++;
+    out.push(cells[j]);
+    i = j;
+  }
+  return out;
+}
+
+const routes: Record<string, number[][]> = {};
+const seaEdges: MapEdge[] = [];
+const ports = new Map<string, [number, number]>();
+const lengthLog: string[] = [];
+for (const [a, b, name] of SEA_LINKS) {
+  for (const id of [a, b]) {
+    if (!center[id]) throw new Error(`SEA_LINKS に知らない州: ${id}`);
+    if (!ports.has(id)) ports.set(id, portCell(id));
+  }
+  const cells = straighten(seaPath(ports.get(a)!, ports.get(b)!));
+  const pts: Pair[] = [center[a], ...cells.map(([cx, cy]) => [(cx + 0.5) * CELL, (cy + 0.5) * CELL] as Pair)];
+  // 終点の都市を、つなぎ目をまたいだ側の位置にそろえる
+  const last = pts[pts.length - 1];
+  const end: Pair = [center[b][0], center[b][1]];
+  while (end[0] - last[0] > MAP_WIDTH / 2) end[0] -= MAP_WIDTH;
+  while (last[0] - end[0] > MAP_WIDTH / 2) end[0] += MAP_WIDTH;
+  pts.push(end);
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1], pts[i]);
+  const length = Math.max(1, Math.min(8, Math.round(len / SEA_LENGTH_UNIT)));
+  routes[`${a}|${b}`] = pts.map(round2);
+  seaEdges.push({ a, b, sea: true, ...(length > 1 ? { length } : {}), name });
+  lengthLog.push(`${a}-${b}:${length}`);
+}
+
+// ---------- 陸路（接している州どうし＋ LAND_LINKS） ----------
+const landEdges: MapEdge[] = touching.map((pk) => {
+  const [a, b] = pk.split('|');
+  return { a, b, sea: false };
+});
+const passes: string[] = []; // 接していない陸路（海峡など）
+for (const [a, b, name] of LAND_LINKS) {
+  if (!center[a] || !center[b]) throw new Error(`LAND_LINKS に知らない州: ${a}|${b}`);
+  const pk = a < b ? `${a}|${b}` : `${b}|${a}`;
+  const existing = landEdges.find((e) => `${e.a}|${e.b}` === pk);
+  if (existing) {
+    existing.name = name;
+    continue;
+  }
+  landEdges.push({ a, b, sea: false, name });
+  passes.push(`${a}|${b}`);
+}
+for (const e of seaEdges) {
+  const pk = e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`;
+  if (touchingSet.has(pk)) console.log(`  注意: ${pk} は陸でも接している（海上ルートと両方ある）`);
+}
+
+// ---------- 州ごとの、国名の文字を置くための情報（都市のある島だけ） ----------
+function shapeStats(mp: MultiPolygon) {
+  let a = 0;
+  let sx = 0;
+  let sy = 0;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const poly of mp) {
+    poly.forEach((ring, ri) => {
+      let fsum = 0;
+      let cx = 0;
+      let cy = 0;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const f = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+        fsum += f;
+        cx += (ring[j][0] + ring[i][0]) * f;
+        cy += (ring[j][1] + ring[i][1]) * f;
+      }
+      const ra = fsum / 2; // 符号つき面積。重心 = (cx, cy) / (6 * ra)
+      if (Math.abs(ra) > 1e-9) {
+        const w = Math.abs(ra) * (ri === 0 ? 1 : -1); // 穴は引く
+        sx += (cx / (6 * ra)) * w;
+        sy += (cy / (6 * ra)) * w;
+        a += w;
+      }
+      if (ri === 0) {
+        for (const p of ring) {
+          x0 = Math.min(x0, p[0]);
+          y0 = Math.min(y0, p[1]);
+          x1 = Math.max(x1, p[0]);
+          y1 = Math.max(y1, p[1]);
+        }
+      }
+    });
+  }
+  return { area: Math.round(a), cx: r1(sx / a), cy: r1(sy / a), bb: [r1(x0), r1(y0), r1(x1), r1(y1)] };
 }
 
 // ---------- 書き出し ----------
@@ -270,12 +653,15 @@ const out = {
   width: MAP_WIDTH,
   height,
   neutral,
-  neutralLabels: NEUTRAL_LABELS.map((l) => ({ text: l.text, x: r1(project(l.at)[0]), y: r1(project(l.at)[1]), size: l.size ?? 20 })),
-  seaLabels: SEA_LABELS.map((l) => ({ text: l.text, x: r1(project(l.at)[0]), y: r1(project(l.at)[1]) })),
+  seaLabels: SEA_LABELS.map((l) => ({ text: l.text, x: r1(projectPlace(l.at)[0]), y: r1(projectPlace(l.at)[1]) })),
   states: Object.fromEntries(
-    mapJson.states.map((s) => [s.id, { d: toPath(stateShape[s.id]), x: r1(center[s.id][0]), y: r1(center[s.id][1]) }]),
+    mapJson.states.map((s) => {
+      const st = shapeStats(mainShape[s.id]);
+      return [s.id, { d: toPath(stateShape[s.id]), x: r1(center[s.id][0]), y: r1(center[s.id][1]), lx: st.cx, ly: st.cy, area: st.area, bb: st.bb }];
+    }),
   ),
   borders,
+  touching,
   routes,
   passes,
 };
@@ -283,11 +669,12 @@ const outPath = path.join(root, 'client/src/generated/geo.json');
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, JSON.stringify(out));
 
-// 州の表示位置を map.json に書き戻す（ゲームの計算には使わない）
+// 州の表示位置と隣接を map.json に書き戻す（位置はゲームの計算には使わない）
 for (const s of mapJson.states) {
   s.x = Math.round(center[s.id][0]);
   s.y = Math.round(center[s.id][1]);
 }
+mapJson.edges = [...landEdges, ...seaEdges];
 const mapTxt =
   '{\n  "states": [\n' +
   mapJson.states.map((x) => '    ' + JSON.stringify(x)).join(',\n') +
@@ -297,8 +684,9 @@ const mapTxt =
 fs.writeFileSync(mapPath, mapTxt);
 
 const kb = (fs.statSync(outPath).size / 1024).toFixed(0);
-console.log(`geo.json: ${MAP_WIDTH}×${height}  州${Object.keys(out.states).length}  中立${neutral.length}  境界${borders.length}  ${kb}KB`);
-console.log(`中立国をまたぐ陸路: ${passes.join(' ') || 'なし'}`);
+console.log(`geo.json: ${MAP_WIDTH}×${height}  州${Object.keys(out.states).length}  中立${neutral.length}  境界${borders.length}  陸路${landEdges.length}  海路${seaEdges.length}  ${kb}KB`);
+console.log(`接していない陸路: ${passes.join(' ') || 'なし'}`);
+console.log(`海上ルートの長さ: ${lengthLog.join(' ')}`);
 
 // ---------- 小道具 ----------
 function r1(v: number): number {
@@ -327,9 +715,10 @@ function toPath(mp: MultiPolygon): string {
   return d;
 }
 /** 線分の集まりをつないで、なるべく長い折れ線にする */
-function chain(segs: [Pair, Pair][]): string {
+function chain(list: [Pair, Pair][]): string {
+  const key = (p: Pair) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
   const ends = new Map<string, number[]>();
-  segs.forEach(([a, b], i) => {
+  list.forEach(([a, b], i) => {
     for (const p of [a, b]) {
       const k = key(p);
       if (!ends.has(k)) ends.set(k, []);
@@ -338,18 +727,17 @@ function chain(segs: [Pair, Pair][]): string {
   });
   const used = new Set<number>();
   let d = '';
-  for (let i = 0; i < segs.length; i++) {
+  for (let i = 0; i < list.length; i++) {
     if (used.has(i)) continue;
     used.add(i);
-    const line: Pair[] = [segs[i][0], segs[i][1]];
-    // 後ろへ伸ばす → 前へ伸ばす
+    const line: Pair[] = [list[i][0], list[i][1]];
     for (const dir of [1, -1]) {
       for (;;) {
         const tip = dir === 1 ? line[line.length - 1] : line[0];
         const next = (ends.get(key(tip)) ?? []).find((j) => !used.has(j));
         if (next === undefined) break;
         used.add(next);
-        const [a, b] = segs[next];
+        const [a, b] = list[next];
         const other = key(a) === key(tip) ? b : a;
         if (dir === 1) line.push(other);
         else line.unshift(other);

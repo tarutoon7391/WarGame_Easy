@@ -39,6 +39,20 @@
     { "id": "jap_landing", "country": "JAP", "name": "上陸作戦研究", "description": "海を越えて攻める技術。海上ルートからの攻撃力+30%", "x": 2, "y": 1, "requires": ["jap_army"], "effects": { "seaAttackPct": 0.3 } },
     { "id": "jap_south", "country": "JAP", "name": "南進論", "description": "海軍の主張。南方の資源を狙う。海上攻撃+20%、英仏への宣戦準備-15日（北進論とは両立しない）", "x": 3, "y": 1, "requires": ["jap_army"], "exclusive": ["jap_north"], "effects": { "seaAttackPct": 0.2, "warPrep": [{ "target": "ENG", "days": -15 }, { "target": "FRA", "days": -15 }] } },
     { "id": "jap_tairiku", "country": "JAP", "name": "大陸打通", "description": "戦線を押し広げる。攻撃+5%、軍需工場+2", "x": 2, "y": 2, "requires": [], "requiresAny": ["jap_north", "jap_south"], "effects": { "attackPct": 0.05, "milFactories": 2 } },
-    { "id": "jap_new_order", "country": "JAP", "name": "東亜新秩序", "description": "勢力圏をまとめる。民需工場+3、軍需工場+3", "x": 1, "y": 3, "requires": ["jap_mobilize", "jap_tairiku"], "effects": { "civFactories": 3, "milFactories": 3 } }
+    { "id": "jap_new_order", "country": "JAP", "name": "東亜新秩序", "description": "勢力圏をまとめる。民需工場+3、軍需工場+3", "x": 1, "y": 3, "requires": ["jap_mobilize", "jap_tairiku"], "effects": { "civFactories": 3, "milFactories": 3 } },
+    {"id": "ita_army", "country": "ITA", "name": "陸軍の近代化", "description": "旧式の装備を改める。軍需工場+2", "x": 0, "y": 0, "requires": [], "effects": {"milFactories": 2}},
+    {"id": "ita_autarky", "country": "ITA", "name": "自給自足政策", "description": "経済制裁に耐える。民需工場+2、工場枠+3", "x": 2, "y": 0, "requires": [], "effects": {"civFactories": 2, "factorySlots": 3}},
+    {"id": "ita_mare", "country": "ITA", "name": "我らの海", "description": "地中海を支配する。海上ルートからの攻撃+25%", "x": 1, "y": 1, "requires": ["ita_army"], "effects": {"seaAttackPct": 0.25}},
+    {"id": "ita_industry", "country": "ITA", "name": "北部の工業化", "description": "ミラノ・トリノの工場を広げる。民需工場+2、軍需工場+1", "x": 2, "y": 1, "requires": ["ita_autarky"], "effects": {"civFactories": 2, "milFactories": 1}},
+    {"id": "ita_balkans", "country": "ITA", "name": "バルカン進出", "description": "アドリア海の対岸を狙う。攻撃+5%、アルバニア・ギリシャ・ユーゴスラビアへの宣戦準備-5日", "x": 0, "y": 1, "requires": ["ita_army"], "effects": {"attackPct": 0.05, "warPrep": [{"target": "ALB", "days": -5},{"target": "GRE", "days": -5},{"target": "YUG", "days": -5}]}},
+    {"id": "ita_axis", "country": "ITA", "name": "鋼鉄協約", "description": "ドイツと歩調を合わせる。防御+5%、フランスへの宣戦準備-10日", "x": 0, "y": 2, "requires": ["ita_balkans"], "effects": {"defensePct": 0.05, "warPrep": [{"target": "FRA", "days": -10}]}},
+    {"id": "ita_total", "country": "ITA", "name": "戦時経済", "description": "国を挙げて兵器を作る。軍需工場+3", "x": 2, "y": 2, "requires": ["ita_industry"], "effects": {"milFactories": 3}},
+    {"id": "usa_neutrality", "country": "USA", "name": "中立法", "description": "戦争に巻き込まれない。本土の守りを固める。防御+10%", "x": 0, "y": 0, "requires": [], "effects": {"defensePct": 0.1}},
+    {"id": "usa_newdeal", "country": "USA", "name": "ニューディール政策", "description": "公共事業で景気を立て直す。民需工場+3、工場枠+4", "x": 2, "y": 0, "requires": [], "effects": {"civFactories": 3, "factorySlots": 4}},
+    {"id": "usa_draft", "country": "USA", "name": "選抜徴兵法", "description": "平時の徴兵を始める。人的資源+50000、人的資源+20%", "x": 0, "y": 1, "requires": ["usa_neutrality"], "effects": {"manpowerFlat": 50000, "manpowerPct": 0.2}},
+    {"id": "usa_navy", "country": "USA", "name": "両洋艦隊法", "description": "大西洋と太平洋の両方に艦隊を置く。海上ルートからの攻撃+30%", "x": 1, "y": 1, "requires": ["usa_neutrality"], "effects": {"seaAttackPct": 0.3}},
+    {"id": "usa_arsenal", "country": "USA", "name": "民主主義の兵器廠", "description": "工場を兵器生産に回す。軍需工場+3", "x": 2, "y": 1, "requires": ["usa_newdeal"], "effects": {"milFactories": 3}},
+    {"id": "usa_pacific", "country": "USA", "name": "太平洋艦隊の前進", "description": "艦隊を真珠湾に置く。防御+5%、日本への宣戦準備-10日", "x": 1, "y": 2, "requires": ["usa_navy"], "effects": {"defensePct": 0.05, "warPrep": [{"target": "JAP", "days": -10}]}},
+    {"id": "usa_industry", "country": "USA", "name": "戦時生産局", "description": "生産を国が取りまとめる。生産力+15%、軍需工場+2", "x": 2, "y": 2, "requires": ["usa_arsenal"], "effects": {"productionPct": 0.15, "milFactories": 2}}
   ]
 }

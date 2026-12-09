@@ -10,7 +10,7 @@ type Props = {
   onBack: () => void;
 };
 
-/** 1人で遊ぶ：国を選んですぐ開始（残りの4か国は AI） */
+/** 1人で遊ぶ：国を選んですぐ開始（残りの主要国と小国は AI） */
 export function SoloScreen({ countries, connected, busy, onStart, onBack }: Props) {
   const [selected, setSelected] = useState<CountryId | null>(null);
   const chosen = countries.find((c) => c.id === selected);
@@ -18,7 +18,7 @@ export function SoloScreen({ countries, connected, busy, onStart, onBack }: Prop
     <div className="start-inner">
       <div className="screen-head">
         <h2>1人で遊ぶ</h2>
-        <p className="start-sub">動かす国を選んでください。残りの4か国はAIが動かします。</p>
+        <p className="start-sub">動かす国を選んでください。残りの6か国と世界の小国はAIが動かします。</p>
       </div>
       <div className="country-cards">
         {countries.map((c) => (

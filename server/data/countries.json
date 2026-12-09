@@ -8,18 +8,66 @@
       "summary": "工業力と戦車の国。東西を敵に囲まれる。",
       "manpowerPool": 150000,
       "divisions": [
-        { "type": "infantry", "stateId": "ber", "count": 3 },
-        { "type": "tank", "stateId": "ber", "count": 1 },
-        { "type": "infantry", "stateId": "ham", "count": 1 },
-        { "type": "infantry", "stateId": "han", "count": 1 },
-        { "type": "infantry", "stateId": "ruh", "count": 2 },
-        { "type": "tank", "stateId": "ruh", "count": 1 },
-        { "type": "infantry", "stateId": "rhl", "count": 2 },
-        { "type": "infantry", "stateId": "frk", "count": 2 },
-        { "type": "infantry", "stateId": "mun", "count": 2 },
-        { "type": "infantry", "stateId": "dre", "count": 2 },
-        { "type": "infantry", "stateId": "bre", "count": 2 },
-        { "type": "infantry", "stateId": "kon", "count": 2 }
+        {
+          "type": "infantry",
+          "stateId": "ber",
+          "count": 3
+        },
+        {
+          "type": "tank",
+          "stateId": "ber",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "ham",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "han",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "ruh",
+          "count": 2
+        },
+        {
+          "type": "tank",
+          "stateId": "ruh",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "rhl",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "frk",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "mun",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "dre",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "bre",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "kon",
+          "count": 2
+        }
       ]
     },
     {
@@ -30,23 +78,91 @@
       "summary": "広大な国土と人的資源。ヨーロッパと極東の二正面。",
       "manpowerPool": 200000,
       "divisions": [
-        { "type": "infantry", "stateId": "mos", "count": 4 },
-        { "type": "tank", "stateId": "mos", "count": 1 },
-        { "type": "infantry", "stateId": "len", "count": 3 },
-        { "type": "infantry", "stateId": "min", "count": 3 },
-        { "type": "infantry", "stateId": "kie", "count": 3 },
-        { "type": "tank", "stateId": "kie", "count": 1 },
-        { "type": "infantry", "stateId": "ode", "count": 2 },
-        { "type": "infantry", "stateId": "kha", "count": 2 },
-        { "type": "infantry", "stateId": "sta", "count": 1 },
-        { "type": "infantry", "stateId": "gor", "count": 1 },
-        { "type": "infantry", "stateId": "sve", "count": 1 },
-        { "type": "infantry", "stateId": "nov", "count": 1 },
-        { "type": "infantry", "stateId": "irk", "count": 1 },
-        { "type": "infantry", "stateId": "chi", "count": 2 },
-        { "type": "infantry", "stateId": "mon", "count": 1 },
-        { "type": "infantry", "stateId": "kab", "count": 2 },
-        { "type": "infantry", "stateId": "vla", "count": 2 }
+        {
+          "type": "infantry",
+          "stateId": "mos",
+          "count": 4
+        },
+        {
+          "type": "tank",
+          "stateId": "mos",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "len",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "min",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "kie",
+          "count": 3
+        },
+        {
+          "type": "tank",
+          "stateId": "kie",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "ode",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "kha",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "sta",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "gor",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "sve",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "nov",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "irk",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "chi",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "mon",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "kab",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "vla",
+          "count": 2
+        }
       ]
     },
     {
@@ -57,16 +173,106 @@
       "summary": "海に守られた本土と世界中の植民地。",
       "manpowerPool": 100000,
       "divisions": [
-        { "type": "infantry", "stateId": "lon", "count": 3 },
-        { "type": "infantry", "stateId": "sen", "count": 1 },
-        { "type": "infantry", "stateId": "mid", "count": 1 },
-        { "type": "infantry", "stateId": "nen", "count": 1 },
-        { "type": "infantry", "stateId": "hkg", "count": 1 },
-        { "type": "infantry", "stateId": "mal", "count": 1 },
-        { "type": "infantry", "stateId": "bur", "count": 1 },
-        { "type": "infantry", "stateId": "cal", "count": 1 },
-        { "type": "infantry", "stateId": "del", "count": 2 },
-        { "type": "infantry", "stateId": "bom", "count": 1 }
+        {
+          "type": "infantry",
+          "stateId": "lon",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "sen",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "mid",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "nen",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "hkg",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "mal",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "bur",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "cal",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "del",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "bom",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "tor",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "qbc",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "syd",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "mel",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "cpt",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "jnb",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "nai",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "krt",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "lag",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "jer",
+          "count": 1
+        }
       ]
     },
     {
@@ -77,16 +283,86 @@
       "summary": "守りの固い陸軍国。インドシナにも領土。",
       "manpowerPool": 120000,
       "divisions": [
-        { "type": "infantry", "stateId": "par", "count": 3 },
-        { "type": "infantry", "stateId": "nor", "count": 3 },
-        { "type": "infantry", "stateId": "lor", "count": 3 },
-        { "type": "infantry", "stateId": "als", "count": 2 },
-        { "type": "infantry", "stateId": "lyo", "count": 1 },
-        { "type": "infantry", "stateId": "mar", "count": 1 },
-        { "type": "infantry", "stateId": "bor", "count": 1 },
-        { "type": "infantry", "stateId": "bri", "count": 1 },
-        { "type": "infantry", "stateId": "hni", "count": 1 },
-        { "type": "infantry", "stateId": "sai", "count": 1 }
+        {
+          "type": "infantry",
+          "stateId": "par",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "nor",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "lor",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "als",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "lyo",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "mar",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "bor",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "bri",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "hni",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "sai",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "alg",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "tun",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "rab",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "dkr",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "dam",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "jib",
+          "count": 1
+        }
       ]
     },
     {
@@ -97,17 +373,1367 @@
       "summary": "島国の軍事国家。北のソ連か、南の植民地か。",
       "manpowerPool": 120000,
       "divisions": [
-        { "type": "infantry", "stateId": "tok", "count": 2 },
-        { "type": "infantry", "stateId": "osa", "count": 1 },
-        { "type": "infantry", "stateId": "fuk", "count": 1 },
-        { "type": "infantry", "stateId": "sap", "count": 1 },
-        { "type": "infantry", "stateId": "kar", "count": 1 },
-        { "type": "infantry", "stateId": "kei", "count": 2 },
-        { "type": "infantry", "stateId": "hsi", "count": 3 },
-        { "type": "infantry", "stateId": "muk", "count": 2 },
-        { "type": "infantry", "stateId": "har", "count": 2 },
-        { "type": "infantry", "stateId": "tai", "count": 1 }
+        {
+          "type": "infantry",
+          "stateId": "tok",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "osa",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "fuk",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "sap",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "kar",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "kei",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "hsi",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "muk",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "har",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "tai",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ITA",
+      "name": "イタリア",
+      "color": "#58a55c",
+      "textColor": "#ffffff",
+      "summary": "地中海の帝国を夢見る。エチオピアと戦争中。",
+      "manpowerPool": 110000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "rom",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "mil",
+          "count": 2
+        },
+        {
+          "type": "tank",
+          "stateId": "mil",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "tur",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "ven",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "nap",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "pal",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "tri",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "ben",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "asm",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "mog",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "USA",
+      "name": "アメリカ",
+      "color": "#2f9b8f",
+      "textColor": "#ffffff",
+      "summary": "世界一の工業力。孤立主義で軍は小さい。",
+      "manpowerPool": 200000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "was",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "nyc",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "chg",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "hou",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "lax",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "sfo",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "hon",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "man",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "sju",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "POL",
+      "name": "ポーランド",
+      "color": "#c98aa4",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 60000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "war",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "krk",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "poz",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "lwo",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "pin",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "CZE",
+      "name": "チェコスロバキア",
+      "color": "#7f9cc4",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 40000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "prg",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "brn",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "kos",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "AUS",
+      "name": "オーストリア",
+      "color": "#d8cfae",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 25000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "vie",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "inn",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "HUN",
+      "name": "ハンガリー",
+      "color": "#b0946c",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 30000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bud",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "ROM",
+      "name": "ルーマニア",
+      "color": "#cdb44e",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 50000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "buc",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "clj",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "kis",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "YUG",
+      "name": "ユーゴスラビア",
+      "color": "#9a7cb0",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 50000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bel",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "zag",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "sar",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "sko",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "BUL",
+      "name": "ブルガリア",
+      "color": "#7ea58a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 25000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "sof",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "GRE",
+      "name": "ギリシャ",
+      "color": "#86b6d6",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 25000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "ath",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "ths",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "ALB",
+      "name": "アルバニア",
+      "color": "#a86a6a",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 5000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "tir",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "TUR",
+      "name": "トルコ",
+      "color": "#a08b58",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 60000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "ank",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "ist",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "izm",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "erz",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "LIT",
+      "name": "リトアニア",
+      "color": "#c6a684",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 10000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "kau",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "LAT",
+      "name": "ラトビア",
+      "color": "#a87878",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 10000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "rig",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "EST",
+      "name": "エストニア",
+      "color": "#7a9ab4",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 8000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "tal",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "FIN",
+      "name": "フィンランド",
+      "color": "#dfe4ea",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 25000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "hel",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "oul",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "SWE",
+      "name": "スウェーデン",
+      "color": "#6e92c2",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 25000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "sto",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "got",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "lul",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "NOR",
+      "name": "ノルウェー",
+      "color": "#b47878",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 12000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "osl",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "trd",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "DEN",
+      "name": "デンマーク",
+      "color": "#cf8e8e",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 10000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "cph",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "HOL",
+      "name": "オランダ",
+      "color": "#e09550",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 20000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "ams",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "bat",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "med",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "bpn",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "BEL",
+      "name": "ベルギー",
+      "color": "#bcaa50",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 20000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bru",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "leo",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "LUX",
+      "name": "ルクセンブルク",
+      "color": "#93aecb",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 2000,
+      "divisions": []
+    },
+    {
+      "id": "SWI",
+      "name": "スイス",
+      "color": "#c95b5b",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 15000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bern",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "SPR",
+      "name": "スペイン",
+      "color": "#d2a640",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 45000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "mad",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "bcn",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "sev",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "bil",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "POR",
+      "name": "ポルトガル",
+      "color": "#5f9470",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 15000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "lis",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "lua",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "lou",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "IRE",
+      "name": "アイルランド",
+      "color": "#6db374",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 8000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "dub",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "EGY",
+      "name": "エジプト",
+      "color": "#cdbb88",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 30000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "cai",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "alx",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "IRQ",
+      "name": "イラク",
+      "color": "#8f9c66",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 10000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bag",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "bsr",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "PER",
+      "name": "イラン",
+      "color": "#68a69c",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 25000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "thr",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "tbz",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "aba",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "SAU",
+      "name": "サウジアラビア",
+      "color": "#7f9e58",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 8000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "riy",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "jed",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "YEM",
+      "name": "イエメン",
+      "color": "#9c907a",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 6000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "san",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "OMA",
+      "name": "オマーン",
+      "color": "#b58c8c",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 4000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "mct",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "AFG",
+      "name": "アフガニスタン",
+      "color": "#8c7b68",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 15000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "kbl",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "kdh",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ETH",
+      "name": "エチオピア",
+      "color": "#79a868",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 30000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "add",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "gon",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "hrr",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "LIB",
+      "name": "リベリア",
+      "color": "#8b9cb6",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 3000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "mnr",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "CHI",
+      "name": "中華民国",
+      "color": "#d1bb62",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 300000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "nkg",
+          "count": 4
+        },
+        {
+          "type": "infantry",
+          "stateId": "sha",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "pek",
+          "count": 3
+        },
+        {
+          "type": "infantry",
+          "stateId": "tsi",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "wuh",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "can",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "chq",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "xia",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "kun",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "lan",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "urm",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "SIA",
+      "name": "タイ",
+      "color": "#6c8fc4",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 15000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bkk",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "cnx",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "NEP",
+      "name": "ネパール",
+      "color": "#b37a9c",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 8000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "ktm",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "BHU",
+      "name": "ブータン",
+      "color": "#cfa077",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 2000,
+      "divisions": []
+    },
+    {
+      "id": "MEX",
+      "name": "メキシコ",
+      "color": "#79a679",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 30000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "mex",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "mty",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "gdl",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "GUA",
+      "name": "グアテマラ",
+      "color": "#6f9fb0",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 4000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "gtm",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "HON",
+      "name": "ホンジュラス",
+      "color": "#a3b06f",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 3000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "tgu",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ELS",
+      "name": "エルサルバドル",
+      "color": "#7c84c0",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 3000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "ssv",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "NIC",
+      "name": "ニカラグア",
+      "color": "#c08a6a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 3000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "mga",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "COS",
+      "name": "コスタリカ",
+      "color": "#6ab09a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 2000,
+      "divisions": []
+    },
+    {
+      "id": "PAN",
+      "name": "パナマ",
+      "color": "#b07ab0",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 2000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "pty",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "CUB",
+      "name": "キューバ",
+      "color": "#c77a6e",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 6000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "hav",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "HAI",
+      "name": "ハイチ",
+      "color": "#7a8fc0",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 3000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "pap",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "DOM",
+      "name": "ドミニカ共和国",
+      "color": "#9ab47a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 3000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "sdq",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "COL",
+      "name": "コロンビア",
+      "color": "#d2b05a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 20000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bog",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "ctg",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "VEN",
+      "name": "ベネズエラ",
+      "color": "#b0766a",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 10000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "ccs",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "mcb",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ECU",
+      "name": "エクアドル",
+      "color": "#c4c06a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 6000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "uio",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "PRU",
+      "name": "ペルー",
+      "color": "#c06a7a",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 15000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "lim",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "BOL",
+      "name": "ボリビア",
+      "color": "#8aa66a",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 10000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "lpb",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "PAR",
+      "name": "パラグアイ",
+      "color": "#6a8ab0",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 8000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "asu",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "BRA",
+      "name": "ブラジル",
+      "color": "#5fa35f",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 60000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "rio",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "sao",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "rec",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "poa",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "URU",
+      "name": "ウルグアイ",
+      "color": "#8ab4d6",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 5000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "mvd",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ARG",
+      "name": "アルゼンチン",
+      "color": "#9cc4e0",
+      "textColor": "#111111",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 35000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "bue",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "cor",
+          "count": 1
+        },
+        {
+          "type": "infantry",
+          "stateId": "men",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "CHL",
+      "name": "チリ",
+      "color": "#b0605a",
+      "textColor": "#ffffff",
+      "minor": true,
+      "summary": "",
+      "manpowerPool": 20000,
+      "divisions": [
+        {
+          "type": "infantry",
+          "stateId": "scl",
+          "count": 2
+        },
+        {
+          "type": "infantry",
+          "stateId": "ant",
+          "count": 1
+        }
       ]
     }
+  ],
+  "wars": [
+    [
+      "ITA",
+      "ETH"
+    ]
   ]
 }

@@ -1,11 +1,10 @@
 // 世界地図を作るための地理データ（すべて [経度, 緯度]）。
 // scripts/build-geo.ts がこれと Natural Earth（world-atlas）から client/src/generated/geo.json を作る。
-import type { CountryId } from '../../shared/types';
 
-/** 表示する範囲 */
-export const VIEW = { west: -12, east: 158, north: 74, south: -8 };
+/** 表示する範囲（全世界。つなぎ目はベーリング海峡。east は west+360） */
+export const VIEW = { west: -168.5, east: 191.5, north: 76, south: -57 };
 /** 地図の横幅（SVG の単位） */
-export const MAP_WIDTH = 3200;
+export const MAP_WIDTH = 6800;
 
 /** 州の中心＝実在の都市の位置 */
 export const PLACES: Record<string, [number, number]> = {
@@ -72,6 +71,264 @@ export const PLACES: Record<string, [number, number]> = {
   muk: [123.43, 41.8],
   har: [126.53, 45.8],
   tai: [121.57, 25.03],
+  // ---- 植民地・自治領 ----
+  tor: [-79.38, 43.65], // トロント
+  qbc: [-71.21, 46.81], // ケベック
+  wpg: [-97.14, 49.9], // ウィニペグ
+  van: [-123.12, 49.28], // バンクーバー
+  hfx: [-63.57, 44.65], // ハリファックス
+  syd: [151.21, -33.87], // シドニー
+  mel: [144.96, -37.81], // メルボルン
+  per: [115.86, -31.95], // パース
+  drw: [130.84, -12.46], // ダーウィン
+  wel: [174.78, -41.29], // ウェリントン
+  cpt: [18.42, -33.92], // ケープタウン
+  jnb: [28.05, -26.2], // ヨハネスブルク
+  sal: [31.05, -17.83], // ソールズベリー
+  nai: [36.82, -1.29], // ナイロビ
+  dsm: [39.27, -6.79], // ダルエスサラーム
+  krt: [32.53, 15.5], // ハルツーム
+  lag: [3.38, 6.52], // ラゴス
+  acc: [-0.19, 5.6], // アクラ
+  fre: [-13.23, 8.48], // フリータウン
+  bbr: [45.01, 10.44], // ベルベラ
+  jer: [35.21, 31.77], // エルサレム
+  kuw: [47.98, 29.37], // クウェート
+  nic: [33.36, 35.17], // ニコシア
+  col: [79.86, 6.93], // コロンボ
+  pom: [147.18, -9.44], // ポートモレスビー
+  geo: [-58.16, 6.8], // ジョージタウン
+  kgn: [-76.79, 18], // キングストン
+  alg: [3.06, 36.75], // アルジェ
+  tun: [10.18, 36.81], // チュニス
+  rab: [-6.84, 34.02], // ラバト
+  dkr: [-17.45, 14.69], // ダカール
+  bko: [-8, 12.64], // バマコ
+  abj: [-4.02, 5.35], // アビジャン
+  nia: [2.11, 13.51], // ニアメ
+  ftl: [15.04, 12.13], // フォール・ラミ
+  bzv: [15.28, -4.27], // ブラザヴィル
+  tnr: [47.52, -18.88], // タナナリブ
+  dam: [36.29, 33.51], // ダマスカス
+  jib: [43.15, 11.59], // ジブチ
+  cay: [-52.33, 4.92], // カイエンヌ
+  nou: [166.46, -22.27], // ヌメア
+  spn: [145.75, 15.19], // サイパン
+  // イタリア
+  rom: [12.5, 41.9], // ローマ
+  mil: [9.19, 45.46], // ミラノ
+  tur: [7.69, 45.07], // トリノ
+  ven: [12.33, 45.44], // ヴェネツィア
+  nap: [14.27, 40.85], // ナポリ
+  pal: [13.36, 38.12], // パレルモ
+  tri: [13.19, 32.89], // トリポリ
+  ben: [20.07, 32.12], // ベンガジ
+  asm: [38.93, 15.32], // アスマラ
+  mog: [45.34, 2.05], // モガディシュ
+  // アメリカ
+  was: [-77.04, 38.91], // ワシントン
+  nyc: [-74, 40.71], // ニューヨーク
+  bos: [-71.06, 42.36], // ボストン
+  chg: [-87.63, 41.88], // シカゴ
+  det: [-83.05, 42.33], // デトロイト
+  atl: [-84.39, 33.75], // アトランタ
+  hou: [-95.37, 29.76], // ヒューストン
+  den: [-104.99, 39.74], // デンバー
+  mpl: [-93.27, 44.98], // ミネアポリス
+  lax: [-118.24, 34.05], // ロサンゼルス
+  sfo: [-122.42, 37.77], // サンフランシスコ
+  sat: [-122.33, 47.61], // シアトル
+  anc: [-149.9, 61.22], // アンカレッジ
+  hon: [-157.86, 21.31], // ホノルル
+  man: [120.98, 14.6], // マニラ
+  sju: [-66.1, 18.47], // サンフアン
+  mia: [-80.19, 25.76], // マイアミ
+  gum: [144.79, 13.44], // グアム
+  // ---- 小国 ----
+  // ポーランド
+  war: [21.01, 52.23], // ワルシャワ
+  krk: [19.94, 50.06], // クラクフ
+  poz: [16.93, 52.41], // ポズナン
+  lwo: [24.03, 49.84], // ルヴフ
+  pin: [26.1, 52.11], // ピンスク
+  // チェコスロバキア
+  prg: [14.42, 50.08], // プラハ
+  brn: [16.61, 49.2], // ブルノ
+  kos: [21.26, 48.72], // コシツェ
+  // オーストリア
+  vie: [16.37, 48.21], // ウィーン
+  inn: [11.4, 47.27], // インスブルック
+  // ハンガリー
+  bud: [19.04, 47.5], // ブダペスト
+  // ルーマニア
+  buc: [26.1, 44.43], // ブカレスト
+  clj: [23.6, 46.77], // クルジュ
+  kis: [28.86, 47.01], // キシナウ
+  // ユーゴスラビア
+  bel: [20.46, 44.82], // ベオグラード
+  zag: [15.98, 45.81], // ザグレブ
+  sar: [18.41, 43.86], // サラエボ
+  sko: [21.43, 42], // スコピエ
+  // ブルガリア
+  sof: [23.32, 42.7], // ソフィア
+  // ギリシャ
+  ath: [23.73, 37.98], // アテネ
+  ths: [22.94, 40.64], // テッサロニキ
+  // アルバニア
+  tir: [19.82, 41.33], // ティラナ
+  // トルコ
+  ank: [32.85, 39.93], // アンカラ
+  ist: [28.98, 41.01], // イスタンブール
+  izm: [27.14, 38.42], // イズミル
+  erz: [41.27, 39.9], // エルズルム
+  // リトアニア
+  kau: [23.9, 54.9], // カウナス
+  // ラトビア
+  rig: [24.1, 56.95], // リガ
+  // エストニア
+  tal: [24.75, 59.44], // タリン
+  // フィンランド
+  hel: [24.94, 60.17], // ヘルシンキ
+  oul: [25.47, 65.01], // オウル
+  // スウェーデン
+  sto: [18.07, 59.33], // ストックホルム
+  got: [11.97, 57.71], // ヨーテボリ
+  lul: [22.15, 65.58], // ルレオ
+  // ノルウェー
+  osl: [10.75, 59.91], // オスロ
+  trd: [10.4, 63.43], // トロンハイム
+  nar: [17.43, 68.44], // ナルヴィク
+  // デンマーク
+  cph: [12.57, 55.68], // コペンハーゲン
+  rey: [-21.94, 64.15], // レイキャビク
+  goh: [-51.72, 64.18], // ゴットホープ
+  // オランダ
+  ams: [4.9, 52.37], // アムステルダム
+  bat: [106.85, -6.21], // バタヴィア
+  med: [98.67, 3.6], // メダン
+  bpn: [116.83, -1.24], // バリクパパン
+  pbm: [-55.2, 5.85], // パラマリボ
+  // ベルギー
+  bru: [4.35, 50.85], // ブリュッセル
+  leo: [15.27, -4.32], // レオポルドヴィル
+  eli: [27.48, -11.66], // エリザベートヴィル
+  // ルクセンブルク
+  lux: [6.13, 49.61], // ルクセンブルク
+  // スイス
+  bern: [7.45, 46.95], // ベルン
+  // スペイン
+  mad: [-3.7, 40.42], // マドリード
+  bcn: [2.17, 41.39], // バルセロナ
+  sev: [-5.98, 37.39], // セビリア
+  bil: [-2.93, 43.26], // ビルバオ
+  // ポルトガル
+  lis: [-9.14, 38.72], // リスボン
+  lua: [13.23, -8.84], // ルアンダ
+  lou: [32.57, -25.97], // ロレンソ・マルケス
+  // アイルランド
+  dub: [-6.26, 53.35], // ダブリン
+  // エジプト
+  cai: [31.24, 30.04], // カイロ
+  alx: [29.92, 31.2], // アレクサンドリア
+  // イラク
+  bag: [44.36, 33.31], // バグダッド
+  bsr: [47.78, 30.51], // バスラ
+  // イラン
+  thr: [51.39, 35.69], // テヘラン
+  tbz: [46.29, 38.08], // タブリーズ
+  aba: [48.3, 30.34], // アバダン
+  msh: [59.61, 36.3], // マシュハド
+  // サウジアラビア
+  riy: [46.72, 24.69], // リヤド
+  jed: [39.2, 21.49], // ジッダ
+  // イエメン
+  san: [44.21, 15.35], // サナア
+  // オマーン
+  mct: [58.41, 23.59], // マスカット
+  // アフガニスタン
+  kbl: [69.21, 34.53], // カブール
+  kdh: [65.71, 31.63], // カンダハール
+  // エチオピア
+  add: [38.75, 9.03], // アディスアベバ
+  gon: [37.47, 12.6], // ゴンダール
+  hrr: [42.12, 9.31], // ハラール
+  // リベリア
+  mnr: [-10.8, 6.3], // モンロビア
+  // 中華民国
+  nkg: [118.8, 32.06], // 南京
+  sha: [121.47, 31.23], // 上海
+  pek: [116.4, 39.9], // 北平
+  tsi: [117.12, 36.65], // 済南
+  wuh: [114.3, 30.59], // 武漢
+  can: [113.26, 23.13], // 広州
+  chq: [106.55, 29.56], // 重慶
+  xia: [108.94, 34.34], // 西安
+  kun: [102.83, 24.88], // 昆明
+  lan: [103.83, 36.06], // 蘭州
+  urm: [87.62, 43.83], // ウルムチ
+  lha: [91.17, 29.65], // ラサ
+  // タイ
+  bkk: [100.5, 13.76], // バンコク
+  cnx: [98.99, 18.79], // チェンマイ
+  // ネパール
+  ktm: [85.32, 27.72], // カトマンズ
+  // ブータン
+  thi: [89.64, 27.47], // ティンプー
+  // メキシコ
+  mex: [-99.13, 19.43], // メキシコシティ
+  mty: [-100.32, 25.69], // モンテレイ
+  gdl: [-103.35, 20.67], // グアダラハラ
+  mer: [-89.62, 20.97], // メリダ
+  // グアテマラ
+  gtm: [-90.51, 14.63], // グアテマラシティ
+  // ホンジュラス
+  tgu: [-87.21, 14.07], // テグシガルパ
+  // エルサルバドル
+  ssv: [-89.19, 13.69], // サンサルバドル
+  // ニカラグア
+  mga: [-86.25, 12.13], // マナグア
+  // コスタリカ
+  sjo: [-84.09, 9.93], // サンホセ
+  // パナマ
+  pty: [-79.52, 8.98], // パナマシティ
+  // キューバ
+  hav: [-82.37, 23.11], // ハバナ
+  // ハイチ
+  pap: [-72.34, 18.59], // ポルトープランス
+  // ドミニカ共和国
+  sdq: [-69.93, 18.49], // サントドミンゴ
+  // コロンビア
+  bog: [-74.07, 4.71], // ボゴタ
+  ctg: [-75.48, 10.39], // カルタヘナ
+  // ベネズエラ
+  ccs: [-66.9, 10.48], // カラカス
+  mcb: [-71.64, 10.65], // マラカイボ
+  // エクアドル
+  uio: [-78.47, -0.18], // キト
+  // ペルー
+  lim: [-77.04, -12.05], // リマ
+  // ボリビア
+  lpb: [-68.15, -16.5], // ラパス
+  // パラグアイ
+  asu: [-57.58, -25.26], // アスンシオン
+  // ブラジル
+  rio: [-43.17, -22.91], // リオデジャネイロ
+  sao: [-46.63, -23.55], // サンパウロ
+  rec: [-34.88, -8.05], // レシフェ
+  blm: [-48.5, -1.46], // ベレン
+  mao: [-60.02, -3.12], // マナウス
+  poa: [-51.23, -30.03], // ポルトアレグレ
+  // ウルグアイ
+  mvd: [-56.16, -34.9], // モンテビデオ
+  // アルゼンチン
+  bue: [-58.38, -34.6], // ブエノスアイレス
+  cor: [-64.18, -31.42], // コルドバ
+  men: [-68.83, -32.89], // メンドーサ
+  com: [-67.48, -45.86], // コモドロ・リバダビア
+  // チリ
+  scl: [-70.65, -33.45], // サンティアゴ
+  ant: [-70.4, -23.65], // アントファガスタ
+  pmc: [-72.94, -41.47], // プエルトモント
 };
 
 type Ring = [number, number][];
@@ -95,6 +352,13 @@ export const AREAS: Record<string, Ring> = {
     [27.6, 52.5], [27.6, 51.6], [27.0, 51.2], [26.8, 50.5], [26.6, 49.7], [26.3, 49.2], [26.2, 48.5],
     [26.0, 47.5], [20.0, 47.5],
   ],
+  // ポーランド領だったヴィリニュス周辺（今のリトアニア東部）
+  vilnius: [[24.4, 54.0], [24.6, 54.6], [25.2, 55.2], [26.4, 55.75], [27.0, 55.5], [27.0, 53.8], [25.6, 53.8]],
+  // チェコスロバキア領だったカルパティア・ルテニア（今のウクライナ西端）
+  ruthenia: [[22.0, 48.1], [22.15, 48.45], [22.6, 49.15], [23.2, 48.95], [24.0, 48.55], [24.6, 48.1], [24.95, 47.7], [24.2, 47.7], [23.0, 47.85], [22.3, 47.9]],
+  // ルーマニア領だった北ブコビナ・南ベッサラビア（今のウクライナ）
+  bukovina: [[24.95, 47.7], [25.2, 48.35], [26.2, 48.6], [27.6, 48.5], [27.6, 47.9], [26.6, 47.7]],
+  budjak: [[28.15, 45.1], [30.1, 45.7], [30.3, 46.5], [29.5, 46.65], [28.9, 46.5], [28.15, 45.8]],
   // 満州国（熱河を含む。南は万里の長城あたり）
   manchukuo: [
     [115.0, 54.0], [115.3, 47.5], [117.5, 46.4], [118.0, 45.3], [117.0, 43.0], [116.5, 41.5], [117.2, 40.6],
@@ -107,99 +371,115 @@ export const AREAS: Record<string, Ring> = {
   kurils: [[145.4, 43.3], [157.0, 43.3], [157.0, 50.6], [145.4, 50.6]],
 };
 
+type Part = { name: string; area?: string; minus?: string[] };
+const each = (...names: string[]): Part[] => names.map((name) => ({ name }));
+
 /**
- * 各国の1936年の領土（ゲームに出てくる地域だけ）。
- * name は Natural Earth の国名。area を付けると、その多角形と重なる部分だけ。minus はそこから除く部分。
+ * 各国の1936年の領土。name は Natural Earth の国名。area を付けると、その多角形と重なる部分だけ。minus はそこから除く部分。
+ * どこにも入らない陸地は「どの国にも属さない土地」（灰色）になる。
  */
-export const TERRITORY: Record<CountryId, { name: string; area?: string; minus?: string[] }[]> = {
+export const TERRITORY: Record<string, Part[]> = {
+  // ---- 主要国 ----
   GER: [{ name: 'Germany' }, { name: 'Poland', area: 'germanEast' }, { name: 'Poland', area: 'eastPrussia' }, { name: 'Russia', area: 'eastPrussia' }],
-  FRA: [{ name: 'France' }, { name: 'Vietnam' }, { name: 'Laos' }, { name: 'Cambodia' }],
+  FRA: [
+    ...each('France', 'Vietnam', 'Laos', 'Cambodia', 'Algeria', 'Tunisia', 'Morocco', 'Mauritania', 'Senegal', 'Mali', 'Guinea'),
+    ...each("Côte d'Ivoire", 'Burkina Faso', 'Niger', 'Benin', 'Togo', 'Chad', 'Central African Rep.', 'Congo', 'Gabon', 'Cameroon'),
+    ...each('Madagascar', 'Comoros', 'Syria', 'Lebanon', 'Djibouti', 'New Caledonia'),
+  ],
   ENG: [
-    { name: 'United Kingdom' },
-    { name: 'India' },
-    { name: 'Pakistan' },
-    { name: 'Bangladesh' },
-    { name: 'Sri Lanka' },
-    { name: 'Myanmar' },
-    { name: 'Malaysia' },
-    { name: 'Singapore' },
-    { name: 'Brunei' },
-    { name: 'Hong Kong' },
+    ...each('United Kingdom', 'India', 'Pakistan', 'Bangladesh', 'Sri Lanka', 'Myanmar', 'Malaysia', 'Singapore', 'Brunei', 'Hong Kong'),
+    ...each('Canada', 'Australia', 'New Zealand', 'Papua New Guinea', 'Solomon Is.'),
+    ...each('South Africa', 'Namibia', 'Botswana', 'Lesotho', 'eSwatini', 'Zimbabwe', 'Zambia', 'Malawi', 'Kenya', 'Uganda', 'Tanzania'),
+    ...each('Sudan', 'S. Sudan', 'Nigeria', 'Ghana', 'Sierra Leone', 'Gambia', 'Somaliland'),
+    ...each('Israel', 'Palestine', 'Jordan', 'Kuwait', 'Qatar', 'Bahrain', 'United Arab Emirates', 'Cyprus', 'N. Cyprus', 'Malta'),
+    ...each('Guyana', 'Belize', 'Jamaica', 'Bahamas', 'Trinidad and Tobago'),
   ],
   SOV: [
     { name: 'Russia', minus: ['eastPrussia', 'karafuto', 'kurils'] },
     { name: 'Belarus', minus: ['kresy'] },
-    { name: 'Ukraine', minus: ['kresy'] },
-    { name: 'Kazakhstan' },
-    { name: 'Uzbekistan' },
-    { name: 'Turkmenistan' },
-    { name: 'Kyrgyzstan' },
-    { name: 'Tajikistan' },
-    { name: 'Georgia' },
-    { name: 'Armenia' },
-    { name: 'Azerbaijan' },
-    { name: 'Mongolia' },
+    { name: 'Ukraine', minus: ['kresy', 'bukovina', 'budjak'] },
+    ...each('Kazakhstan', 'Uzbekistan', 'Turkmenistan', 'Kyrgyzstan', 'Tajikistan', 'Georgia', 'Armenia', 'Azerbaijan', 'Mongolia'),
   ],
   JAP: [
     { name: 'Japan' },
     { name: 'Russia', area: 'karafuto' },
     { name: 'Russia', area: 'kurils' },
-    { name: 'North Korea' },
-    { name: 'South Korea' },
-    { name: 'Taiwan' },
+    ...each('North Korea', 'South Korea', 'Taiwan', 'N. Mariana Is.', 'Palau', 'Micronesia', 'Marshall Is.'),
     { name: 'China', area: 'manchukuo' },
   ],
+  ITA: each('Italy', 'San Marino', 'Vatican', 'Libya', 'Eritrea', 'Somalia'),
+  USA: each('United States of America', 'Puerto Rico', 'Philippines', 'Guam', 'U.S. Virgin Is.'),
+  // ---- 小国 ----
+  POL: [
+    { name: 'Poland', minus: ['germanEast', 'eastPrussia'] },
+    { name: 'Belarus', area: 'kresy' },
+    { name: 'Ukraine', area: 'kresy', minus: ['ruthenia', 'bukovina'] },
+    { name: 'Lithuania', area: 'vilnius' },
+  ],
+  CZE: [{ name: 'Czechia' }, { name: 'Slovakia' }, { name: 'Ukraine', area: 'ruthenia' }],
+  AUS: each('Austria'),
+  HUN: each('Hungary'),
+  ROM: [{ name: 'Romania' }, { name: 'Moldova' }, { name: 'Ukraine', area: 'bukovina' }, { name: 'Ukraine', area: 'budjak' }],
+  YUG: each('Serbia', 'Croatia', 'Slovenia', 'Bosnia and Herz.', 'Montenegro', 'Macedonia', 'Kosovo'),
+  BUL: each('Bulgaria'),
+  GRE: each('Greece'),
+  ALB: each('Albania'),
+  TUR: each('Turkey'),
+  LIT: [{ name: 'Lithuania', minus: ['vilnius'] }],
+  LAT: each('Latvia'),
+  EST: each('Estonia'),
+  FIN: each('Finland', 'Åland'),
+  SWE: each('Sweden'),
+  NOR: each('Norway'),
+  DEN: each('Denmark', 'Iceland', 'Greenland', 'Faeroe Is.'),
+  HOL: each('Netherlands', 'Indonesia', 'Suriname', 'Aruba', 'Curaçao'),
+  BEL: each('Belgium', 'Dem. Rep. Congo', 'Rwanda', 'Burundi'),
+  LUX: each('Luxembourg'),
+  SWI: each('Switzerland', 'Liechtenstein'),
+  SPR: each('Spain', 'W. Sahara', 'Eq. Guinea', 'Andorra'),
+  POR: each('Portugal', 'Angola', 'Mozambique', 'Guinea-Bissau', 'Timor-Leste', 'Macao'),
+  IRE: each('Ireland'),
+  EGY: each('Egypt'),
+  IRQ: each('Iraq'),
+  PER: each('Iran'),
+  SAU: each('Saudi Arabia'),
+  YEM: each('Yemen'),
+  OMA: each('Oman'),
+  AFG: each('Afghanistan'),
+  ETH: each('Ethiopia'),
+  LIB: each('Liberia'),
+  CHI: [{ name: 'China', minus: ['manchukuo'] }],
+  SIA: each('Thailand'),
+  NEP: each('Nepal'),
+  BHU: each('Bhutan'),
+  MEX: each('Mexico'),
+  GUA: each('Guatemala'),
+  HON: each('Honduras'),
+  ELS: each('El Salvador'),
+  NIC: each('Nicaragua'),
+  COS: each('Costa Rica'),
+  PAN: each('Panama'),
+  CUB: each('Cuba'),
+  HAI: each('Haiti'),
+  DOM: each('Dominican Rep.'),
+  COL: each('Colombia'),
+  VEN: each('Venezuela'),
+  ECU: each('Ecuador'),
+  PRU: each('Peru'),
+  BOL: each('Bolivia'),
+  PAR: each('Paraguay'),
+  BRA: each('Brazil'),
+  URU: each('Uruguay'),
+  ARG: each('Argentina'),
+  CHL: each('Chile'),
 };
 
-/** 中立国の名前（地図のツールチップ用）。無いものは英語名のまま */
+/** どの国にも入らない陸地の名前（地図のツールチップ用）。無いものは英語名のまま */
 export const NEUTRAL_NAMES: Record<string, string> = {
-  Poland: 'ポーランド', Belarus: 'ポーランド', Ukraine: 'ポーランド', China: '中華民国', Turkey: 'トルコ', Iran: 'イラン',
-  Afghanistan: 'アフガニスタン', 'Saudi Arabia': 'サウジアラビア', Italy: 'イタリア', Spain: 'スペイン', Portugal: 'ポルトガル',
-  Sweden: 'スウェーデン', Norway: 'ノルウェー', Finland: 'フィンランド', Romania: 'ルーマニア', Hungary: 'ハンガリー',
-  Czechia: 'チェコスロバキア', Slovakia: 'チェコスロバキア', Austria: 'オーストリア', Switzerland: 'スイス', Belgium: 'ベルギー',
-  Netherlands: 'オランダ', Luxembourg: 'ルクセンブルク', Denmark: 'デンマーク', Ireland: 'アイルランド', Serbia: 'ユーゴスラビア',
-  Croatia: 'ユーゴスラビア', Slovenia: 'ユーゴスラビア', 'Bosnia and Herz.': 'ユーゴスラビア', Montenegro: 'ユーゴスラビア',
-  Macedonia: 'ユーゴスラビア', 'North Macedonia': 'ユーゴスラビア', Kosovo: 'ユーゴスラビア', Bulgaria: 'ブルガリア', Greece: 'ギリシャ',
-  Albania: 'アルバニア', Thailand: 'タイ', Indonesia: '蘭領東インド', Philippines: 'フィリピン', Egypt: 'エジプト', Libya: 'リビア',
-  Algeria: 'アルジェリア', Tunisia: 'チュニジア', Morocco: 'モロッコ', Iraq: 'イラク', Syria: 'シリア', Lebanon: 'レバノン',
-  Israel: 'パレスチナ', Palestine: 'パレスチナ', Jordan: 'トランスヨルダン', Yemen: 'イエメン', Oman: 'オマーン', Nepal: 'ネパール',
-  Bhutan: 'ブータン', Estonia: 'エストニア', Latvia: 'ラトビア', Lithuania: 'リトアニア', Moldova: 'ルーマニア', Iceland: 'アイスランド',
-  Sudan: 'スーダン', Ethiopia: 'エチオピア', 'S. Sudan': 'スーダン', Chad: 'チャド', Niger: 'ニジェール', Mali: 'マリ',
-  Mauritania: 'モーリタニア', Nigeria: 'ナイジェリア', Cameroon: 'カメルーン', Kenya: 'ケニア', Somalia: 'ソマリア',
-  'Dem. Rep. Congo': 'ベルギー領コンゴ', Kuwait: 'クウェート', Qatar: 'カタール', 'United Arab Emirates': '休戦オマーン',
-  Cyprus: 'キプロス', Malta: 'マルタ', 'Papua New Guinea': 'ニューギニア', 'Timor-Leste': 'ポルトガル領ティモール',
+  Fiji: 'フィジー', Vanuatu: 'ニューヘブリディーズ', 'Falkland Is.': 'フォークランド諸島', 'Fr. Polynesia': '仏領ポリネシア',
+  Samoa: 'サモア', Tonga: 'トンガ', Kiribati: 'ギルバート諸島', 'Cabo Verde': 'カーボベルデ', Mauritius: 'モーリシャス',
+  Seychelles: 'セーシェル', Maldives: 'モルディブ', 'Siachen Glacier': 'シアチェン氷河', Antarctica: '南極',
 };
-
-/** 地図に出す中立国の名前（位置） */
-export const NEUTRAL_LABELS: { text: string; at: [number, number]; size?: number }[] = [
-  { text: 'ポーランド', at: [20.5, 52.1] },
-  { text: '中華民国', at: [108, 32], size: 34 },
-  { text: 'トルコ', at: [34, 39.2] },
-  { text: 'イラン', at: [54, 32.5] },
-  { text: 'アフガニスタン', at: [66, 33.8] },
-  { text: 'サウジアラビア', at: [45, 24] },
-  { text: 'イタリア', at: [13, 42.5] },
-  { text: 'スペイン', at: [-3.7, 40.2] },
-  { text: 'スウェーデン', at: [15.5, 62.5] },
-  { text: 'ノルウェー', at: [9.5, 61.3] },
-  { text: 'フィンランド', at: [26.5, 63.5] },
-  { text: 'ルーマニア', at: [25, 45.8] },
-  { text: 'チェコスロバキア', at: [16.5, 49.4], size: 16 },
-  { text: 'ユーゴスラビア', at: [19.5, 44.2], size: 16 },
-  { text: 'バルト三国', at: [24.5, 56.8], size: 15 },
-  { text: 'タイ', at: [101, 15.5] },
-  { text: '蘭領東インド', at: [113.5, -1.5] },
-  { text: 'フィリピン', at: [122.5, 12.5] },
-  { text: 'エジプト', at: [29.5, 26.5] },
-  { text: 'リビア', at: [18, 27] },
-  { text: 'アルジェリア', at: [2.5, 28] },
-  { text: 'イラク', at: [43.5, 33] },
-  { text: 'スイス', at: [8.2, 46.8], size: 13 },
-  { text: 'ベルギー', at: [4.6, 50.7], size: 13 },
-  { text: 'オランダ', at: [5.6, 52.3], size: 13 },
-  { text: 'オーストリア', at: [14.5, 47.6], size: 14 },
-  { text: 'ハンガリー', at: [19.2, 47.1], size: 14 },
-];
 
 export const SEA_LABELS: { text: string; at: [number, number] }[] = [
   { text: '北海', at: [3.5, 56.5] },
@@ -213,32 +493,127 @@ export const SEA_LABELS: { text: string; at: [number, number] }[] = [
   { text: 'ベンガル湾', at: [88.5, 15] },
   { text: 'アラビア海', at: [64, 16] },
   { text: 'オホーツク海', at: [148, 53.5] },
-  { text: '大西洋', at: [-8.5, 45.5] },
-  { text: 'インド洋', at: [78, 2] },
-  { text: '太平洋', at: [150, 32] },
-  { text: '北極海', at: [75, 73.2] },
+  { text: '北大西洋', at: [-38, 38] },
+  { text: '南大西洋', at: [-18, -25] },
+  { text: 'インド洋', at: [78, -12] },
+  { text: '北太平洋', at: [178, 32] },
+  { text: '南太平洋', at: [-130, -25] },
+  { text: 'カリブ海', at: [-75, 15] },
+  { text: 'メキシコ湾', at: [-90, 25] },
+  { text: 'ハドソン湾', at: [-85, 59] },
+  { text: '北極海', at: [75, 74] },
+  { text: '珊瑚海', at: [156, -18] },
+  { text: 'タスマン海', at: [161, -38] },
 ];
 
-/** 海上ルートの経由地（辺の a → b の順） */
-export const SEA_ROUTES: Record<string, [number, number][]> = {
-  'sen|bom': [
-    [-5.5, 49.6], [-9.6, 46.0], [-10.0, 39.5], [-6.8, 36.0], [-5.3, 35.95], [2.0, 37.4], [11.3, 37.4], [20.0, 34.5],
-    [31.0, 32.0], [32.35, 31.3], [32.55, 29.9], [34.3, 27.5], [38.5, 20.5], [43.3, 12.6], [46.5, 12.3], [55.0, 14.5], [66.0, 17.5],
-  ],
-  'mar|sai': [
-    [6.0, 42.5], [9.5, 38.5], [11.3, 37.4], [20.0, 34.5], [31.0, 32.0], [32.35, 31.3], [32.55, 29.9], [34.3, 27.5],
-    [38.5, 20.5], [43.3, 12.6], [51.5, 11.8], [65.0, 9.0], [77.0, 6.2], [81.0, 5.6], [90.0, 6.0], [95.5, 5.8], [98.5, 4.0],
-    [101.5, 2.0], [103.8, 1.15], [105.5, 3.5], [107.5, 8.5],
-  ],
-  'hkg|mal': [[115.0, 20.5], [111.5, 13.0], [107.8, 6.5], [104.5, 1.6], [103.6, 1.25]],
-  'sai|mal': [[107.2, 9.5], [105.5, 5.5], [104.4, 1.6], [103.6, 1.25]],
-  'fuk|tai': [[129.5, 32.5], [127.5, 28.5], [124.0, 26.3], [122.0, 25.6]],
-  'tai|hkg': [[120.2, 24.0], [117.8, 22.6], [115.2, 22.1]],
-  'hkg|hni': [[113.0, 21.4], [110.2, 20.25], [107.8, 20.2], [106.9, 20.6]],
-  'tok|sap': [[141.0, 35.5], [142.2, 38.5], [142.0, 40.8], [141.3, 41.6], [140.8, 42.3]],
-  'sap|kar': [[141.5, 44.7], [141.9, 45.6], [142.4, 46.2]],
-  'fuk|kei': [[129.6, 34.2], [129.1, 35.0]],
-  'lon|nor': [[1.0, 51.45], [1.5, 51.0], [2.0, 50.95]],
-  'sen|bri': [[-4.0, 49.8], [-3.2, 48.9]],
-  'nen|ham': [[-0.2, 54.2], [3.0, 54.6], [7.5, 54.4], [8.6, 54.0]],
-};
+/**
+ * 海の道（海上ルート）。[a, b, 名前]。通り道は build-geo が海の上で自動で探す。
+ * 長さ（移動日数の倍率）も通り道の長さから自動で決まる。
+ */
+export const SEA_LINKS: [string, string, string][] = [
+  // ヨーロッパ・大西洋
+  ['lon', 'nor', 'ドーバー海峡'],
+  ['sen', 'bri', '英仏海峡'],
+  ['nen', 'ham', '北海'],
+  ['sco', 'osl', '北海'],
+  ['sco', 'rey', '北大西洋'],
+  ['rey', 'goh', 'デンマーク海峡'],
+  ['dub', 'sen', 'アイリッシュ海'],
+  ['dub', 'sco', 'ノース海峡'],
+  ['cph', 'got', 'エーレスンド海峡'],
+  ['sto', 'hel', 'オーランド海'],
+  ['hel', 'tal', 'フィンランド湾'],
+  ['ber', 'kon', 'バルト海'],
+  ['sev', 'rab', 'ジブラルタル海峡'],
+  ['mar', 'alg', '地中海'],
+  ['nap', 'pal', 'メッシーナ海峡'],
+  ['pal', 'tun', 'シチリア海峡'],
+  ['pal', 'tri', 'リビア航路'],
+  ['nap', 'tir', 'オトラント海峡'],
+  ['ist', 'ode', '黒海'],
+  ['nic', 'jer', '東地中海'],
+  ['sen', 'nic', '地中海航路'],
+  ['mar', 'dam', 'レバント航路'],
+  ['nyc', 'sen', '北大西洋航路'],
+  ['nyc', 'bri', '大西洋航路'],
+  ['hfx', 'sen', 'カナダ航路'],
+  // アフリカ・インド洋
+  ['lis', 'lua', 'アンゴラ航路'],
+  ['bor', 'dkr', '西アフリカ航路'],
+  ['sen', 'fre', '西アフリカ航路'],
+  ['fre', 'acc', 'ギニア湾'],
+  ['acc', 'lag', 'ギニア湾'],
+  ['fre', 'cpt', '喜望峰航路'],
+  ['rec', 'dkr', '南大西洋航路'],
+  ['sen', 'bom', 'インド航路'],
+  ['mar', 'sai', '極東航路'],
+  ['nap', 'asm', '紅海航路'],
+  ['asm', 'mog', 'アデン湾'],
+  ['jer', 'bbr', '紅海'],
+  ['jib', 'tnr', 'インド洋'],
+  ['tnr', 'lou', 'モザンビーク海峡'],
+  ['dsm', 'bom', 'インド洋航路'],
+  ['kuw', 'bom', 'ペルシャ湾'],
+  ['bom', 'col', 'セイロン航路'],
+  ['col', 'mal', 'ベンガル湾'],
+  ['bur', 'mal', 'アンダマン海'],
+  // 東南アジア・オセアニア
+  ['med', 'mal', 'マラッカ海峡'],
+  ['bat', 'med', 'スンダ海峡'],
+  ['bat', 'bpn', 'ジャワ海'],
+  ['drw', 'bat', 'ティモール海'],
+  ['mal', 'per', 'インド洋航路'],
+  ['pom', 'drw', 'トレス海峡'],
+  ['syd', 'pom', '珊瑚海'],
+  ['syd', 'wel', 'タスマン海'],
+  ['syd', 'nou', 'ニューカレドニア航路'],
+  ['hkg', 'mal', '南シナ海'],
+  ['sai', 'mal', 'シャム湾'],
+  ['tai', 'hkg', '台湾海峡'],
+  ['hkg', 'hni', 'トンキン湾'],
+  // 東アジア・太平洋
+  ['fuk', 'tai', '南西諸島'],
+  ['fuk', 'kei', '対馬海峡'],
+  ['tok', 'sap', '津軽海峡'],
+  ['sap', 'kar', '宗谷海峡'],
+  ['sha', 'fuk', '東シナ海'],
+  ['man', 'tai', 'バシー海峡'],
+  ['tok', 'spn', '南洋航路'],
+  ['spn', 'gum', 'マリアナ諸島'],
+  ['gum', 'man', 'フィリピン海'],
+  ['hon', 'gum', '中部太平洋航路'],
+  ['tok', 'hon', '北太平洋航路'],
+  ['sfo', 'hon', 'ハワイ航路'],
+  ['sat', 'anc', 'アラスカ航路'],
+  // アメリカ大陸
+  ['hfx', 'kgn', 'カリブ航路'],
+  ['kgn', 'pap', 'ジャマイカ海峡'],
+  ['pap', 'hav', 'ウィンドワード海峡'],
+  ['hav', 'mia', 'フロリダ海峡'],
+  ['sdq', 'sju', 'モナ海峡'],
+  ['sju', 'mia', 'カリブ海'],
+  ['kgn', 'geo', 'ガイアナ航路'],
+];
+
+/** 陸続きとして扱う狭い海峡・半島（州の形が接していなくても陸路にする）。[a, b, 名前] */
+export const LAND_LINKS: [string, string, string][] = [
+  ['ham', 'cph', 'ユトランド半島'],
+  ['osa', 'fuk', '関門海峡'],
+  ['ist', 'ank', 'ボスポラス海峡'],
+  ['vla', 'kei', '豆満江'],
+];
+
+/** 地図データでは陸地になっている運河・狭い海峡（海の道を探すときだけ海として扱う） */
+export const CANALS: [number, number][][] = [
+  [[32.3, 31.35], [32.35, 30.6], [32.55, 29.9], [33.0, 29.1], [33.6, 28.1], [34.1, 27.4]], // スエズ運河とスエズ湾
+  [[-79.95, 9.4], [-79.7, 9.1], [-79.5, 8.85]], // パナマ運河
+  [[-6.2, 35.95], [-5.6, 35.97], [-5.2, 36.0]], // ジブラルタル海峡
+  [[26.15, 40.0], [26.7, 40.4], [27.5, 40.7], [28.9, 40.95], [29.15, 41.3]], // ダーダネルス・ボスポラス
+  [[12.7, 56.15], [12.65, 55.6], [12.9, 55.25]], // エーレスンド海峡
+  [[103.3, 1.35], [104.3, 1.25]], // シンガポール海峡
+  [[43.25, 12.75], [43.45, 12.4]], // バブ・エル・マンデブ海峡
+  [[56.1, 26.65], [56.6, 26.25]], // ホルムズ海峡
+  [[1.1, 51.05], [1.7, 50.95]], // ドーバー海峡
+  [[140.3, 41.45], [141.4, 41.45]], // 津軽海峡
+  [[141.75, 45.55], [142.05, 45.95]], // 宗谷海峡
+];

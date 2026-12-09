@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BALANCE, COUNTRY_IDS, END_DAY } from '../shared/constants';
+import { BALANCE, MAJOR_IDS, END_DAY } from '../shared/constants';
 import { applyCommand } from '../server/src/game/commands';
 import { captureState, capitulate, checkCapitulations, formAlliance, startWar } from '../server/src/game/diplomacy';
 import { newContext } from '../server/src/game/events';
@@ -73,15 +73,15 @@ test('終了日には勝利点が一番多い国が勝つ', () => {
   assert.ok(state.gameOver);
   assert.equal(state.gameOver!.reason, 'victoryPoints');
   const sc = state.gameOver!.scores;
-  const best = Math.max(...COUNTRY_IDS.map((c) => sc[c]));
+  const best = Math.max(...MAJOR_IDS.map((c) => sc[c]));
   assert.equal(sc[state.gameOver!.winner], best);
   assert.ok(state.paused);
 });
 
-test('ほかの4か国が降伏するとその時点で勝利', () => {
+test('ほかの主要国がすべて降伏するとその時点で勝利（小国が残っていても）', () => {
   const state = quietState();
   const ctx = newContext();
-  for (const c of ['SOV', 'ENG', 'FRA', 'JAP'] as const) {
+  for (const c of MAJOR_IDS.filter((x) => x !== 'GER')) {
     startWar(state, ctx, 'GER', c);
     capitulate(state, ctx, c);
   }

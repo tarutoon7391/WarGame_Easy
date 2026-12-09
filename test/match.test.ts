@@ -51,12 +51,12 @@ describe('ルームの基本', () => {
     assert.equal(player(m, 'たると').name, 'たると3');
   });
 
-  it('最初に入った人がホスト。5人で満員', () => {
+  it('最初に入った人がホスト。MAX_PLAYERS 人で満員', () => {
     const m = new Match('AAAAA');
     const a = player(m, 'A');
-    for (let i = 0; i < 4; i++) player(m, `P${i}`);
+    for (let i = 0; i < MATCH_SETTINGS.MAX_PLAYERS - 1; i++) player(m, `P${i}`);
     assert.equal(m.hostId, a.id);
-    assert.match(String(m.addPlayer('6人目')), /満員/);
+    assert.match(String(m.addPlayer('あふれた人')), /満員/);
   });
 });
 

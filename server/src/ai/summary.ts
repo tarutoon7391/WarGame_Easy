@@ -1,5 +1,5 @@
 // LLM作戦部に渡す「その国から見た状況の要約」
-import { COUNTRY_IDS } from '../../../shared/constants';
+import { MAJOR_IDS } from '../../../shared/constants';
 import { dayToIso } from '../../../shared/dates';
 import type { CountryId, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
@@ -26,7 +26,7 @@ export function summarize(state: GameState, self: CountryId) {
     .slice(-3)
     .map((n) => n.text);
 
-  const others = COUNTRY_IDS.filter((id) => id !== self).map((id) => {
+  const others = MAJOR_IDS.filter((id) => id !== self).map((id) => {
     const c = state.countries[id];
     const of = factoryTotals(state, id);
     const border = c.capitulated ? [] : borderStates(state, self, id);
@@ -44,6 +44,25 @@ export function summarize(state: GameState, self: CountryId) {
       atWarWithUs: enemiesOf(state, self).includes(id),
     };
   });
+
+  // 小国は、国境を接している・戦争中・宣戦を通告中のものだけ（全部渡すと長すぎる）
+  const minors = Object.values(state.countries)
+    .filter((c) => !c.major && !c.capitulated)
+    .map((c) => ({ c, border: borderStates(state, self, c.id).length > 0 }))
+    .filter(({ c, border }) => border || enemiesOf(state, self).includes(c.id) || state.declarations.some((d) => d.from === self && d.to === c.id))
+    .map(({ c, border }) => {
+      const f = factoryTotals(state, c.id);
+      return {
+        id: c.id,
+        name: c.name,
+        civFactories: f.civ,
+        milFactories: f.mil,
+        divisions: divisionsOf(state, c.id).length,
+        victoryPoints: victoryPointsOf(state, c.id),
+        sharesBorderWithUs: border,
+        atWarWith: enemiesOf(state, c.id),
+      };
+    });
 
   return {
     date: dayToIso(state.day),
@@ -65,6 +84,7 @@ export function summarize(state: GameState, self: CountryId) {
       offensivesOn: me.offensives,
     },
     others,
+    minors,
     pendingWarDeclarations: state.declarations.map((d) => ({ from: d.from, to: d.to, daysLeft: d.daysLeft })),
     incomingAllianceProposals: state.proposals.filter((p) => p.to === self).map((p) => p.from),
     outgoingAllianceProposals: state.proposals.filter((p) => p.from === self).map((p) => p.to),

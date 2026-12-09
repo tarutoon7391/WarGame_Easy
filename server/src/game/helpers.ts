@@ -1,5 +1,5 @@
 // 状態を読むための小さな関数群（関係・乱数・ニュース・ID）
-import { BALANCE, COUNTRY_IDS, DIVISION_STATS } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, NewsKind } from '../../../shared/types';
 
 // ---- 乱数（状態に保存して再現できるようにする） ----
@@ -29,12 +29,24 @@ export function addNews(state: GameState, kind: NewsKind, text: string, countrie
 }
 
 // ---- 国どうしの関係 ----
-export function isCountryId(v: unknown): v is CountryId {
-  return typeof v === 'string' && (COUNTRY_IDS as string[]).includes(v);
+/** このゲームにいる国か（主要国・小国） */
+export function isCountryId(state: GameState, v: unknown): v is CountryId {
+  return typeof v === 'string' && Object.hasOwn(state.countries, v);
 }
 
+/** プレイできる主要国か */
+export function isMajorId(v: unknown): v is CountryId {
+  return typeof v === 'string' && MAJOR_IDS.includes(v);
+}
+
+/** 降伏していない国（主要国・小国） */
 export function activeCountries(state: GameState): Country[] {
-  return COUNTRY_IDS.map((id) => state.countries[id]).filter((c) => !c.capitulated);
+  return Object.values(state.countries).filter((c) => !c.capitulated);
+}
+
+/** 降伏していない主要国 */
+export function activeMajors(state: GameState): Country[] {
+  return MAJOR_IDS.map((id) => state.countries[id]).filter((c) => !c.capitulated);
 }
 
 export function atWar(state: GameState, a: CountryId, b: CountryId): boolean {

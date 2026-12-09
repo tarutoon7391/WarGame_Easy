@@ -1,5 +1,5 @@
 // テスト用の小道具：AIを動かさない（全員 human）まっさらな状態を作る
-import { COUNTRY_IDS, DIVISION_STATS } from '../shared/constants';
+import { MAJOR_IDS, DIVISION_STATS } from '../shared/constants';
 import type { Command, CountryId, DivisionType, GameState } from '../shared/types';
 import { newContext, type TickContext } from '../server/src/game/events';
 import { neighbors } from '../server/src/game/graph';
@@ -7,7 +7,7 @@ import { createInitialState, spawnDivision } from '../server/src/game/state';
 import { runDay } from '../server/src/game/tick';
 
 export function quietState(seed = 1): GameState {
-  return createInitialState({ roomId: 'test', humanCountries: [...COUNTRY_IDS], seed });
+  return createInitialState({ roomId: 'test', humanCountries: [...MAJOR_IDS], seed });
 }
 
 export function clearDivisions(state: GameState): void {

@@ -23,7 +23,7 @@ export function processCommands(state: GameState, ctx: TickContext, queue: Comma
 
 /** 命令を検証して実行する。不正なら理由を返して何もしない */
 export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): string | null {
-  if (!cmd || typeof cmd !== 'object' || !isCountryId((cmd as Command).countryId)) return '命令の形が正しくありません';
+  if (!cmd || typeof cmd !== 'object' || !isCountryId(state, (cmd as Command).countryId)) return '命令の形が正しくありません';
   const country = state.countries[cmd.countryId];
   if (country.capitulated) return '降伏した国は命令できません';
   if (state.gameOver) return 'ゲームは終了しています';
@@ -34,7 +34,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
     case 'assignFront':
       return applyAssignFront(state, cmd);
     case 'setOffensive': {
-      if (!isCountryId(cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
+      if (!isCountryId(state, cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
       const set = new Set(country.offensives);
       if (cmd.on) set.add(cmd.targetCountryId);
       else set.delete(cmd.targetCountryId);
@@ -57,7 +57,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
     }
     case 'declareWar': {
       const t = cmd.targetCountryId;
-      if (!isCountryId(t) || t === cmd.countryId) return '相手国が正しくありません';
+      if (!isCountryId(state, t) || t === cmd.countryId) return '相手国が正しくありません';
       if (state.countries[t].capitulated) return '相手はすでに降伏しています';
       if (atWar(state, cmd.countryId, t)) return 'すでに戦争中です';
       if (sameFaction(state, cmd.countryId, t)) return '同盟国には宣戦できません';
@@ -67,7 +67,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
     }
     case 'proposeAlliance': {
       const t = cmd.targetCountryId;
-      if (!isCountryId(t)) return '相手国が正しくありません';
+      if (!isCountryId(state, t)) return '相手国が正しくありません';
       const reason = canAlly(state, cmd.countryId, t);
       if (reason) return reason;
       if (state.proposals.some((p) => (p.from === cmd.countryId && p.to === t) || (p.from === t && p.to === cmd.countryId))) {
@@ -150,7 +150,7 @@ function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assig
   const divs = ownDivisions(state, cmd.countryId, cmd.divisionIds);
   if (divs.length === 0) return '自国の師団が指定されていません';
   const t = cmd.targetCountryId;
-  if (!isCountryId(t)) return '相手国が正しくありません';
+  if (!isCountryId(state, t)) return '相手国が正しくありません';
   if (t === cmd.countryId) {
     for (const d of divs) {
       d.front = null;

@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { COUNTRY_IDS, DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
-import type { Command, CountryId, GameView } from '../../../../shared/types';
-import { divisionsIn, divisionStatus, orgRatio, sameFaction } from '../../lib/game';
+import { useMemo, useState } from 'react';
+import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
+import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
+import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, orgRatio } from '../../lib/game';
 import { Bar, Chip, Section } from '../ui';
 
 type Props = {
   view: GameView;
+  staticData: StaticData;
   me: CountryId;
   selectedState: string | null;
   selectedDivs: string[];
@@ -13,8 +14,9 @@ type Props = {
   onCommand: (cmd: Command) => void;
 };
 
-export function StatePanel({ view, me, selectedState, selectedDivs, setSelectedDivs, onCommand }: Props) {
+export function StatePanel({ view, staticData, me, selectedState, selectedDivs, setSelectedDivs, onCommand }: Props) {
   const [frontTarget, setFrontTarget] = useState<CountryId | ''>('');
+  const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   if (!selectedState) {
     return (
       <div className="empty-hint">
@@ -27,12 +29,19 @@ export function StatePanel({ view, me, selectedState, selectedDivs, setSelectedD
   const s = view.states[selectedState];
   const divs = divisionsIn(view, s.id);
   const mine = divs.filter((d) => d.owner === me).sort((a, b) => (a.type === b.type ? (a.id < b.id ? -1 : 1) : a.type === 'tank' ? -1 : 1));
-  const others = COUNTRY_IDS.filter((c) => c !== me)
-    .map((c) => ({ c, ds: divs.filter((d) => d.owner === c) }))
-    .filter((x) => x.ds.length > 0);
+  const byOwner = new Map<CountryId, Division[]>();
+  for (const d of divs) {
+    if (d.owner === me) continue;
+    if (!byOwner.has(d.owner)) byOwner.set(d.owner, []);
+    byOwner.get(d.owner)!.push(d);
+  }
+  const others = [...byOwner].map(([c, ds]) => ({ c, ds }));
   const free = s.factorySlots - s.civFactories - s.milFactories - view.countries[me].constructionQueue.filter((q) => q.stateId === s.id).length;
   const battle = view.battles.find((b) => b.stateId === s.id);
-  const frontOptions = COUNTRY_IDS.filter((c) => c !== me && !view.countries[c].capitulated && !sameFaction(view, me, c));
+  // 戦線の候補＋接している国（小国も含む）
+  const frontOptions = [...new Set([...frontTargets(view, me), ...neighborCountries(view, adjacency, me)])].filter(
+    (c) => !view.countries[c].capitulated,
+  );
   const selectedSet = new Set(selectedDivs);
 
   const toggle = (id: string) => {
@@ -50,7 +59,7 @@ export function StatePanel({ view, me, selectedState, selectedDivs, setSelectedD
       </div>
       {s.owner !== s.core && (
         <div className="muted small">
-          元は<Chip view={view} id={s.core} />の州（占領地）
+          元は<Chip view={view} id={s.core} />の州（{view.countries[s.core].capitulated ? '併合地・人的資源は半分' : '占領地・人的資源は3割'}）
         </div>
       )}
       <div className="kv-grid">

@@ -9,6 +9,8 @@ export type CountryData = {
   color: string;
   textColor: string;
   summary: string;
+  /** true = 小国（プレイ不可） */
+  minor?: boolean;
   manpowerPool: number;
   divisions: { type: DivisionType; stateId: string; count: number }[];
 };
@@ -18,6 +20,8 @@ export type GameData = {
   edges: Edge[];
   countries: CountryData[];
   focuses: Focus[];
+  /** 1936年1月1日にすでに始まっている戦争 */
+  wars: [CountryId, CountryId][];
 };
 
 function findDataDir(): string {
@@ -38,9 +42,10 @@ export function loadGameData(): GameData {
   const dir = findDataDir();
   const read = (name: string) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
   const map = read('map.json') as { states: State[]; edges: Edge[] };
-  const countries = (read('countries.json') as { countries: CountryData[] }).countries;
+  const cj = read('countries.json') as { countries: CountryData[]; wars?: [CountryId, CountryId][] };
+  const countries = cj.countries;
   const focuses = (read('focuses.json') as { focuses: Focus[] }).focuses;
-  cache = { states: map.states, edges: map.edges, countries, focuses };
+  cache = { states: map.states, edges: map.edges, countries, focuses, wars: cj.wars ?? [] };
   return cache;
 }
 

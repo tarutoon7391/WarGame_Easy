@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
-import { COUNTRY_IDS } from '../../../../shared/constants';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, buildAdjacency, divisionsOf, isFriendly, orgRatio, sameFaction } from '../../lib/game';
+import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio } from '../../lib/game';
 import { Bar, Chip, Section } from '../ui';
 
 type Props = {
@@ -21,7 +20,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const unassigned = divs.filter((d) => !d.front);
   const me_ = view.countries[me];
 
-  const targets = COUNTRY_IDS.filter((c) => c !== me && !view.countries[c].capitulated && !sameFaction(view, me, c));
+  const targets = frontTargets(view, me);
 
   const borderCount = (t: CountryId) => {
     let n = 0;
@@ -101,7 +100,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
             );
           })}
         </div>
-        <div className="hint">攻勢ONの国境では、組織力が7割以上の師団が勝てそうな敵州へ自動で攻め込みます。</div>
+        <div className="hint">攻勢ONの国境では、組織力が7割以上の師団が勝てそうな敵州へ自動で攻め込みます。小国はここに出ていなくても、宣戦布告すると現れます。</div>
       </Section>
 
       <Section title={`戦闘 ${myBattles.length}`}>

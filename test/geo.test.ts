@@ -6,8 +6,9 @@ import { loadGameData } from '../server/src/data';
 type Geo = {
   width: number;
   height: number;
-  states: Record<string, { d: string; x: number; y: number }>;
+  states: Record<string, { d: string; x: number; y: number; lx: number; ly: number; area: number; bb: number[] }>;
   borders: { a: string; b: string; d: string }[];
+  touching: string[];
   routes: Record<string, number[][]>;
   passes: string[];
 };
@@ -24,12 +25,31 @@ test('世界地図: すべての州に形と位置がある（npm run geo の作
   assert.equal(Object.keys(geo.states).length, map.states.length);
 });
 
-test('世界地図: 海の道にはルート、陸路は接しているか「中立国をまたぐ道」', () => {
-  const touching = new Set(geo.borders.map((b) => [b.a, b.b].sort().join('|')));
+test('世界地図: 海の道にはルート、陸路は接しているか「海峡などを渡る道」', () => {
+  const touching = new Set(geo.touching);
   const passes = new Set(geo.passes);
   for (const e of map.edges) {
     const key = `${e.a}|${e.b}`;
     if (e.sea) assert.ok(geo.routes[key]?.length >= 2, `海上ルートがない: ${key}`);
     else assert.ok(touching.has([e.a, e.b].sort().join('|')) || passes.has(key), `陸路の表示がない: ${key}`);
   }
+});
+
+test('世界地図: 接している州どうしは、すべて陸路でつながっている', () => {
+  const land = new Set(map.edges.filter((e) => !e.sea).map((e) => [e.a, e.b].sort().join('|')));
+  for (const k of geo.touching) assert.ok(land.has(k), `接しているのに陸路がない: ${k}`);
+});
+
+test('世界地図: 国名を置くための重心と外枠が州の中にある', () => {
+  for (const [id, g] of Object.entries(geo.states)) {
+    assert.ok(g.area > 0, `${id} の面積`);
+    const [x0, y0, x1, y1] = g.bb;
+    assert.ok(x0 <= g.lx && g.lx <= x1 && y0 <= g.ly && g.ly <= y1, `${id} の重心が外枠の外`);
+  }
+});
+
+test('世界地図: 太平洋をまたぐ航路は地図の端からはみ出して描ける', () => {
+  const seam = Object.values(geo.routes).filter((p) => p.some((q) => q[0] < 0 || q[0] > geo.width));
+  assert.ok(seam.length > 0, 'つなぎ目をまたぐ航路がない');
+  for (const p of seam) for (const q of p) assert.ok(q[0] > -geo.width / 2 && q[0] < geo.width * 1.5);
 });

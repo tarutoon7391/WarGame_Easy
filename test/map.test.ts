@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COUNTRY_IDS } from '../shared/constants';
+import { MAJOR_IDS } from '../shared/constants';
 import { loadGameData } from '../server/src/data';
 import { quietState } from './helpers';
 
-const TARGET_FACTORIES = {
+// 主要国の開始時の工場（植民地の分を含む）
+const TARGET_FACTORIES: Record<string, { civ: number; mil: number }> = {
   GER: { civ: 30, mil: 20 },
   SOV: { civ: 35, mil: 20 },
-  ENG: { civ: 25, mil: 10 },
-  FRA: { civ: 20, mil: 10 },
+  ENG: { civ: 29, mil: 12 },
+  FRA: { civ: 21, mil: 10 },
+  ITA: { civ: 15, mil: 8 },
   JAP: { civ: 15, mil: 10 },
-} as const;
+  USA: { civ: 42, mil: 6 },
+};
 
-test('州は40〜60個で、IDの重複がない', () => {
+test('世界の州は200〜300個で、IDの重複がない', () => {
   const { states } = loadGameData();
-  assert.ok(states.length >= 40 && states.length <= 60, `州の数 ${states.length}`);
+  assert.ok(states.length >= 200 && states.length <= 300, `州の数 ${states.length}`);
   assert.equal(new Set(states.map((s) => s.id)).size, states.length);
 });
 
@@ -48,9 +51,31 @@ test('ヨーロッパと東アジアはシベリア経由の陸路でもつな�
   assert.ok(seen.has('muk'), 'ベルリンから奉天へ陸路で行けない');
 });
 
-test('各国に首都が1つずつあり、工場の数が指示どおり', () => {
+test('アメリカ大陸・アフリカ・オセアニアにも陸路と海路で行ける', () => {
+  const { states } = loadGameData();
+  const ids = new Set(states.map((s) => s.id));
+  for (const id of ['was', 'rio', 'bue', 'cpt', 'cai', 'syd', 'del', 'nkg']) assert.ok(ids.has(id), `${id} がない`);
+});
+
+test('主要国は7か国、それ以外はすべて小国で、どの国も首都が1つ', () => {
   const state = quietState();
-  for (const id of COUNTRY_IDS) {
+  const all = Object.values(state.countries);
+  assert.deepEqual(
+    all.filter((c) => c.major).map((c) => c.id).sort(),
+    [...MAJOR_IDS].sort(),
+  );
+  assert.ok(all.filter((c) => !c.major).length >= 40, '小国が少なすぎる');
+  for (const c of all) {
+    const capitals = Object.values(state.states).filter((s) => s.owner === c.id && s.isCapital);
+    assert.equal(capitals.length, 1, `${c.id} の首都`);
+    assert.equal(capitals[0].id, c.capital, `${c.id} の首都の州`);
+    assert.equal(c.controller, c.major ? 'human' : 'ai', `${c.id} は小国なので AI`);
+  }
+});
+
+test('主要国の工場の数が指示どおり', () => {
+  const state = quietState();
+  for (const id of MAJOR_IDS) {
     const capitals = Object.values(state.states).filter((s) => s.owner === id && s.isCapital);
     assert.equal(capitals.length, 1, `${id} の首都`);
     let civ = 0;
@@ -65,9 +90,12 @@ test('各国に首都が1つずつあり、工場の数が指示どおり', () =
   }
 });
 
-test('開始時は同盟も戦争もない', () => {
+test('開始時は同盟がなく、戦争はイタリアとエチオピアだけ', () => {
   const state = quietState();
-  assert.equal(state.wars.length, 0);
+  assert.deepEqual(
+    state.wars.map((w) => [w.a, w.b]),
+    [['ITA', 'ETH']],
+  );
   assert.equal(state.factions.length, 0);
   assert.equal(state.day, 0);
 });

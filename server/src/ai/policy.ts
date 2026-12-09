@@ -1,5 +1,5 @@
 // 方針の検証。LLM の返事はそのまま信じず、ここを通してから使う
-import { COUNTRY_IDS, LLM_SETTINGS } from '../../../shared/constants';
+import { LLM_SETTINGS } from '../../../shared/constants';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
 import { isCountryId, sameFaction } from '../game/helpers';
@@ -11,7 +11,7 @@ function num(v: unknown): number {
 export function sanitizePolicy(state: GameState, self: CountryId, raw: unknown, previous: Policy): Policy | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  const others = COUNTRY_IDS.filter((id) => id !== self && !state.countries[id].capitulated);
+  const others = Object.keys(state.countries).filter((id) => id !== self && !state.countries[id].capitulated);
 
   // 国家方針：選べるものだけ
   const available = availableFocuses(state, self);
@@ -33,17 +33,18 @@ export function sanitizePolicy(state: GameState, self: CountryId, raw: unknown, 
   }
 
   const countryList = (v: unknown): CountryId[] =>
-    Array.isArray(v) ? [...new Set(v.filter((x): x is CountryId => isCountryId(x) && others.includes(x)))] : [];
+    Array.isArray(v) ? [...new Set(v.filter((x): x is CountryId => isCountryId(state, x) && others.includes(x)))] : [];
 
   const warTargets = countryList(r.warTargets).filter((t) => !sameFaction(state, self, t));
-  const allianceProposals = countryList(r.allianceProposals).filter((t) => !sameFaction(state, self, t));
+  // 同盟は主要国どうしだけ
+  const allianceProposals = countryList(r.allianceProposals).filter((t) => state.countries[t].major && !sameFaction(state, self, t));
   const pending = state.proposals.filter((p) => p.to === self).map((p) => p.from);
   const allianceResponses: Policy['allianceResponses'] = [];
   if (Array.isArray(r.allianceResponses)) {
     for (const x of r.allianceResponses) {
       if (!x || typeof x !== 'object') continue;
       const { from, accept } = x as Record<string, unknown>;
-      if (isCountryId(from) && pending.includes(from) && typeof accept === 'boolean') {
+      if (isCountryId(state, from) && pending.includes(from) && typeof accept === 'boolean') {
         if (!allianceResponses.some((a) => a.from === from)) allianceResponses.push({ from, accept });
       }
     }

@@ -12,23 +12,49 @@ export function dailyProductionPoints(state: GameState, c: CountryId): number {
   return factoryTotals(state, c).mil * (1 + state.countries[c].modifiers.production);
 }
 
+/**
+ * 州の人的資源のうち、持ち主が使える割合。
+ * 中核州は全部、降伏した国から得た州（併合地・植民地）は半分、戦争中の占領地は3割
+ */
+export function manpowerFactor(state: GameState, core: CountryId, owner: CountryId): number {
+  if (core === owner) return 1;
+  return state.countries[core]?.capitulated ? BALANCE.ANNEXED_MANPOWER_FACTOR : BALANCE.OCCUPIED_MANPOWER_FACTOR;
+}
+
 export function dailyManpower(state: GameState, c: CountryId): number {
   let sum = 0;
   for (const s of Object.values(state.states)) {
     if (s.owner !== c) continue;
-    sum += s.core === c ? s.manpower : s.manpower * BALANCE.OCCUPIED_MANPOWER_FACTOR;
+    sum += s.manpower * manpowerFactor(state, s.core, c);
   }
   return sum * (1 + state.countries[c].modifiers.manpower);
 }
 
+/** 国ごとの工場数と人的資源（1日1回、州をまとめて1回だけ数える） */
+function countryTotals(state: GameState): Map<CountryId, { civ: number; mil: number; manpower: number }> {
+  const out = new Map<CountryId, { civ: number; mil: number; manpower: number }>();
+  for (const s of Object.values(state.states)) {
+    let t = out.get(s.owner);
+    if (!t) out.set(s.owner, (t = { civ: 0, mil: 0, manpower: 0 }));
+    t.civ += s.civFactories;
+    t.mil += s.milFactories;
+    t.manpower += s.manpower * manpowerFactor(state, s.core, s.owner);
+  }
+  return out;
+}
+
 export function processEconomy(state: GameState, inCombat: Set<string>): void {
+  const totals = countryTotals(state);
+  const total = (c: CountryId) => totals.get(c) ?? { civ: 0, mil: 0, manpower: 0 };
   // 人的資源はまず既存の師団の補充に使い、残りで新しい師団を作る
-  for (const country of activeCountries(state)) country.manpowerPool += dailyManpower(state, country.id);
+  for (const country of activeCountries(state)) {
+    country.manpowerPool += total(country.id).manpower * (1 + country.modifiers.manpower);
+  }
   reinforce(state, inCombat);
 
   for (const country of activeCountries(state)) {
     // ---- 建設（民需工場の建設力） ----
-    let cp = dailyConstructionPoints(state, country.id);
+    let cp = total(country.id).civ * (1 + country.modifiers.construction);
     const doneC: string[] = [];
     for (const item of country.constructionQueue) {
       if (cp <= 0) break;
@@ -51,7 +77,7 @@ export function processEconomy(state: GameState, inCombat: Set<string>): void {
     if (doneC.length) country.constructionQueue = country.constructionQueue.filter((q) => !doneC.includes(q.id));
 
     // ---- 生産（軍需工場の生産力） ----
-    let pp = dailyProductionPoints(state, country.id);
+    let pp = total(country.id).mil * (1 + country.modifiers.production);
     const doneP: string[] = [];
     for (const item of country.productionQueue) {
       if (pp > 0) {

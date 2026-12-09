@@ -1,10 +1,11 @@
 // 作戦部（LLM、たまに呼ぶ）。tick を止めずに非同期で動き、返事が来たら方針を差し替える
-import { COUNTRY_IDS, LLM_SETTINGS } from '../../../shared/constants';
+import { LLM_SETTINGS, MAJOR_IDS } from '../../../shared/constants';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import type { GameEvent } from '../game/events';
 import { addNews, random } from '../game/helpers';
 import { askGeneralStaff, llmStats, type LlmConfig } from './llm';
 import { mockPolicy, type MockMemory } from './mockLlm';
+import { PERSONALITIES } from './personalities';
 import { sanitizePolicy } from './policy';
 import { summarize } from './summary';
 
@@ -12,6 +13,8 @@ export type StaffMode = 'llm' | 'mock';
 
 export class GeneralStaff {
   private inFlight = new Set<CountryId>();
+  /** 出来事があったが、前回から日が浅くてまだ呼べていない国（呼べるようになったら呼ぶ） */
+  private pending = new Set<CountryId>();
   private lastCall: Partial<Record<CountryId, number>> = {};
   private mockMemory: Partial<Record<CountryId, MockMemory>> = {};
   private disabledReason: string | null = null;
@@ -34,7 +37,8 @@ export class GeneralStaff {
   /** ゲーム開始時：まずモックで方針を入れておき、LLM があれば全AI国に問い合わせる */
   start(): void {
     const state = this.getState();
-    for (const id of COUNTRY_IDS) {
+    // 作戦部があるのは主要国だけ（小国は現場層のルールだけで動く）
+    for (const id of MAJOR_IDS) {
       const c = state.countries[id];
       if (c.controller !== 'ai' || c.capitulated) continue;
       this.applyMock(id, false);
@@ -46,7 +50,7 @@ export class GeneralStaff {
   /** 人間が抜けた国を途中から引き継ぐ（呼ぶ前に controller を 'ai' にしておく） */
   adopt(id: CountryId): void {
     const c = this.getState().countries[id];
-    if (c.controller !== 'ai' || c.capitulated) return;
+    if (c.controller !== 'ai' || c.capitulated || !c.major) return;
     this.applyMock(id, false);
     if (this.mode === 'llm') this.callLlm(id);
     else this.lastCall[id] = this.getState().day;
@@ -55,13 +59,17 @@ export class GeneralStaff {
   /** 毎日呼ぶ：30日ごと、または大きい出来事で作戦部を呼ぶ */
   onDay(events: GameEvent[]): void {
     const state = this.getState();
-    const triggered = new Set<CountryId>();
+    const triggered = this.pending;
     for (const e of events) {
       if (e.kind === 'declarationReceived' || e.kind === 'warStarted' || e.kind === 'capitalNeighborLost' || e.kind === 'allianceProposal') {
-        triggered.add(e.country);
+        if (state.countries[e.country].major) triggered.add(e.country);
+      }
+      // 守ると約束した小国が攻められたら、すぐに作戦部を開く
+      if (e.kind === 'warStarted' && !state.countries[e.country].major) {
+        for (const id of MAJOR_IDS) if (PERSONALITIES[id].protects?.includes(e.country)) triggered.add(id);
       }
     }
-    COUNTRY_IDS.forEach((id, i) => {
+    MAJOR_IDS.forEach((id, i) => {
       const c = state.countries[id];
       if (c.controller !== 'ai' || c.capitulated) return;
       const last = this.lastCall[id] ?? -Infinity;
@@ -70,6 +78,7 @@ export class GeneralStaff {
       const periodic = since >= LLM_SETTINGS.INTERVAL_DAYS && (state.day + i * 6) % 3 === 0;
       const byEvent = triggered.has(id) && since >= LLM_SETTINGS.MIN_GAP_DAYS;
       if (!periodic && !byEvent) return;
+      triggered.delete(id);
       if (this.mode === 'llm') this.callLlm(id);
       else {
         this.lastCall[id] = state.day;

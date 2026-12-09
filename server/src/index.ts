@@ -8,7 +8,7 @@ import { Server, type Socket } from 'socket.io';
 import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } from '../../shared/types';
 import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
 import { loadGameData } from './data';
-import { isCountryId } from './game/helpers';
+import { isMajorId } from './game/helpers';
 import { buildStaticData, buildView } from './game/view';
 import { Match, newCode, normalizeCode, type Player } from './match';
 import { Room } from './room';
@@ -44,7 +44,7 @@ app.get('/healthz', (_req, res) => {
 
 function countryMeta(): CountryMeta[] {
   const data = loadGameData();
-  return data.countries.map((c) => {
+  return data.countries.filter((c) => !c.minor).map((c) => {
     const owned = data.states.filter((s) => s.owner === c.id);
     return {
       id: c.id,
@@ -222,7 +222,7 @@ io.on('connection', (socket: GameSocket) => {
 
   // 1人で遊ぶ：自分だけのルームを作ってすぐ始める
   socket.on('startGame', (data) => {
-    if (!data || !isCountryId(data.countryId)) return;
+    if (!data || !isMajorId(data.countryId)) return;
     leave(socket);
     const match = newMatch();
     const player = match.addPlayer(data.name ?? '');
@@ -256,7 +256,7 @@ io.on('connection', (socket: GameSocket) => {
   socket.on('pickCountry', (data) => {
     const cur = currentPlayer(socket);
     if (!cur || !data) return;
-    const id = data.countryId === null ? null : isCountryId(data.countryId) ? data.countryId : undefined;
+    const id = data.countryId === null ? null : isMajorId(data.countryId) ? data.countryId : undefined;
     if (id === undefined) return;
     const err = cur.match.pick(cur.player.id, id);
     if (err) return notice(socket, err);

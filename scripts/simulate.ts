@@ -1,6 +1,6 @@
 // 画面なしで AI だけのゲームを最後まで回して結果を表示する（バランス確認用）
 // 使い方: npm run sim -- [seed] [人間の国(省略可)]
-import { COUNTRY_IDS } from '../shared/constants';
+import { MAJOR_IDS } from '../shared/constants';
 import { dayToIso } from '../shared/dates';
 import type { CountryId } from '../shared/types';
 import { divisionsOf, factoryTotals, victoryPointsOf } from '../server/src/game/helpers';
@@ -23,7 +23,7 @@ while (!room.state.gameOver) {
 }
 const ms = Date.now() - t0;
 console.log('\n==== 結果 ====');
-for (const id of COUNTRY_IDS) {
+for (const id of MAJOR_IDS) {
   const c = room.state.countries[id];
   const f = factoryTotals(room.state, id);
   console.log(

@@ -1,5 +1,5 @@
 // 宣戦布告・同盟・降伏
-import { BALANCE, COUNTRY_IDS } from '../../../shared/constants';
+import { BALANCE } from '../../../shared/constants';
 import type { CountryId, GameState } from '../../../shared/types';
 import type { TickContext } from './events';
 import { neighbors } from './graph';
@@ -18,7 +18,8 @@ import {
 
 export function warPrepDays(state: GameState, from: CountryId, to: CountryId): number {
   const m = state.countries[from].modifiers;
-  return Math.max(0, Math.round(BALANCE.WAR_PREP_DAYS + m.warPrepAll + (m.warPrep[to] ?? 0)));
+  const base = state.countries[to].major ? BALANCE.WAR_PREP_DAYS : BALANCE.WAR_PREP_DAYS_MINOR;
+  return Math.max(0, Math.round(base + m.warPrepAll + (m.warPrep[to] ?? 0)));
 }
 
 /** 宣戦布告を通告する（準備日数のあと開戦） */
@@ -70,9 +71,9 @@ function addWar(state: GameState, ctx: TickContext, a: CountryId, b: CountryId):
   return true;
 }
 
-/** 開戦。同盟国は自動で参戦する */
+/** 開戦。同盟国は自動で参戦する（小国を攻めるときは、攻める側の同盟国は加わらない） */
 export function startWar(state: GameState, ctx: TickContext, attacker: CountryId, defender: CountryId): void {
-  const atkSide = [attacker, ...alliesOf(state, attacker)];
+  const atkSide = state.countries[defender].major ? [attacker, ...alliesOf(state, attacker)] : [attacker];
   const defSide = [defender, ...alliesOf(state, defender)];
   const joined = new Set<CountryId>();
   for (const x of atkSide) {
@@ -111,6 +112,7 @@ export function canAlly(state: GameState, a: CountryId, b: CountryId): string | 
   const ca = state.countries[a];
   const cb = state.countries[b];
   if (ca.capitulated || cb.capitulated) return '降伏した国とは同盟できません';
+  if (!ca.major || !cb.major) return '小国とは同盟できません';
   if (sameFaction(state, a, b)) return 'すでに同盟しています';
   const sideA = [a, ...alliesOf(state, a)];
   const sideB = [b, ...alliesOf(state, b)];
@@ -156,7 +158,8 @@ export function formAlliance(state: GameState, ctx: TickContext, a: CountryId, b
   // 陣営の誰かが戦っている相手とは、全員が戦争状態になる
   for (const m of faction.members) {
     const enemies = new Set<CountryId>();
-    for (const x of faction.members) for (const e of enemiesOf(state, x)) enemies.add(e);
+    // 小国との戦争は、その国だけの戦争（同盟国は加わらない）
+    for (const x of faction.members) for (const e of enemiesOf(state, x)) if (state.countries[e].major) enemies.add(e);
     for (const e of enemies) {
       if (faction.members.includes(e)) continue;
       if (addWar(state, ctx, m, e)) {
@@ -208,12 +211,12 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   if (c.capitulated) return;
   const enemies = enemiesOf(state, loser).filter((e) => !state.countries[e].capitulated);
 
-  // 主導国 = 降伏国の中核州を一番多く占領している敵（同数なら勝利点が多い国）
+  // 主導国 = 降伏国の中核州を一番多く占領している敵（主要国を優先。同数なら勝利点が多い国）
   let leader: CountryId | null = null;
   let best = -1;
   for (const e of enemies) {
     const held = Object.values(state.states).filter((s) => s.core === loser && s.owner === e).length;
-    const score = held * 1000 + victoryPointsOf(state, e);
+    const score = (state.countries[e].major ? 1e6 : 0) + held * 1000 + victoryPointsOf(state, e);
     if (score > best) {
       best = score;
       leader = e;
@@ -242,8 +245,7 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
     }
     c.faction = null;
   }
-  for (const other of COUNTRY_IDS) {
-    const oc = state.countries[other];
+  for (const oc of Object.values(state.countries)) {
     oc.offensives = oc.offensives.filter((t) => t !== loser);
   }
   c.capitulated = true;
@@ -253,14 +255,12 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   c.constructionQueue = [];
   c.currentFocus = null;
 
-  addNews(
-    state,
-    'capitulation',
-    leader
+  const text = !leader
+    ? `${c.name}が降伏した。`
+    : c.major
       ? `${c.name}が降伏した。残りの領土は${countryName(state, leader)}のものになった。`
-      : `${c.name}が降伏した。`,
-    leader ? [loser, leader] : [loser],
-  );
+      : `${c.name}が降伏し、${countryName(state, leader)}に併合された。工場と人的資源は${countryName(state, leader)}のものになる。`;
+  addNews(state, 'capitulation', text, leader ? [loser, leader] : [loser]);
   ctx.events.push({ kind: 'capitulated', country: loser });
   relocateStranded(state);
 }

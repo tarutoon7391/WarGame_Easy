@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { COUNTRY_IDS, DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
+import { DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
 import geoJson from '../generated/geo.json';
 import { atWar, isFriendly } from '../lib/game';
@@ -8,10 +8,13 @@ type Geo = {
   width: number;
   height: number;
   neutral: { name: string; d: string }[];
-  neutralLabels: { text: string; x: number; y: number; size: number }[];
   seaLabels: { text: string; x: number; y: number }[];
-  states: Record<string, { d: string; x: number; y: number }>;
+  /** d=形、x,y=都市の位置、lx,ly=本土部分の重心、area=本土部分の面積、bb=本土部分の外枠 */
+  states: Record<string, { d: string; x: number; y: number; lx: number; ly: number; area: number; bb: number[] }>;
   borders: { a: string; b: string; d: string }[];
+  /** 陸で接している州の組（"a|b"） */
+  touching: string[];
+  /** 海上ルートの折れ線。つなぎ目（ベーリング海峡）をまたぐものは x が 0〜width の外に出る */
   routes: Record<string, number[][]>;
   passes: string[];
 };
@@ -67,31 +70,101 @@ function pointAlong(pts: number[][], t: number): [number, number] {
   return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
 }
 
+/** つなぎ目（ベーリング海峡）をまたぐ線は、反対側にもう1本ずらして描く */
+function wrapShifts(pts: number[][]): number[] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const p of pts) {
+    if (p[0] < min) min = p[0];
+    if (p[0] > max) max = p[0];
+  }
+  const out = [0];
+  if (max > W) out.push(-W);
+  if (min < 0) out.push(W);
+  return out;
+}
+const shift = (dx: number) => (dx ? `translate(${dx},0)` : undefined);
+
+/** 国名の文字：同じ国の、陸でつながった州のかたまりごとに置く */
+type CountryLabel = { key: string; owner: CountryId; x: number; y: number; size: number };
+/** 首都のないかたまりは、これより広いときだけ名前を出す */
+const LABEL_MIN_AREA = 9000;
+
+function countryLabels(view: GameView): CountryLabel[] {
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(x, r);
+    return r;
+  };
+  for (const id of Object.keys(view.states)) parent.set(id, id);
+  for (const pk of GEO.touching) {
+    const [a, b] = pk.split('|');
+    if (view.states[a].owner === view.states[b].owner) parent.set(find(a), find(b));
+  }
+  const groups = new Map<string, string[]>();
+  for (const id of Object.keys(view.states)) {
+    const r = find(id);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r)!.push(id);
+  }
+  const out: CountryLabel[] = [];
+  for (const [root, ids] of groups) {
+    const owner = view.states[ids[0]].owner;
+    const country = view.countries[owner];
+    const home = ids.includes(country.capital);
+    let area = 0;
+    let sx = 0;
+    let sy = 0;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const id of ids) {
+      const g = GEO.states[id];
+      area += g.area;
+      sx += g.lx * g.area;
+      sy += g.ly * g.area;
+      x0 = Math.min(x0, g.bb[0]);
+      y0 = Math.min(y0, g.bb[1]);
+      x1 = Math.max(x1, g.bb[2]);
+      y1 = Math.max(y1, g.bb[3]);
+    }
+    if (area <= 0 || (!home && area < LABEL_MIN_AREA)) continue;
+    const chars = [...country.name].length * 1.12; // 字間の分
+    const size = Math.max(5, Math.min(((x1 - x0) * 0.72) / chars, (y1 - y0) * 0.5, Math.sqrt(area) * 0.32, 90));
+    out.push({ key: root, owner, x: sx / area, y: sy / area, size });
+  }
+  return out;
+}
+
 /** 一番引いたときの横幅（地図全体が縦にも横にも収まる幅） */
 const maxViewW = (asp: number) => Math.max(W, H / asp) * 1.02;
 
 function clampVb(v: ViewBox, asp: number): ViewBox {
   const w = Math.min(maxViewW(asp), Math.max(MIN_VIEW_W, v.w));
   const h = w * asp;
-  const x = Math.min(W - w * 0.25, Math.max(-w * 0.75, v.x));
-  const y = Math.min(H - h * 0.25, Math.max(-h * 0.75, v.y));
+  // 地図より広く引いたときは、その向きは真ん中に置く（端に寄って切れないように）
+  const x = w >= W ? (W - w) / 2 : Math.min(W - w * 0.25, Math.max(-w * 0.75, v.x));
+  const y = h >= H ? (H - h) / 2 : Math.min(H - h * 0.25, Math.max(-h * 0.75, v.y));
   return { x, y, w };
 }
 
-/** 中立国（変わらない層） */
+/** どの国にも属さない小さな島など（変わらない層） */
 const NeutralLayer = memo(function NeutralLayer() {
   return (
     <g className="neutral-layer">
       {GEO.neutral.map((n, i) => (
         <path key={i} d={n.d} className="neutral">
-          <title>{`${n.name}（中立国・このゲームには登場しない）`}</title>
+          <title>{`${n.name}（どの国にも属さない土地・入れません）`}</title>
         </path>
       ))}
     </g>
   );
 });
 
-const LabelLayer = memo(function LabelLayer() {
+const SeaLabelLayer = memo(function SeaLabelLayer() {
   return (
     <g className="label-layer">
       {GEO.seaLabels.map((l) => (
@@ -99,11 +172,31 @@ const LabelLayer = memo(function LabelLayer() {
           {l.text}
         </text>
       ))}
-      {GEO.neutralLabels.map((l) => (
-        <text key={l.text} x={l.x} y={l.y} className="neutral-label" style={{ fontSize: l.size }}>
-          {l.text}
-        </text>
-      ))}
+    </g>
+  );
+});
+
+/** 国名（持ち主が変わると置き直す）。画面上で小さすぎる文字は出さず、大きすぎる文字は薄くする */
+const CountryLabelLayer = memo(function CountryLabelLayer({ labels, view, ui }: { labels: CountryLabel[]; view: GameView; ui: number }) {
+  return (
+    <g className="country-labels">
+      {labels.map((l) => {
+        const px = l.size / ui;
+        if (px < 3.5) return null;
+        // 小さな国も読めるように、画面上で8px より小さくはしない
+        const size = Math.max(l.size, 8 * ui);
+        return (
+          <text
+            key={l.key}
+            x={l.x}
+            y={l.y}
+            className="country-label"
+            style={{ fontSize: size, strokeWidth: Math.max(1, size * 0.08), opacity: px > 70 ? 0.35 : undefined }}
+          >
+            {view.countries[l.owner].name}
+          </text>
+        );
+      })}
     </g>
   );
 });
@@ -200,6 +293,21 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
 
   const states = view.states;
   const ui = vb.w / BASE_VIEW_W; // 拡大率（1 = 基準）
+  // 持ち主が変わったときだけ国名の位置を計算し直す
+  const ownerKey = Object.values(states)
+    .map((s) => s.owner)
+    .join(',');
+  const capKey = Object.values(view.countries)
+    .map((c) => c.capital)
+    .join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const labels = useMemo(() => countryLabels(view), [ownerKey, capKey]);
+  // 占領地（持ち主が戦争中に取った州）の斜線。降伏した国の州（併合地）には付けない
+  const occupiedCores = useMemo(() => {
+    const set = new Set<CountryId>();
+    for (const s of Object.values(states)) if (s.owner !== s.core && !view.countries[s.core].capitulated) set.add(s.core);
+    return [...set].sort();
+  }, [states, view.countries]);
   const markScale = Math.max(0.4, Math.min(2.6, ui));
   const showLabels = ui < 1.75;
 
@@ -248,8 +356,9 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     const owner = view.countries[s.owner];
     const core = view.countries[s.core];
     const stack = stacks.get(id);
+    const note = s.owner === s.core ? '' : core.capitulated ? `領・元は${core.name}` : `が占領・元は${core.name}`;
     return (
-      `${s.name}（${owner.name}${s.owner !== s.core ? `が占領・元は${core.name}` : ''}）\n` +
+      `${s.name}（${owner.name}${note}）\n` +
       `地形 ${TERRAIN_NAME[s.terrain]}　勝利点 ${s.victoryPoints}\n` +
       `工場 民${s.civFactories}/軍${s.milFactories}（枠${s.factorySlots}）` +
       (stack ? '\n' + [...stack.entries()].map(([c, ds]) => `${view.countries[c].name} ${divSummary(ds)}`).join('\n') : '')
@@ -273,7 +382,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
           </marker>
-          {COUNTRY_IDS.map((c) => (
+          {occupiedCores.map((c) => (
             <pattern key={c} id={`occ-${c}`} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="3.6" height="9" fill={view.countries[c].color} />
             </pattern>
@@ -293,7 +402,9 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
                 <path d={g.d} fill={view.countries[s.owner].color} className="territory">
                   <title>{stateTip(s.id)}</title>
                 </path>
-                {s.owner !== s.core && <path d={g.d} fill={`url(#occ-${s.core})`} className="occupied" />}
+                {s.owner !== s.core && !view.countries[s.core].capitulated && (
+                  <path d={g.d} fill={`url(#occ-${s.core})`} className="occupied" />
+                )}
               </g>
             );
           })}
@@ -315,7 +426,8 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
           <path key={`t-${id}`} d={GEO.states[id].d} className={`target-outline ${atWar(view, me, states[id].owner) ? 'hostile' : ''}`} />
         ))}
 
-        <LabelLayer />
+        <SeaLabelLayer />
+        <CountryLabelLayer labels={labels} view={view} ui={ui} />
 
         {/* 海上ルートと、直接は接していない州をつなぐ陸路 */}
         <g className="links">
@@ -323,24 +435,29 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
             const key = `${e.a}|${e.b}`;
             const war = atWar(view, states[e.a].owner, states[e.b].owner);
             if (e.sea) {
-              return (
-                <polyline key={key} points={polyPoints(line(e.a, e.b))} className={`route ${war ? 'front' : ''}`}>
-                  <title>{`海上ルート${e.name ? `「${e.name}」` : ''}：${states[e.a].name} ⇔ ${states[e.b].name}（移動に時間がかかり、攻撃力が半分）`}</title>
+              const pts = line(e.a, e.b);
+              const tip = `海上ルート${e.name ? `「${e.name}」` : ''}：${states[e.a].name} ⇔ ${states[e.b].name}（移動に時間がかかり、攻撃力が半分）`;
+              return wrapShifts(pts).map((dx) => (
+                <polyline key={`${key}@${dx}`} points={polyPoints(pts)} transform={shift(dx)} className={`route ${war ? 'front' : ''}`}>
+                  <title>{tip}</title>
                 </polyline>
-              );
+              ));
             }
             if (!PASS_SET.has(key)) return null;
             const a = GEO.states[e.a];
             const b = GEO.states[e.b];
             return (
               <line key={key} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={`pass ${war ? 'front' : ''}`}>
-                <title>{`陸路：${states[e.a].name} ⇔ ${states[e.b].name}（中立国などをはさんでつながる道）`}</title>
+                <title>{`陸路${e.name ? `「${e.name}」` : ''}：${states[e.a].name} ⇔ ${states[e.b].name}（狭い海峡などを渡って陸続きと同じに進める道）`}</title>
               </line>
             );
           })}
-          {selectedLinks.map((e) => (
-            <polyline key={`sel-${e.a}-${e.b}`} points={polyPoints(line(e.a, e.b))} className="sel-link" />
-          ))}
+          {selectedLinks.map((e) => {
+            const pts = line(e.a, e.b);
+            return wrapShifts(pts).map((dx) => (
+              <polyline key={`sel-${e.a}-${e.b}@${dx}`} points={polyPoints(pts)} transform={shift(dx)} className="sel-link" />
+            ));
+          })}
         </g>
 
         {/* 移動の矢印 */}
@@ -351,12 +468,16 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
             const end = pointAlong(pts, 0.94);
             const drawn = [...pts.slice(0, -1), end];
             const [px, py] = pointAlong(pts, a.progress * 0.94);
-            return (
-              <g key={`${a.from}>${a.to}>${a.owner}`} className={`arrow ${a.hostile ? 'hostile' : ''} ${a.owner === me ? 'mine' : ''}`}>
+            return wrapShifts(pts).map((dx) => (
+              <g
+                key={`${a.from}>${a.to}>${a.owner}@${dx}`}
+                transform={shift(dx)}
+                className={`arrow ${a.hostile ? 'hostile' : ''} ${a.owner === me ? 'mine' : ''}`}
+              >
                 <polyline points={polyPoints(drawn)} stroke={color} fill="none" markerEnd="url(#arrow)" />
                 <circle cx={px} cy={py} r={4 * markScale} fill={color} className="arrow-dot" />
               </g>
-            );
+            ));
           })}
         </g>
 
@@ -364,9 +485,12 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         <g>
           {view.battles.map((b) => (
             <g key={`battle-${b.stateId}`}>
-              {b.fromStateIds.map((f) => (
-                <polyline key={f} points={polyPoints(line(f, b.stateId))} className="battle-line" />
-              ))}
+              {b.fromStateIds.map((f) => {
+                const pts = line(f, b.stateId);
+                return wrapShifts(pts).map((dx) => (
+                  <polyline key={`${f}@${dx}`} points={polyPoints(pts)} transform={shift(dx)} className="battle-line" />
+                ));
+              })}
             </g>
           ))}
         </g>
@@ -455,7 +579,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         </span>
         <span>
           <i className="lg pass" />
-          中立国などを通る道
+          海峡などを渡る陸路
         </span>
         <span>
           <i className="lg occ" />

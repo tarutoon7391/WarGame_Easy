@@ -1,4 +1,5 @@
 // サーバー入口：Express + Socket.io。ビルド済みクライアントも配信する1サービス構成
+import './env'; // .env を最初に読む（他のモジュールより先）
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -6,7 +7,7 @@ import path from 'node:path';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } from '../../shared/types';
-import { llmConfigFromEnv } from './ai/llm';
+import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
 import { loadGameData } from './data';
 import { isCountryId } from './game/helpers';
 import { buildStaticData, buildView } from './game/view';
@@ -28,7 +29,7 @@ const io = new Server<ClientToServer, ServerToClient, Record<string, never>, Soc
 });
 
 app.get('/healthz', (_req, res) => {
-  res.json({ ok: true, rooms: rooms.size, llm: llm ? llm.model : 'mock' });
+  res.json({ ok: true, rooms: rooms.size, llm: llmStats });
 });
 
 // ---- ルーム管理（Phase 1 はプレイヤーごとに1ルーム） ----
@@ -72,7 +73,7 @@ function createRoom(countryId: CountryId): { room: Room; token: string } {
   const room = new Room({
     id,
     humanCountries: [countryId],
-    llm,
+    llm: llmStats.disabled ? null : llm,
     msPerDayOverride: process.env.MS_PER_DAY ? Number(process.env.MS_PER_DAY) : undefined,
     onUpdate: broadcast,
     onRejected: (r, rejected) => {
@@ -129,7 +130,7 @@ setInterval(() => {
 }, 30 * 1000).unref();
 
 io.on('connection', (socket: GameSocket) => {
-  socket.emit('welcome', { countries: countryMeta(), llmMode: llm ? 'llm' : 'mock' });
+  socket.emit('welcome', { countries: countryMeta(), llmMode: llm && !llmStats.disabled ? 'llm' : 'mock' });
 
   socket.on('startGame', (data) => {
     if (!data || !isCountryId(data.countryId)) return;
@@ -204,4 +205,5 @@ await setupClient();
 server.listen(PORT, () => {
   console.log(`WarGame_Easy サーバー起動: http://localhost:${PORT} ${DEV ? '(開発モード)' : ''}`);
   console.log(llm ? `作戦部: LLM (${llm.model}, effort=${llm.effort ?? '指定なし'})` : '作戦部: モックLLM（ANTHROPIC_API_KEY なし）');
+  void verifyApiKey();
 });

@@ -1,10 +1,26 @@
-import { useMemo, useRef, useState } from 'react';
-import { DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { COUNTRY_IDS, DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
+import geoJson from '../generated/geo.json';
 import { atWar, isFriendly } from '../lib/game';
 
-const W = 2020;
-const H = 1000;
+type Geo = {
+  width: number;
+  height: number;
+  neutral: { name: string; d: string }[];
+  neutralLabels: { text: string; x: number; y: number; size: number }[];
+  seaLabels: { text: string; x: number; y: number }[];
+  states: Record<string, { d: string; x: number; y: number }>;
+  borders: { a: string; b: string; d: string }[];
+  routes: Record<string, number[][]>;
+  passes: string[];
+};
+const GEO = geoJson as Geo;
+const W = GEO.width;
+const H = GEO.height;
+/** この横幅で表示しているとき、印や文字が基準の大きさになる */
+const BASE_VIEW_W = 1250;
+const MIN_VIEW_W = 280;
 
 type Props = {
   view: GameView;
@@ -16,26 +32,116 @@ type Props = {
   onBackgroundClick: () => void;
 };
 
-type ViewBox = { x: number; y: number; w: number; h: number };
+type ViewBox = { x: number; y: number; w: number };
 
-const REGIONS = [
-  { text: 'ヨーロッパ', x: 420, y: 880 },
-  { text: 'ソ連', x: 1060, y: 380 },
-  { text: 'シベリア', x: 1500, y: 150 },
-  { text: '東アジア', x: 1880, y: 680 },
-  { text: 'インド', x: 1210, y: 950 },
-  { text: '東南アジア', x: 1620, y: 980 },
-];
+const PASS_SET = new Set(GEO.passes);
 
-function radius(vp: number, capital: boolean): number {
-  return capital ? 24 : 13 + Math.min(vp, 15) * 0.55;
+function routeFor(a: string, b: string): number[][] | null {
+  const r = GEO.routes[`${a}|${b}`];
+  if (r) return r;
+  const rev = GEO.routes[`${b}|${a}`];
+  return rev ? [...rev].reverse() : null;
 }
 
+function polyPoints(pts: number[][]): string {
+  return pts.map((p) => `${p[0]},${p[1]}`).join(' ');
+}
+
+/** 折れ線の上で、全体の t (0〜1) の位置 */
+function pointAlong(pts: number[][], t: number): [number, number] {
+  const lens: number[] = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lens.push(l);
+    total += l;
+  }
+  let target = total * Math.max(0, Math.min(1, t));
+  for (let i = 1; i < pts.length; i++) {
+    if (target <= lens[i - 1] || i === pts.length - 1) {
+      const u = lens[i - 1] > 0 ? Math.min(1, target / lens[i - 1]) : 0;
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u];
+    }
+    target -= lens[i - 1];
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
+}
+
+/** 一番引いたときの横幅（地図全体が縦にも横にも収まる幅） */
+const maxViewW = (asp: number) => Math.max(W, H / asp) * 1.02;
+
+function clampVb(v: ViewBox, asp: number): ViewBox {
+  const w = Math.min(maxViewW(asp), Math.max(MIN_VIEW_W, v.w));
+  const h = w * asp;
+  const x = Math.min(W - w * 0.25, Math.max(-w * 0.75, v.x));
+  const y = Math.min(H - h * 0.25, Math.max(-h * 0.75, v.y));
+  return { x, y, w };
+}
+
+/** 中立国（変わらない層） */
+const NeutralLayer = memo(function NeutralLayer() {
+  return (
+    <g className="neutral-layer">
+      {GEO.neutral.map((n, i) => (
+        <path key={i} d={n.d} className="neutral">
+          <title>{`${n.name}（中立国・このゲームには登場しない）`}</title>
+        </path>
+      ))}
+    </g>
+  );
+});
+
+const LabelLayer = memo(function LabelLayer() {
+  return (
+    <g className="label-layer">
+      {GEO.seaLabels.map((l) => (
+        <text key={l.text} x={l.x} y={l.y} className="sea-label">
+          {l.text}
+        </text>
+      ))}
+      {GEO.neutralLabels.map((l) => (
+        <text key={l.text} x={l.x} y={l.y} className="neutral-label" style={{ fontSize: l.size }}>
+          {l.text}
+        </text>
+      ))}
+    </g>
+  );
+});
+
 export function MapView({ view, edges, me, selectedState, moveTargets, onStateClick, onBackgroundClick }: Props) {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [vb, setVb] = useState<ViewBox>({ x: 0, y: 0, w: W, h: H });
+  const [aspect, setAspect] = useState(0.52);
+  const [vb, setVb] = useState<ViewBox>(() => {
+    const cap = GEO.states[view.countries[me].capital];
+    return clampVb({ x: cap.x - BASE_VIEW_W / 2, y: cap.y - (BASE_VIEW_W * 0.52) / 2, w: BASE_VIEW_W }, 0.52);
+  });
   const drag = useRef<{ x: number; y: number; vb: ViewBox; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
+  const vbH = vb.w * aspect;
+
+  // 地図の枠の縦横比に合わせる（余白が出ないように）
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setAspect(r.height / r.width);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // ホイールでページがスクロールしないように
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const prevent = (e: WheelEvent) => e.preventDefault();
+    el.addEventListener('wheel', prevent, { passive: false });
+    return () => el.removeEventListener('wheel', prevent);
+  }, []);
 
   const toSvg = (clientX: number, clientY: number) => {
     const svg = svgRef.current!;
@@ -50,18 +156,17 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
 
   const zoomAt = (factor: number, cx: number, cy: number) => {
     setVb((v) => {
-      const w = Math.min(W * 1.2, Math.max(380, v.w * factor));
-      const h = (w / W) * H;
+      const w = Math.min(maxViewW(aspect), Math.max(MIN_VIEW_W, v.w * factor));
       const k = w / v.w;
-      return { x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, w, h };
+      return clampVb({ x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, w }, aspect);
     });
   };
+  const centerOn = (x: number, y: number, w: number) => setVb(clampVb({ x: x - w / 2, y: y - (w * aspect) / 2, w }, aspect));
 
   const onWheel = (e: React.WheelEvent) => {
     const p = toSvg(e.clientX, e.clientY);
-    zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+    zoomAt(e.deltaY > 0 ? 1.18 : 1 / 1.18, p.x, p.y);
   };
-
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     drag.current = { x: e.clientX, y: e.clientY, vb, moved: false };
@@ -78,16 +183,27 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     }
     const ctm = svgRef.current?.getScreenCTM();
     const scale = ctm ? ctm.a : 1;
-    setVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale });
+    setVb(clampVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale }, aspect));
   };
   const onPointerUp = () => {
     suppressClick.current = !!drag.current?.moved;
     drag.current = null;
   };
+  const clickGuard = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (suppressClick.current) return;
+    fn();
+  };
+  const onBackground = () => {
+    if (!suppressClick.current) onBackgroundClick();
+  };
 
   const states = view.states;
+  const ui = vb.w / BASE_VIEW_W; // 拡大率（1 = 基準）
+  const markScale = Math.max(0.4, Math.min(2.6, ui));
+  const showLabels = ui < 1.75;
 
-  // 州ごとの師団数（国別）
+  // 州ごとの師団（国別）
   const stacks = useMemo(() => {
     const m = new Map<string, Map<CountryId, Division[]>>();
     for (const d of Object.values(view.divisions)) {
@@ -117,38 +233,36 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   }, [view, states]);
 
   const battleStates = new Set(view.battles.map((b) => b.stateId));
+  // 選んだ州から出る海上ルート・中立国をまたぐ道を強調（接している隣の州は移動先の枠で分かる）
+  const selectedLinks = selectedState
+    ? edges.filter((e) => (e.a === selectedState || e.b === selectedState) && (e.sea || PASS_SET.has(`${e.a}|${e.b}`)))
+    : [];
+  const line = (a: string, b: string): number[][] =>
+    routeFor(a, b) ?? [
+      [GEO.states[a].x, GEO.states[a].y],
+      [GEO.states[b].x, GEO.states[b].y],
+    ];
 
-  const edgeByPair = useMemo(() => {
-    const m = new Map<string, Edge>();
-    for (const e of edges) {
-      m.set(`${e.a}|${e.b}`, e);
-      m.set(`${e.b}|${e.a}`, e);
-    }
-    return m;
-  }, [edges]);
-
-  const edgePath = (e: Edge) => {
-    const a = states[e.a];
-    const b = states[e.b];
-    const c = curveControl(e);
-    return c ? `M${a.x},${a.y} Q${c.x},${c.y} ${b.x},${b.y}` : `M${a.x},${a.y} L${b.x},${b.y}`;
+  const stateTip = (id: string) => {
+    const s = states[id];
+    const owner = view.countries[s.owner];
+    const core = view.countries[s.core];
+    const stack = stacks.get(id);
+    return (
+      `${s.name}（${owner.name}${s.owner !== s.core ? `が占領・元は${core.name}` : ''}）\n` +
+      `地形 ${TERRAIN_NAME[s.terrain]}　勝利点 ${s.victoryPoints}\n` +
+      `工場 民${s.civFactories}/軍${s.milFactories}（枠${s.factorySlots}）` +
+      (stack ? '\n' + [...stack.entries()].map(([c, ds]) => `${view.countries[c].name} ${divSummary(ds)}`).join('\n') : '')
+    );
   };
 
-  // 長い航路は南へふくらませて描く（制御点）
-  function curveControl(e: Edge): { x: number; y: number } | null {
-    if (!e.sea || (e.length ?? 1) < 4) return null;
-    const a = states[e.a];
-    const b = states[e.b];
-    return { x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + 170 };
-  }
-
   return (
-    <div className="map-wrap">
+    <div className="map-wrap" ref={wrapRef}>
       <svg
         ref={svgRef}
         className="map"
-        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-        preserveAspectRatio="xMidYMid meet"
+        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vbH}`}
+        preserveAspectRatio="xMidYMid slice"
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -156,85 +270,91 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         onPointerLeave={onPointerUp}
       >
         <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
           </marker>
-          <radialGradient id="sea" cx="50%" cy="40%" r="75%">
-            <stop offset="0%" stopColor="#18202a" />
-            <stop offset="100%" stopColor="#10151b" />
-          </radialGradient>
+          {COUNTRY_IDS.map((c) => (
+            <pattern key={c} id={`occ-${c}`} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="3.6" height="9" fill={view.countries[c].color} />
+            </pattern>
+          ))}
         </defs>
-        <rect
-          x={-2000}
-          y={-2000}
-          width={W + 4000}
-          height={H + 4000}
-          fill="url(#sea)"
-          onClick={() => {
-            if (suppressClick.current) return;
-            onBackgroundClick();
-          }}
-        />
-        {REGIONS.map((r) => (
-          <text key={r.text} x={r.x} y={r.y} className="region-label">
-            {r.text}
-          </text>
-        ))}
+        <g onClick={onBackground}>
+          <rect x={-W} y={-H} width={W * 3} height={H * 3} className="sea" />
+          <NeutralLayer />
+        </g>
 
-        {/* 隣接線 */}
-        <g>
-          {edges.map((e) => {
-            const front = atWar(view, states[e.a].owner, states[e.b].owner);
+        {/* 州の領土 */}
+        <g className="territories">
+          {Object.values(states).map((s) => {
+            const g = GEO.states[s.id];
             return (
-              <path
-                key={`${e.a}-${e.b}`}
-                d={edgePath(e)}
-                className={`edge ${e.sea ? 'sea' : 'land'} ${front ? 'front' : ''}`}
-              >
-                <title>{e.sea ? `海上ルート${e.name ? `「${e.name}」` : ''}（移動に時間がかかり、攻撃力が半分）` : '陸路'}</title>
-              </path>
+              <g key={s.id} onClick={clickGuard(() => onStateClick(s.id))}>
+                <path d={g.d} fill={view.countries[s.owner].color} className="territory">
+                  <title>{stateTip(s.id)}</title>
+                </path>
+                {s.owner !== s.core && <path d={g.d} fill={`url(#occ-${s.core})`} className="occupied" />}
+              </g>
             );
           })}
+        </g>
+
+        {/* 州どうしの境界（同じ国＝細線、別の国＝国境、戦争中＝前線） */}
+        <g className="borders">
+          {GEO.borders.map((b) => {
+            const oa = states[b.a].owner;
+            const ob = states[b.b].owner;
+            const cls = oa === ob ? 'b-inner' : atWar(view, oa, ob) ? 'b-front' : 'b-nation';
+            return <path key={`${b.a}|${b.b}`} d={b.d} className={`border ${cls}`} />;
+          })}
+        </g>
+
+        {/* 選択中・移動先 */}
+        {selectedState && <path d={GEO.states[selectedState].d} className="sel-outline" />}
+        {[...moveTargets].map((id) => (
+          <path key={`t-${id}`} d={GEO.states[id].d} className={`target-outline ${atWar(view, me, states[id].owner) ? 'hostile' : ''}`} />
+        ))}
+
+        <LabelLayer />
+
+        {/* 海上ルートと、直接は接していない州をつなぐ陸路 */}
+        <g className="links">
+          {edges.map((e) => {
+            const key = `${e.a}|${e.b}`;
+            const war = atWar(view, states[e.a].owner, states[e.b].owner);
+            if (e.sea) {
+              return (
+                <polyline key={key} points={polyPoints(line(e.a, e.b))} className={`route ${war ? 'front' : ''}`}>
+                  <title>{`海上ルート${e.name ? `「${e.name}」` : ''}：${states[e.a].name} ⇔ ${states[e.b].name}（移動に時間がかかり、攻撃力が半分）`}</title>
+                </polyline>
+              );
+            }
+            if (!PASS_SET.has(key)) return null;
+            const a = GEO.states[e.a];
+            const b = GEO.states[e.b];
+            return (
+              <line key={key} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={`pass ${war ? 'front' : ''}`}>
+                <title>{`陸路：${states[e.a].name} ⇔ ${states[e.b].name}（中立国などをはさんでつながる道）`}</title>
+              </line>
+            );
+          })}
+          {selectedLinks.map((e) => (
+            <polyline key={`sel-${e.a}-${e.b}`} points={polyPoints(line(e.a, e.b))} className="sel-link" />
+          ))}
         </g>
 
         {/* 移動の矢印 */}
         <g>
           {arrows.map((a) => {
-            const s = states[a.from];
-            const t = states[a.to];
-            const r = radius(t.victoryPoints, t.isCapital) + 4;
             const color = view.countries[a.owner].color;
-            const edge = edgeByPair.get(`${a.from}|${a.to}`);
-            const c = edge ? curveControl(edge) : null;
-            let d: string;
-            let px: number;
-            let py: number;
-            if (c) {
-              // 2次ベジェ上の位置（終点は州の円の手前で止める）
-              const at = (u: number) => ({
-                x: (1 - u) * (1 - u) * s.x + 2 * (1 - u) * u * c.x + u * u * t.x,
-                y: (1 - u) * (1 - u) * s.y + 2 * (1 - u) * u * c.y + u * u * t.y,
-              });
-              const end = 0.97;
-              const e1 = at(end);
-              const cx = s.x + (c.x - s.x) * end;
-              const cy = s.y + (c.y - s.y) * end;
-              d = `M${s.x},${s.y} Q${cx},${cy} ${e1.x},${e1.y}`;
-              const p = at(a.progress * end);
-              px = p.x;
-              py = p.y;
-            } else {
-              const len = Math.hypot(t.x - s.x, t.y - s.y) || 1;
-              const ex = t.x - ((t.x - s.x) / len) * r;
-              const ey = t.y - ((t.y - s.y) / len) * r;
-              d = `M${s.x},${s.y} L${ex},${ey}`;
-              px = s.x + (ex - s.x) * a.progress;
-              py = s.y + (ey - s.y) * a.progress;
-            }
+            const pts = line(a.from, a.to);
+            const end = pointAlong(pts, 0.94);
+            const drawn = [...pts.slice(0, -1), end];
+            const [px, py] = pointAlong(pts, a.progress * 0.94);
             return (
               <g key={`${a.from}>${a.to}>${a.owner}`} className={`arrow ${a.hostile ? 'hostile' : ''} ${a.owner === me ? 'mine' : ''}`}>
-                <path d={d} stroke={color} fill="none" markerEnd="url(#arrow)" />
-                <circle cx={px} cy={py} r={4} fill={color} />
+                <polyline points={polyPoints(drawn)} stroke={color} fill="none" markerEnd="url(#arrow)" />
+                <circle cx={px} cy={py} r={4 * markScale} fill={color} className="arrow-dot" />
               </g>
             );
           })}
@@ -242,75 +362,53 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
 
         {/* 戦闘 */}
         <g>
-          {view.battles.map((b) => {
-            const t = states[b.stateId];
-            return (
-              <g key={`battle-${b.stateId}`} className="battle">
-                {b.fromStateIds.map((f) => {
-                  const s = states[f];
-                  return <line key={f} x1={s.x} y1={s.y} x2={t.x} y2={t.y} className="battle-line" />;
-                })}
-              </g>
-            );
-          })}
+          {view.battles.map((b) => (
+            <g key={`battle-${b.stateId}`}>
+              {b.fromStateIds.map((f) => (
+                <polyline key={f} points={polyPoints(line(f, b.stateId))} className="battle-line" />
+              ))}
+            </g>
+          ))}
         </g>
 
-        {/* 州 */}
+        {/* 州の印（都市）・名前・師団数。拡大しても画面上ではほぼ同じ大きさ */}
         <g>
           {Object.values(states).map((s) => {
+            const g = GEO.states[s.id];
             const owner = view.countries[s.owner];
-            const core = view.countries[s.core];
-            const r = radius(s.victoryPoints, s.isCapital);
             const stack = stacks.get(s.id);
-            const selected = selectedState === s.id;
-            const target = moveTargets.has(s.id);
-            const hostileTarget = target && atWar(view, me, s.owner);
             const badges = stack
               ? [...stack.entries()].sort((a, b) => (a[0] === me ? -1 : b[0] === me ? 1 : b[1].length - a[1].length))
               : [];
-            const tip =
-              `${s.name}（${owner.name}${s.owner !== s.core ? `が占領・元は${core.name}` : ''}）\n` +
-              `地形 ${TERRAIN_NAME[s.terrain]}　勝利点 ${s.victoryPoints}\n` +
-              `工場 民${s.civFactories}/軍${s.milFactories}（枠${s.factorySlots}）` +
-              (stack ? '\n' + [...stack.entries()].map(([c, ds]) => `${view.countries[c].name} ${divSummary(ds)}`).join('\n') : '');
+            const r = s.isCapital ? 7.5 : 5.5;
             return (
               <g
                 key={s.id}
-                className={`state ${selected ? 'selected' : ''} ${target ? 'target' : ''}`}
-                transform={`translate(${s.x},${s.y})`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (suppressClick.current) return;
-                  onStateClick(s.id);
-                }}
+                className={`city ${selectedState === s.id ? 'selected' : ''}`}
+                transform={`translate(${g.x},${g.y}) scale(${markScale})`}
+                onClick={clickGuard(() => onStateClick(s.id))}
               >
-                <title>{tip}</title>
-                {battleStates.has(s.id) && <circle r={r + 10} className="battle-ring" />}
-                {selected && <circle r={r + 7} className="sel-ring" />}
-                {target && <circle r={r + 6} className={`target-ring ${hostileTarget ? 'hostile' : ''}`} />}
-                <circle r={r} fill={owner.color} className="state-dot" />
-                {s.owner !== s.core && <circle r={r - 4} fill="none" stroke={core.color} strokeWidth={3} strokeDasharray="4 3" />}
-                {s.terrain !== 'plain' && (
-                  <text className="terrain-mark" y={4} fill={owner.textColor}>
-                    {s.terrain === 'mountain' ? '▲' : '≈'}
-                  </text>
-                )}
+                <title>{stateTip(s.id)}</title>
+                {battleStates.has(s.id) && <circle r={r + 9} className="battle-ring" />}
+                <circle r={r} fill={owner.color} className="city-dot" />
                 {s.isCapital && (
-                  <text className="capital-mark" y={-r - 6}>
+                  <text className="capital-mark" y={-r - 3}>
                     ★
                   </text>
                 )}
-                <text className="state-label" y={r + 17}>
-                  {s.name}
-                </text>
+                {showLabels && (
+                  <text className="state-label" y={r + 14}>
+                    {s.name}
+                  </text>
+                )}
                 {badges.slice(0, 2).map(([c, ds], i) => {
                   const country = view.countries[c];
                   const label = String(ds.length);
-                  const w = 12 + label.length * 9;
+                  const w = 9 + label.length * 7.5;
                   return (
-                    <g key={c} transform={`translate(${r * 0.55 + i * (w + 3)},${-r - 8})`}>
-                      <rect width={w} height={19} rx={2} fill={country.color} className={`badge-rect ${c === me ? 'mine' : ''}`} />
-                      <text x={w / 2} y={14} className="badge-text" fill={country.textColor}>
+                    <g key={c} transform={`translate(${r + 2 + i * (w + 2)},${-r - 8})`}>
+                      <rect width={w} height={15} rx={2} fill={country.color} className={`badge-rect ${c === me ? 'mine' : ''}`} />
+                      <text x={w / 2} y={11.5} className="badge-text" fill={country.textColor}>
                         {label}
                       </text>
                     </g>
@@ -322,30 +420,48 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         </g>
       </svg>
       <div className="map-zoom">
-        <button className="btn icon" onClick={() => zoomAt(1 / 1.3, vb.x + vb.w / 2, vb.y + vb.h / 2)} title="拡大">
+        <button className="btn icon" onClick={() => zoomAt(1 / 1.35, vb.x + vb.w / 2, vb.y + vbH / 2)} title="拡大">
           ＋
         </button>
-        <button className="btn icon" onClick={() => zoomAt(1.3, vb.x + vb.w / 2, vb.y + vb.h / 2)} title="縮小">
+        <button className="btn icon" onClick={() => zoomAt(1.35, vb.x + vb.w / 2, vb.y + vbH / 2)} title="縮小">
           －
         </button>
-        <button className="btn icon" onClick={() => setVb({ x: 0, y: 0, w: W, h: H })} title="全体">
+        <button
+          className="btn icon"
+          onClick={() => {
+            const cap = GEO.states[view.countries[me].capital];
+            centerOn(cap.x, cap.y, BASE_VIEW_W);
+          }}
+          title="自国へ"
+        >
+          ⌂
+        </button>
+        <button className="btn icon" onClick={() => centerOn(W / 2, H / 2, maxViewW(aspect))} title="世界全体">
           ⤢
         </button>
       </div>
       <div className="map-legend">
         <span>
-          <i className="lg land" />
-          陸路
+          <i className="lg nation" />
+          国境
+        </span>
+        <span>
+          <i className="lg front" />
+          前線
         </span>
         <span>
           <i className="lg sea" />
           海上ルート
         </span>
         <span>
-          <i className="lg front" />
-          前線
+          <i className="lg pass" />
+          中立国などを通る道
         </span>
-        <span>▲山 ≈川 ★首都</span>
+        <span>
+          <i className="lg occ" />
+          占領地
+        </span>
+        <span>★首都</span>
       </div>
     </div>
   );

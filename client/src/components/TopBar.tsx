@@ -1,5 +1,6 @@
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView } from '../../../shared/types';
+import { LlmBadge } from './LlmBadge';
 import { divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../lib/game';
 
 type Props = {
@@ -55,9 +56,7 @@ export function TopBar({ view, me, speeds, llmMode, pending, onSpeed, onPause, o
         <Stat label="勝利点" value={victoryPoints(view, me)} />
       </div>
       <div className="tb-right">
-        <span className={`badge ${llmMode === 'llm' ? 'ok' : ''}`} title="AIの作戦部">
-          作戦部 {llmMode === 'llm' ? 'LLM' : 'モック'}
-        </span>
+        <LlmBadge fallback={llmMode} />
         <button className="btn" onClick={onMenu}>
           メニュー
         </button>

@@ -3,7 +3,7 @@ import { COUNTRY_IDS, LLM_SETTINGS } from '../../../shared/constants';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import type { GameEvent } from '../game/events';
 import { addNews, random } from '../game/helpers';
-import { askGeneralStaff, type LlmConfig } from './llm';
+import { askGeneralStaff, llmStats, type LlmConfig } from './llm';
 import { mockPolicy, type MockMemory } from './mockLlm';
 import { sanitizePolicy } from './policy';
 import { summarize } from './summary';
@@ -91,7 +91,7 @@ export class GeneralStaff {
   }
 
   private callLlm(id: CountryId): void {
-    if (!this.config || this.inFlight.has(id)) return;
+    if (!this.config || this.inFlight.has(id) || llmStats.disabled) return;
     const state = this.getState();
     this.lastCall[id] = state.day;
     this.inFlight.add(id);

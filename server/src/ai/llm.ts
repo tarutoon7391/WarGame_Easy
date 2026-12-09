@@ -10,22 +10,137 @@ export type LlmConfig = {
   effort: 'low' | 'medium' | 'high' | null;
 };
 
+/** 画面や /healthz に出す LLM の状態（キーそのものは絶対に入れない） */
+export const llmStats = {
+  mode: 'mock' as 'llm' | 'mock',
+  model: null as string | null,
+  effort: null as string | null,
+  keyCheck: 'unchecked' as 'unchecked' | 'ok' | 'error',
+  keyMessage: '',
+  calls: 0,
+  ok: 0,
+  failed: 0,
+  lastOkAt: null as string | null,
+  lastError: null as string | null,
+  lastErrorAt: null as string | null,
+  /** 致命的なエラー（キー無効・残高不足など）でサーバー全体の LLM を止めた理由 */
+  disabled: null as string | null,
+  warnings: [] as string[],
+};
+
+// よくある書き間違い。SDK が読むのは ANTHROPIC_API_KEY だけ
+const WRONG_KEY_NAMES = [
+  'CLAUDE_API_KEY',
+  'CLAUDE_KEY',
+  'CLAUDE_API_TOKEN',
+  'ANTHROPIC_KEY',
+  'ANTHROPIC_APIKEY',
+  'ANTHROPIC_API_TOKEN',
+  'ANTHROPIC_TOKEN',
+  'ANTHOROPIC_API_KEY',
+  'ANTRHOPIC_API_KEY',
+  'ANTHROPIC_API_KEYS',
+  'API_KEY',
+];
+
+let apiKey: string | null = null;
+
+function cleanKey(raw: string): string {
+  let k = raw.trim();
+  if ((k.startsWith('"') && k.endsWith('"')) || (k.startsWith("'") && k.endsWith("'"))) k = k.slice(1, -1).trim();
+  return k;
+}
+
 export function llmConfigFromEnv(): LlmConfig | null {
-  if (process.env.LLM_MODE === 'mock') return null;
-  if (!process.env.ANTHROPIC_API_KEY) return null;
+  const warnings: string[] = [];
+  const finish = (config: LlmConfig | null): LlmConfig | null => {
+    llmStats.warnings = warnings;
+    for (const w of warnings) console.warn(`[作戦部] 注意: ${w}`);
+    return config;
+  };
+  const raw = process.env.ANTHROPIC_API_KEY;
+  if (!raw) {
+    for (const name of WRONG_KEY_NAMES) {
+      if (process.env[name]) warnings.push(`${name} が設定されていますが、読まれるのは ANTHROPIC_API_KEY だけです。変数名を ANTHROPIC_API_KEY に直してください`);
+    }
+  }
+  if (process.env.ANTHROPIC_AUTH_TOKEN) {
+    warnings.push('ANTHROPIC_AUTH_TOKEN が設定されています。このゲームでは使わないので消してください（ANTHROPIC_API_KEY だけでよい）');
+  }
+  if (process.env.LLM_MODE === 'mock' || !raw) return finish(null);
+
+  const key = cleanKey(raw);
+  if (key !== raw) warnings.push('ANTHROPIC_API_KEY の前後に空白か引用符が入っていたので取り除いて使います');
+  if (key.startsWith('sk-ant-oat')) {
+    warnings.push('ANTHROPIC_API_KEY に Claude Code のログイン用トークン (sk-ant-oat…) が入っています。Console で作った APIキー (sk-ant-api…) を入れてください');
+    return finish(null);
+  }
+  if (!key.startsWith('sk-ant-api')) warnings.push('ANTHROPIC_API_KEY が sk-ant-api で始まっていません。Console で作った APIキーか確認してください');
+  apiKey = key;
+
   const effortEnv = (process.env.LLM_EFFORT ?? 'low').trim();
   const effort = effortEnv === 'low' || effortEnv === 'medium' || effortEnv === 'high' ? effortEnv : null;
-  return {
+  const config: LlmConfig = {
     // 開発中は安い Haiku 系。LLM_MODEL で差し替える
     model: process.env.LLM_MODEL?.trim() || 'claude-haiku-5-5',
     effort,
   };
+  llmStats.mode = 'llm';
+  llmStats.model = config.model;
+  llmStats.effort = effort;
+  return finish(config);
 }
 
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
-  if (!client) client = new Anthropic({ timeout: LLM_SETTINGS.TIMEOUT_MS, maxRetries: 1 });
+  if (!client) client = new Anthropic({ apiKey: apiKey ?? undefined, timeout: LLM_SETTINGS.TIMEOUT_MS, maxRetries: 1 });
   return client;
+}
+
+/** 起動時のキー確認。モデル一覧の取得は無料（残高があるかまでは分からない） */
+export async function verifyApiKey(): Promise<void> {
+  if (!apiKey) return;
+  try {
+    await getClient().models.list({ limit: 1 });
+    llmStats.keyCheck = 'ok';
+    llmStats.keyMessage = 'APIキーは有効です';
+    console.log('[作戦部] APIキーの確認: OK（残高は最初の呼び出しで分かります）');
+  } catch (err) {
+    const { reason } = classifyError(err, llmStats.model ?? '');
+    llmStats.keyCheck = 'error';
+    llmStats.keyMessage = reason;
+    console.warn(`[作戦部] APIキーの確認に失敗: ${reason}`);
+  }
+}
+
+function classifyError(err: unknown, model: string): { reason: string; fatal?: boolean } {
+  if (err instanceof Anthropic.AuthenticationError) return { reason: 'APIキーが無効です（Console で作り直して ANTHROPIC_API_KEY に入れ直す）', fatal: true };
+  if (err instanceof Anthropic.PermissionDeniedError) return { reason: 'このキーには権限がありません', fatal: true };
+  if (err instanceof Anthropic.NotFoundError) return { reason: `モデルが見つかりません (${model})`, fatal: true };
+  // 月の利用上限（ワークスペースや組織の Spend limit）に達した
+  if (err instanceof Anthropic.EnforcedSpendLimitReachedError) return { reason: '月の利用上限に達しました（Console の Limits を確認）', fatal: true };
+  if (err instanceof Anthropic.APIError && (err.status === 402 || err.type === 'billing_error')) {
+    return { reason: `支払い・残高の問題: ${err.apiMessage ?? err.message}`, fatal: true };
+  }
+  if (err instanceof Anthropic.BadRequestError) return { reason: `リクエスト不正: ${err.apiMessage ?? err.message}` };
+  if (err instanceof Anthropic.RateLimitError) return { reason: 'レート制限' };
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return { reason: 'タイムアウト' };
+  if (err instanceof Anthropic.APIError) return { reason: `APIエラー ${err.status ?? ''} ${err.apiMessage ?? ''}`.trim() };
+  return { reason: err instanceof Error ? err.message : String(err) };
+}
+
+function recordResult(result: LlmResult): LlmResult {
+  const now = new Date().toISOString();
+  if (result.ok) {
+    llmStats.ok++;
+    llmStats.lastOkAt = now;
+  } else {
+    llmStats.failed++;
+    llmStats.lastError = result.reason;
+    llmStats.lastErrorAt = now;
+    if (result.fatal && !llmStats.disabled) llmStats.disabled = result.reason;
+  }
+  return result;
 }
 
 const SYSTEM_PROMPT = `あなたは1936〜1939年を舞台にした戦略シミュレーションゲームで、ある国の「作戦部」を担当します。
@@ -98,6 +213,7 @@ export async function askGeneralStaff(config: LlmConfig, self: CountryId, summar
     `国の性格: ${personality.text}\n\n` +
     `状況の要約(JSON):\n${JSON.stringify(summary)}\n\n` +
     `set_policy ツールで方針を返してください。`;
+  llmStats.calls++;
   try {
     const response = await getClient().messages.create({
       model: config.model,
@@ -108,21 +224,14 @@ export async function askGeneralStaff(config: LlmConfig, self: CountryId, summar
       ...(config.effort ? { output_config: { effort: config.effort } } : {}),
       messages: [{ role: 'user', content: userText }],
     });
-    if (response.stop_reason === 'refusal') return { ok: false, reason: 'refusal' };
-    if (response.stop_reason === 'max_tokens') return { ok: false, reason: 'max_tokens' };
+    if (response.stop_reason === 'refusal') return recordResult({ ok: false, reason: 'refusal' });
+    if (response.stop_reason === 'max_tokens') return recordResult({ ok: false, reason: 'max_tokens' });
     const block = response.content.find(
       (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use' && b.name === 'set_policy',
     );
-    if (!block) return { ok: false, reason: 'set_policy が呼ばれなかった' };
-    return { ok: true, input: block.input };
+    if (!block) return recordResult({ ok: false, reason: 'set_policy が呼ばれなかった' });
+    return recordResult({ ok: true, input: block.input });
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) return { ok: false, reason: 'APIキーが無効', fatal: true };
-    if (err instanceof Anthropic.PermissionDeniedError) return { ok: false, reason: '権限がない', fatal: true };
-    if (err instanceof Anthropic.NotFoundError) return { ok: false, reason: `モデルが見つからない (${config.model})`, fatal: true };
-    if (err instanceof Anthropic.BadRequestError) return { ok: false, reason: `リクエスト不正: ${err.message}` };
-    if (err instanceof Anthropic.RateLimitError) return { ok: false, reason: 'レート制限' };
-    if (err instanceof Anthropic.APIConnectionTimeoutError) return { ok: false, reason: 'タイムアウト' };
-    if (err instanceof Anthropic.APIError) return { ok: false, reason: `APIエラー ${err.status ?? ''}` };
-    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    return recordResult({ ok: false, ...classifyError(err, config.model) });
   }
 }

@@ -34,6 +34,7 @@ npm start          # 本番と同じ起動（ビルド済みの画面を配信�
 npm test           # テスト（node:test）
 npm run typecheck  # 型チェック
 npm run sim -- 1   # 画面なしで AI だけのゲームを最後まで回す（引数は乱数の種）
+npm run geo        # 世界地図を作り直す（scripts/geo/places.ts を変えたとき）
 ```
 
 ## 環境変数
@@ -48,7 +49,22 @@ npm run sim -- 1   # 画面なしで AI だけのゲームを最後まで回す�
 | `MAX_ROOMS` | 同時に持つゲーム数の上限（既定 30。超えたら一番古いものを終了） |
 | `MS_PER_DAY` | テスト用。1日のミリ秒を固定する（速度ボタンより優先） |
 
-キーは必ず環境変数で渡す（コードやリポジトリに書かない）。
+キーは必ず環境変数で渡す（コードやリポジトリに書かない）。ローカルでは `.env.example` を `.env` にコピーして書く（`.env` は git に入らない）。
+
+起動時、キーの書き間違いをチェックしてログに出す：`CLAUDE_API_KEY` など別名の変数・`ANTHROPIC_AUTH_TOKEN`・Claude Code 用の OAuth トークン（`sk-ant-oat…`）・前後の空白や引用符。さらにキーが本当に使えるかを無料の API（モデル一覧）で確かめる。
+いまの状態は `/healthz` の `llm` と、画面右上の「作戦部」バッジ（マウスを乗せると詳細）で見られる。キー無効・残高不足のときは LLM を止めてモックで続ける。
+
+## Claude Max の API クレジットで動かす
+
+Max プランには毎月 100 ドル分の API クレジットが付く（Claude API・Batch API・Console の Playground・Managed Agents・Agent SDK に使える。Claude Code やアプリの追加利用には使えない）。
+
+1. claude.ai の 設定 → 請求 → API クレジット で受け取り、Console の組織（自分が Admin か Billing の組織）をつなぐ。つなげる組織は1つだけ
+2. [Console](https://platform.claude.com/) の 請求 で「プロモーションクレジット」に入っているか確認する
+3. **つないだ組織の中で** API キーを作る（別の組織のキーではクレジットが使われない）。ゲーム専用のワークスペースを作って使用上限をかけておくと安心
+4. Railway の Variables（ローカルなら `.env`）に **`ANTHROPIC_API_KEY`** という名前で入れる。SDK が読むのはこの名前だけ
+5. Windows の環境変数（ユーザー全体）には入れない。Claude Code までそのキーで API 課金されるようになり、そちらはクレジットの対象外
+
+目安：作戦部は1回あたり約 0.0015 ドル（`claude-haiku-5-5`・effort low）、1ゲーム（4年）でおよそ 250 回 ≒ 0.4 ドル。
 
 ## しくみ
 
@@ -56,6 +72,8 @@ npm run sim -- 1   # 画面なしで AI だけのゲームを最後まで回す�
 client/  React + Vite（地図は SVG）
 server/  Node.js + Express + Socket.io（サーバー権威）
   data/      map.json（58州・92本の隣接線）/ countries.json / focuses.json
+scripts/  build-geo.ts（世界地図の生成）・geo/places.ts（州の位置・1936年の国境・海上ルート）
+client/src/generated/geo.json  生成された地図（npm run geo）
   src/game/  ゲームのルール（tick・移動・戦闘・経済・外交・方針）
   src/ai/    AI（現場層＝コード、作戦部＝LLM／モック）
 shared/  型・定数（戦闘の係数などは shared/constants.ts の BALANCE）
@@ -68,6 +86,11 @@ test/    テスト
 - AI は2層
   - **現場層**（`server/src/ai/field.ts`）：毎日動くコード。生産・建設・戦線・攻勢・宣戦・同盟を、人間と同じ命令で出す
   - **作戦部**（`server/src/ai/staff.ts`）：30日ごと、または宣戦された・首都の隣を取られた・同盟を提案された時に LLM を呼ぶ。非同期で、tick を止めない。失敗したら前の方針のまま。LLM は数値計算も戦闘もせず、方針（次の国家方針・生産比率・宣戦相手・同盟・声明）だけを tool use の JSON で返す。返事は `sanitizePolicy` で検証してから使う
+
+### 世界地図
+
+Natural Earth（`world-atlas` の 1:50m）をミラー図法で描く。各国の1936年ごろの領土（ドイツ領シレジア・東プロイセン、満州国、樺太南部、英領インド、仏領インドシナなど）をおおまかな多角形で切り出し、その国の州の都市に一番近い場所で分けて州の形にする（島ごとに分ける）。
+ゲームの計算は州と隣接線（map.json）だけで行い、地図の形は表示専用。5か国以外の国は灰色の中立国で、通れない。直接は接していない州どうしの陸路（ポーランドやバルト三国をまたぐ道など）は点線で表示する。
 
 ### 戦闘の式
 

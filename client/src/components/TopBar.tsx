@@ -3,6 +3,7 @@ import type { CountryId, GameView } from '../../../shared/types';
 import { LlmBadge } from './LlmBadge';
 import { PlayersBadge } from './PlayersBadge';
 import { divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../lib/game';
+import { Flag } from './Flag';
 
 type Props = {
   view: GameView;
@@ -24,7 +25,7 @@ export function TopBar({ view, me, speeds, llmMode, pending, canControl, hostNam
   return (
     <div className="topbar">
       <div className="tb-country">
-        <span className="swatch" style={{ background: c.color }} />
+        <Flag id={me} color={c.color} name={c.name} />
         <span className="tb-name">{c.name}</span>
       </div>
       <div className="tb-date">

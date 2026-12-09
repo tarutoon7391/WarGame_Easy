@@ -1,4 +1,5 @@
 import type { CountryId, GameView } from '../../../shared/types';
+import { Flag } from './Flag';
 
 export function Bar({ value, color, title }: { value: number; color?: string; title?: string }) {
   const v = Math.max(0, Math.min(1, value));
@@ -13,7 +14,7 @@ export function Chip({ view, id }: { view: GameView; id: CountryId }) {
   const c = view.countries[id];
   return (
     <span className="chip">
-      <span className="swatch sm" style={{ background: c.color }} />
+      <Flag id={id} color={c.color} name={c.name} size="sm" />
       {c.name}
     </span>
   );

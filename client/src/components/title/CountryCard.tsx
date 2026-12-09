@@ -1,4 +1,5 @@
 import type { CountryMeta } from '../../../../shared/types';
+import { Flag } from '../Flag';
 
 type Props = {
   country: CountryMeta;
@@ -18,7 +19,7 @@ export function CountryCard({ country: c, selected, disabled, owner, onClick, on
       onClick={onClick}
       onDoubleClick={onDoubleClick}
     >
-      <span className="swatch" style={{ background: c.color }} />
+      <Flag id={c.id} color={c.color} name={c.name} size="lg" />
       <span className="cc-name">{c.name}</span>
       <span className="cc-summary">{c.summary}</span>
       <span className="cc-stats">

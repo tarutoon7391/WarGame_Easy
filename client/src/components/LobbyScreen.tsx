@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, MatchView } from '../../../shared/types';
 import { CountryCard } from './title/CountryCard';
+import { Flag } from './Flag';
 
 type Props = {
   match: MatchView;
@@ -61,7 +62,11 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onLe
               const c = countries.find((x) => x.id === p.countryId);
               return (
                 <li key={p.id} className={p.connected ? '' : 'off'}>
-                  <span className="swatch sm" style={{ background: c?.color ?? 'transparent', borderColor: c ? c.color : undefined }} />
+                  {c ? (
+                    <Flag id={c.id} color={c.color} name={c.name} size="sm" />
+                  ) : (
+                    <span className="swatch sm" style={{ background: 'transparent' }} />
+                  )}
                   <span className="lp-name">
                     {p.name}
                     {p.id === match.you && <span className="muted">（あなた）</span>}

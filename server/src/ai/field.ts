@@ -100,12 +100,21 @@ function planProduction(state: GameState, id: CountryId, idx: AiIndex, cmds: Com
 
 function planMinorProduction(state: GameState, id: CountryId, idx: AiIndex, cmds: Command[]): void {
   const c = state.countries[id];
-  if (c.productionQueue.length > 0 || c.manpowerPool < DIVISION_STATS.infantry.manpower) return;
+  // 戦争中（宣戦を通告された時も）は、上限を上げて2つまで並べて作る
+  const atWarNow = state.wars.some((w) => w.a === id || w.b === id) || state.declarations.some((d) => d.to === id);
+  if (c.productionQueue.length >= (atWarNow ? 2 : 1) || c.manpowerPool < DIVISION_STATS.infantry.manpower) return;
   let owned = 0;
   for (const s of Object.values(state.states)) if (s.owner === id) owned++;
-  const cap = Math.min(BALANCE.MINOR_MAX_DIVISIONS, 2 + owned * BALANCE.MINOR_DIVISIONS_PER_STATE);
-  if (divsOf(idx, id).length >= cap) return;
-  cmds.push({ type: 'build', countryId: id, item: 'infantry' });
+  const cap = atWarNow
+    ? Math.min(BALANCE.MINOR_WAR_MAX_DIVISIONS, 4 + owned * BALANCE.MINOR_WAR_DIVISIONS_PER_STATE)
+    : Math.min(BALANCE.MINOR_MAX_DIVISIONS, 2 + owned * BALANCE.MINOR_DIVISIONS_PER_STATE);
+  const divs = divsOf(idx, id);
+  if (divs.length + c.productionQueue.length >= cap) return;
+  // 軍需工場が6つ以上ある国は、戦争中に戦車も1割ほど作る（反撃用。戦車は高いので、まず歩兵）
+  const tanks = divs.filter((d) => d.type === 'tank').length + c.productionQueue.filter((q) => q.item === 'tank').length;
+  const wantTank =
+    atWarNow && factoryTotals(state, id).mil >= 6 && !c.productionQueue.some((q) => q.item === 'tank') && tanks < (divs.length + c.productionQueue.length) * 0.1;
+  cmds.push({ type: 'build', countryId: id, item: wantTank ? 'tank' : 'infantry' });
 }
 
 function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx: AiIndex, cmds: Command[]): void {
@@ -287,9 +296,8 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
   }
   for (const [t, ids] of changes) cmds.push({ type: 'assignFront', countryId: id, divisionIds: ids, targetCountryId: t });
 
-  // ---- 攻勢のON/OFF：優勢ならON、劣勢ならOFF（小国は攻めない） ----
-  if (minor) return;
-  const aggression = personalityOf(state, id).aggression;
+  // ---- 攻勢のON/OFF：優勢ならON、劣勢ならOFF（小国も、勝てそうなら押し返す） ----
+  const aggression = minor ? BALANCE.MINOR_AGGRESSION : personalityOf(state, id).aggression;
   const onAt = 1.3 - aggression * 0.3;
   const offAt = onAt - 0.35;
   for (const e of enemies) {

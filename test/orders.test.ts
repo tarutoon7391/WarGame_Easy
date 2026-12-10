@@ -115,8 +115,8 @@ test('沖で待機している師団は、目標が空になればもう一度�
 
 test('遠くの敵の州を指すと、途中の敵の州を順番に取りながら進む', () => {
   const state = quietState(5);
-  clearDivisions(state);
   startWar(state, newContext(), 'GER', 'POL');
+  clearDivisions(state); // 道順だけを確かめる（開戦時の総動員の師団も消す）
   assert.equal(findEdge(state, 'ber', 'war'), undefined, 'ベルリンとワルシャワが隣でない地図で試す');
   const ids = spawn(state, 'GER', 'tank', 'ber', 2);
   assert.equal(applyCommand(state, newContext(), { type: 'move', countryId: 'GER', divisionIds: ids, toStateId: 'war' }), null);

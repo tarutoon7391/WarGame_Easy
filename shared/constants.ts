@@ -98,6 +98,23 @@ export const BALANCE = {
   /** 小国が持てる師団の上限 = 2 + 州の数 × これ（最大 MINOR_MAX_DIVISIONS） */
   MINOR_DIVISIONS_PER_STATE: 2,
   MINOR_MAX_DIVISIONS: 20,
+  /** 戦争中の小国は、師団の上限が 4 + 州の数 × これ（最大 MINOR_WAR_MAX_DIVISIONS）になる */
+  MINOR_WAR_DIVISIONS_PER_STATE: 3,
+  MINOR_WAR_MAX_DIVISIONS: 40,
+  /**
+   * 小国が主要国に初めて攻められたときの総動員：（1日の人的資源 ÷ MINOR_MOBILIZE_PER）＋（中核州の数 ÷ MINOR_MOBILIZE_PER_STATES）
+   * の師団をすぐ作る（最大 MINOR_MOBILIZE_MAX）
+   */
+  MINOR_MOBILIZE_PER: 45,
+  MINOR_MOBILIZE_PER_STATES: 3,
+  MINOR_MOBILIZE_MAX: 25,
+  /** 首都を取られた小国は、元の領土の勝利点のこの割合以上、州の数のこの割合以上を持っていれば、首都を移して戦い続ける */
+  MINOR_RELOCATE_VP_RATIO: 0.5,
+  MINOR_RELOCATE_STATE_RATIO: 0.4,
+  /** 小国の師団の防御力の上乗せ（祖国防衛。+0.2 = +20%） */
+  MINOR_DEFENSE_BONUS: 0.4,
+  /** 小国の攻勢の積極性（主要国の aggression と同じ意味。守り寄り） */
+  MINOR_AGGRESSION: 0.45,
   /** キューの最大長 */
   MAX_QUEUE: 20,
   /** 保持するニュースの数 */

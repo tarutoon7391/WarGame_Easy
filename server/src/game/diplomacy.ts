@@ -3,6 +3,7 @@ import { BALANCE } from '../../../shared/constants';
 import type { CountryId, GameState } from '../../../shared/types';
 import type { TickContext } from './events';
 import { neighbors } from './graph';
+import { spawnDivision } from './state';
 import {
   activeCountries,
   addNews,
@@ -31,6 +32,8 @@ export function beginDeclaration(state: GameState, ctx: TickContext, from: Count
     return;
   }
   state.declarations.push({ from, to, daysLeft: days, total: days });
+  // 主要国に宣戦を通告された小国は、開戦を待たずに総動員して国境を固める
+  if (!state.countries[to].major && state.countries[from].major) mobilizeMinor(state, to, from);
   addNews(
     state,
     'declaration',
@@ -60,6 +63,8 @@ export function advanceDeclarations(state: GameState, ctx: TickContext): void {
 function addWar(state: GameState, ctx: TickContext, a: CountryId, b: CountryId): boolean {
   if (a === b || atWar(state, a, b)) return false;
   if (state.countries[a].capitulated || state.countries[b].capitulated) return false;
+  // 主要国に攻められた小国は総動員する（まだなら）
+  const mobilize = [a, b].filter((x) => !state.countries[x].major && state.countries[x === a ? b : a].major);
   state.wars.push({ a, b, since: state.day });
   ctx.events.push({ kind: 'warStarted', country: a, enemy: b });
   ctx.events.push({ kind: 'warStarted', country: b, enemy: a });
@@ -68,7 +73,44 @@ function addWar(state: GameState, ctx: TickContext, a: CountryId, b: CountryId):
     (d) => !((d.from === a && d.to === b) || (d.from === b && d.to === a)),
   );
   state.proposals = state.proposals.filter((p) => !((p.from === a && p.to === b) || (p.from === b && p.to === a)));
+  for (const x of mobilize) mobilizeMinor(state, x, x === a ? b : a);
   return true;
+}
+
+/**
+ * 小国の総動員：予備役をすぐ師団にする（人的資源は使わない。組織力は7割から。1ゲームに1度だけ）。
+ * 半分は首都、残りは攻めてくる国（enemy）との国境の州に分けて置く
+ */
+export function mobilizeMinor(state: GameState, c: CountryId, enemy?: CountryId): number {
+  const country = state.countries[c];
+  if (country.mobilized || country.capitulated) return 0;
+  const capital = state.states[country.capital];
+  if (!capital || capital.owner !== c) return 0;
+  country.mobilized = true;
+  let daily = 0;
+  let states = 0;
+  for (const s of Object.values(state.states)) {
+    if (s.owner !== c || s.core !== c) continue;
+    daily += s.manpower;
+    states += 1;
+  }
+  const n = Math.min(
+    BALANCE.MINOR_MOBILIZE_MAX,
+    Math.ceil(daily / BALANCE.MINOR_MOBILIZE_PER) + Math.ceil(states / BALANCE.MINOR_MOBILIZE_PER_STATES),
+  );
+  if (n <= 0) return 0;
+  const border = enemy
+    ? Object.values(state.states)
+        .filter((s) => s.owner === c && neighbors(state, s.id).some((nb) => !nb.edge.sea && state.states[nb.id].owner === enemy))
+        .sort((x, y) => y.victoryPoints - x.victoryPoints || (x.id < y.id ? -1 : 1))
+        .map((s) => s.id)
+    : [];
+  for (let i = 0; i < n; i++) {
+    const at = border.length && i % 2 === 1 ? border[((i - 1) / 2) % border.length] : capital.id;
+    spawnDivision(state, c, 'infantry', at, 0.7);
+  }
+  addNews(state, 'war', `${country.name}は総動員をかけ、${n}個師団を新たに編成した。`, [c]);
+  return n;
 }
 
 /** 開戦。同盟国は自動で参戦する（小国を攻めるときは、攻める側の同盟国は加わらない） */
@@ -220,14 +262,47 @@ export function captureState(state: GameState, ctx: TickContext, stateId: string
   }
 }
 
-/** 首都を取られた国は降伏する */
+/** 首都を取られた国は降伏する（小国は、領土がまだ大きく残っていれば首都を移して戦い続ける） */
 export function checkCapitulations(state: GameState, ctx: TickContext): void {
   for (const c of activeCountries(state)) {
     const capital = state.states[c.capital];
     if (capital.owner !== c.id && atWar(state, c.id, capital.owner)) {
+      if (!c.major && relocateCapital(state, c.id)) continue;
       capitulate(state, ctx, c.id);
     }
   }
+}
+
+/**
+ * 首都の移転（重慶遷都のように）。元の領土（首都以外の中核州）のうち、勝利点で半分以上・州の数で4割以上をまだ持っていれば、
+ * 持っている中核州で一番大きな町（勝利点→工場→元の首都から遠い順）を新しい首都にして補給の拠点にする
+ */
+export function relocateCapital(state: GameState, c: CountryId): boolean {
+  const country = state.countries[c];
+  // 失った首都そのものは数えない（首都は大きな町なので、入れると首都を失っただけで半分を割ってしまう）
+  const core = Object.values(state.states).filter((s) => s.core === c && s.id !== country.capital);
+  const held = core.filter((s) => s.owner === c);
+  const vp = (list: typeof core) => list.reduce((sum, s) => sum + s.victoryPoints, 0);
+  if (held.length === 0) return false;
+  if (vp(held) < vp(core) * BALANCE.MINOR_RELOCATE_VP_RATIO) return false;
+  if (held.length < core.length * BALANCE.MINOR_RELOCATE_STATE_RATIO) return false;
+  const old = state.states[country.capital];
+  const dist = (s: (typeof core)[number]) => Math.hypot(s.x - old.x, s.y - old.y);
+  const next = [...held].sort(
+    (a, b) =>
+      b.victoryPoints - a.victoryPoints ||
+      b.civFactories + b.milFactories - (a.civFactories + a.milFactories) ||
+      dist(b) - dist(a) ||
+      (a.id < b.id ? -1 : 1),
+  )[0];
+  old.isCapital = false;
+  next.isCapital = true;
+  country.capital = next.id;
+  const bases = (state.supplyBases[c] ??= []);
+  if (!bases.includes(next.id)) bases.push(next.id);
+  // 新しい首都で生産が続けられるように、完成待ちの師団もそのまま
+  addNews(state, 'capitulation', `${country.name}は首都${old.name}を失ったが、首都を${next.name}へ移して戦いを続ける。`, [c]);
+  return true;
 }
 
 export function capitulate(state: GameState, ctx: TickContext, loser: CountryId): void {

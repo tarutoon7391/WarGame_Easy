@@ -156,6 +156,8 @@ export type Country = {
   offensives: CountryId[];
   capitulated: boolean;
   capitulatedDay: number | null;
+  /** 総動員を済ませたか（小国。主要国に宣戦を通告された・攻められた時に1度だけ） */
+  mobilized: boolean;
   policy: Policy;
   policySource: PolicySource;
   policyDay: number;

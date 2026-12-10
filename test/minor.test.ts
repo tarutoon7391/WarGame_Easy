@@ -8,8 +8,9 @@ import { applyCommand } from '../server/src/game/commands';
 import { captureState, checkCapitulations, formAlliance, startWar } from '../server/src/game/diplomacy';
 import { dailyManpower } from '../server/src/game/economy';
 import { newContext } from '../server/src/game/events';
+import { neighbors } from '../server/src/game/graph';
 import { atWar } from '../server/src/game/helpers';
-import { advance, quietState } from './helpers';
+import { advance, quietState, spawn } from './helpers';
 
 test('小国への宣戦は準備10日で開戦する', () => {
   const state = quietState();
@@ -47,6 +48,18 @@ test('小国は首都を取られると降伏し、すべての州と工場が�
   startWar(state, ctx, 'GER', 'POL');
   captureState(state, ctx, 'war', 'GER');
   checkCapitulations(state, ctx);
+  // 首都だけを取られても、領土が大きく残っていれば首都を移して戦い続ける
+  assert.ok(!state.countries.POL.capitulated, '首都を移さずに降伏した');
+  const moved = state.countries.POL.capital;
+  assert.notEqual(moved, 'war');
+  assert.equal(state.states[moved].owner, 'POL');
+  assert.ok(state.supplyBases.POL.includes(moved), '新しい首都が補給の拠点になっていない');
+  assert.ok(state.news.some((n) => n.text.includes('首都を') && n.text.includes('移して')));
+  // 領土の半分以上を失ってから首都を取られると、もう移せずに降伏する
+  const rest = polStates.filter((s) => s.id !== 'war' && s.id !== moved).sort((x, y) => y.victoryPoints - x.victoryPoints);
+  for (const s of rest.slice(0, Math.ceil(rest.length * 0.7))) captureState(state, ctx, s.id, 'GER');
+  captureState(state, ctx, moved, 'GER');
+  checkCapitulations(state, ctx);
   assert.ok(state.countries.POL.capitulated, 'ポーランドが降伏していない');
   for (const s of polStates) {
     assert.equal(state.states[s.id].owner, 'GER', `${s.id} が併合されていない`);
@@ -74,14 +87,55 @@ test('平時の小国は工場を建てず、師団も動かさない', () => {
   }
 });
 
-test('攻められた小国は国境に師団を並べて守る（攻勢はしない）', () => {
+test('攻められた小国は国境に師団を並べて守り、劣勢なら攻勢はかけない', () => {
   const state = quietState();
   const ctx = newContext();
   startWar(state, ctx, 'GER', 'POL');
+  // 宣戦の準備の間に、ドイツは国境へ兵を集めている
+  for (const s of Object.values(state.states)) {
+    if (s.owner === 'GER' && neighbors(state, s.id).some((n) => state.states[n.id].owner === 'POL')) spawn(state, 'GER', 'infantry', s.id, 3);
+  }
   state.day = 2;
   const cmds = runFieldAI(state, 'POL', newFieldMemory());
   assert.ok(cmds.some((c) => c.type === 'assignFront' && c.targetCountryId === 'GER'), '国境に割り当てていない');
-  assert.ok(!cmds.some((c) => c.type === 'setOffensive' && c.on), '小国が攻勢をかけた');
+  assert.ok(!cmds.some((c) => c.type === 'setOffensive' && c.on), '劣勢なのに攻勢をかけた');
+});
+
+test('主要国に攻められた小国は総動員する（1回だけ。小国どうしの戦争ではしない）', () => {
+  const state = quietState();
+  const before = Object.values(state.divisions).filter((d) => d.owner === 'POL').length;
+  startWar(state, newContext(), 'GER', 'POL');
+  const after = Object.values(state.divisions).filter((d) => d.owner === 'POL').length;
+  assert.ok(after - before >= 3, `動員した師団 ${after - before}`);
+  assert.ok(state.news.some((n) => n.text.includes('総動員') && n.countries.includes('POL')));
+  // 2つ目の主要国が加わっても、もう動員しない
+  startWar(state, newContext(), 'SOV', 'POL');
+  assert.equal(Object.values(state.divisions).filter((d) => d.owner === 'POL').length, after);
+  // 小国どうし
+  const lit = Object.values(state.divisions).filter((d) => d.owner === 'LIT').length;
+  startWar(state, newContext(), 'LAT', 'LIT');
+  assert.equal(Object.values(state.divisions).filter((d) => d.owner === 'LIT').length, lit);
+});
+
+test('小国も、国境で優勢なら攻勢をかけて押し返す', () => {
+  const state = quietState();
+  startWar(state, newContext(), 'GER', 'POL');
+  // ドイツ側の国境の師団を消し、ポーランドの国境に元気な師団をたくさん置く
+  for (const d of Object.values(state.divisions)) if (d.owner === 'GER') delete state.divisions[d.id];
+  const memory = newFieldMemory();
+  state.day = 2;
+  advance(state, 1, runFieldAI(state, 'POL', memory)); // 国境へ割り当て
+  for (const d of Object.values(state.divisions)) if (d.owner === 'POL') d.org = 40;
+  for (let i = 0; i < 12; i++) spawn(state, 'POL', 'infantry', state.countries.POL.capital);
+  state.day = 4;
+  let on = false;
+  for (let i = 0; i < 20 && !on; i++) {
+    const cmds = runFieldAI(state, 'POL', memory);
+    on = cmds.some((c) => c.type === 'setOffensive' && c.on && c.targetCountryId === 'GER') || state.countries.POL.offensives.includes('GER');
+    advance(state, 1, cmds);
+    for (const d of Object.values(state.divisions)) if (d.owner === 'POL') d.org = 40;
+  }
+  assert.ok(on, 'ポーランドが攻勢をかけなかった');
 });
 
 test('LLM に渡す要約には、接している小国だけが入る', () => {

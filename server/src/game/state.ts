@@ -48,7 +48,8 @@ export function createInitialState(opts: {
       currentFocus: null,
       modifiers: {
         attack: 0,
-        defense: 0,
+        // 小国は祖国防衛で守りに強い（攻め落とされにくく、攻めた側は時間がかかる）
+        defense: c.minor ? BALANCE.MINOR_DEFENSE_BONUS : 0,
         manpower: 0,
         production: 0,
         construction: 0,
@@ -60,6 +61,7 @@ export function createInitialState(opts: {
       offensives: [],
       capitulated: false,
       capitulatedDay: null,
+      mobilized: false,
       policy: defaultPolicy(),
       policySource: 'default',
       policyDay: -999,

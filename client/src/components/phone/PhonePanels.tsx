@@ -14,7 +14,8 @@ import {
   sameFaction,
 } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
-import { Bar, Chip } from '../ui';
+import { Icon } from '../Icon';
+import { Bar, Chip, UnitCount } from '../ui';
 import { FitList, Paged } from './Paged';
 
 const FOCUS_DAYS = 35;
@@ -31,9 +32,7 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
   return (
     <>
       <div className="ph-summary">
-        <span>
-          歩兵{inf}・戦車{divs.length - inf}
-        </span>
+        <UnitCount infantry={inf} tank={divs.length - inf} />
         <span className={unassigned.length ? 'ph-accent' : 'muted'}>未割り当て {unassigned.length}</span>
       </div>
       <Paged
@@ -110,10 +109,10 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
       <div className="ph-head">
         <span className="ph-head-title">師団の生産</span>
         <button className="ph-btn wide" onClick={() => build('infantry')}>
-          ＋歩兵
+          <Icon name="infantry" decorative /> ＋歩兵
         </button>
         <button className="ph-btn wide" onClick={() => build('tank')}>
-          ＋戦車
+          <Icon name="tank" decorative /> ＋戦車
         </button>
       </div>
       <div className="ph-grow3">
@@ -133,10 +132,10 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
       <div className="ph-head line">
         <span className="ph-head-title">工場の建設</span>
         <button className="ph-btn wide" onClick={() => build('civFactory')}>
-          ＋民需
+          <Icon name="civ" decorative /> ＋民需
         </button>
         <button className="ph-btn wide" onClick={() => build('milFactory')}>
-          ＋軍需
+          <Icon name="mil" decorative /> ＋軍需
         </button>
       </div>
       <div className="ph-grow2">

@@ -4,6 +4,7 @@ import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
 import { atWar, buildAdjacency, declared, divisionsOf, factoryTotals, majors, minors, neighborCountries, sameFaction, victoryPoints } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
+import { Icon } from '../Icon';
 import { Chip, Section } from '../ui';
 
 type Props = {
@@ -110,7 +111,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                   <span className={`tag ${rel.cls}`}>{rel.text}</span>
                 </div>
                 <div className="muted small">
-                  勝利点{victoryPoints(view, c)}　師団{divisionsOf(view, c).length}　民{f.civ}/軍{f.mil}
+                  <Icon name="vp" /> {victoryPoints(view, c)}　<Icon name="division" /> {divisionsOf(view, c).length}　<Icon name="civ" /> {f.civ}　<Icon name="mil" /> {f.mil}
                   {cc.policySource !== 'default' && cc.controller === 'ai' && cc.policy.statement && (
                     <div className="statement">「{cc.policy.statement}」</div>
                   )}

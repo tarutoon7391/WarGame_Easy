@@ -4,15 +4,16 @@ import { FocusPanel } from './panels/FocusPanel';
 import { MilitaryPanel } from './panels/MilitaryPanel';
 import { ProductionPanel } from './panels/ProductionPanel';
 import { StatePanel } from './panels/StatePanel';
+import { Icon, type IconName } from './Icon';
 
 export type TabId = 'state' | 'military' | 'production' | 'focus' | 'diplomacy';
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'state', label: '州' },
-  { id: 'military', label: '軍' },
-  { id: 'production', label: '生産' },
-  { id: 'focus', label: '方針' },
-  { id: 'diplomacy', label: '外交' },
+const TABS: { id: TabId; label: string; icon: IconName }[] = [
+  { id: 'state', label: '州', icon: 'state' },
+  { id: 'military', label: '軍', icon: 'military' },
+  { id: 'production', label: '生産', icon: 'production' },
+  { id: 'focus', label: '方針', icon: 'focus' },
+  { id: 'diplomacy', label: '外交', icon: 'diplomacy' },
 ];
 
 type Props = {
@@ -36,6 +37,7 @@ export function SidePanel(props: Props) {
       <div className="tabs">
         {TABS.map((t) => (
           <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+            <Icon name={t.icon} decorative />
             {t.label}
             {t.id === 'diplomacy' && incoming > 0 && <span className="dot" />}
             {t.id === 'focus' && focusIdle && <span className="dot" />}

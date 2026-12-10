@@ -6,13 +6,14 @@ import type { Command, CountryId, Edge, GameView, StaticData } from '../../../..
 import { divisionsIn, divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../../lib/game';
 import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from './PhonePanels';
+import { Icon, type IconName } from '../Icon';
 
 type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip';
-const TABS: { id: PhoneTab; label: string }[] = [
-  { id: 'mil', label: '軍' },
-  { id: 'prod', label: '生産' },
-  { id: 'focus', label: '方針' },
-  { id: 'dip', label: '外交' },
+const TABS: { id: PhoneTab; label: string; icon: IconName }[] = [
+  { id: 'mil', label: '軍', icon: 'military' },
+  { id: 'prod', label: '生産', icon: 'production' },
+  { id: 'focus', label: '方針', icon: 'focus' },
+  { id: 'dip', label: '外交', icon: 'diplomacy' },
 ];
 
 type Props = {
@@ -86,11 +87,11 @@ export function PhoneLayout(props: Props) {
           <span className="speed">1日{view.speed}秒</span>
         </button>
         <div className="ph-stats">
-          <Stat label="民需" value={f.civ} opt />
-          <Stat label="軍需" value={f.mil} opt />
-          <Stat label="人的" value={formatManpower(c.manpowerPool)} />
-          <Stat label="師団" value={divisionsOf(view, me).length} />
-          <Stat label="勝利点" value={victoryPoints(view, me)} accent />
+          <Stat icon="civ" label="民需工場" value={f.civ} opt />
+          <Stat icon="mil" label="軍需工場" value={f.mil} opt />
+          <Stat icon="manpower" label="人的資源" value={formatManpower(c.manpowerPool)} />
+          <Stat icon="division" label="師団" value={divisionsOf(view, me).length} />
+          <Stat icon="vp" label="勝利点" value={victoryPoints(view, me)} accent />
         </div>
         <button className="ph-ctl" onClick={onMenu} aria-label="メニュー">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -160,6 +161,7 @@ export function PhoneLayout(props: Props) {
       <div className="ph-rail">
         {TABS.map((t) => (
           <button key={t.id} className={`ph-tab ${tab === t.id ? 'active' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(tab === t.id ? null : t.id)}>
+            <Icon name={t.icon} decorative />
             {t.label}
             {dot(t.id) && tab !== t.id && <span className="dot" />}
           </button>
@@ -169,10 +171,10 @@ export function PhoneLayout(props: Props) {
   );
 }
 
-function Stat({ label, value, opt, accent }: { label: string; value: string | number; opt?: boolean; accent?: boolean }) {
+function Stat({ icon, label, value, opt, accent }: { icon: IconName; label: string; value: string | number; opt?: boolean; accent?: boolean }) {
   return (
-    <span className={`ph-stat ${opt ? 'opt' : ''}`}>
-      <span className="ph-stat-label">{label}</span>
+    <span className={`ph-stat ${opt ? 'opt' : ''}`} title={label} aria-label={`${label} ${value}`}>
+      <Icon name={icon} decorative />
       <b className={accent ? 'ph-accent' : ''}>{value}</b>
     </span>
   );

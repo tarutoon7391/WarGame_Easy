@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
 import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio } from '../../lib/game';
-import { Bar, Chip, Section } from '../ui';
+import { Bar, Chip, Section, UnitCount } from '../ui';
 
 type Props = {
   view: GameView;
@@ -38,7 +38,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
       <div className="kv-grid">
         <span>師団</span>
         <b>
-          歩兵{inf}・戦車{tank}
+          <UnitCount infantry={inf} tank={tank} />
         </b>
         <span>平均戦力</span>
         <b>{Math.round(avgStr)}％</b>

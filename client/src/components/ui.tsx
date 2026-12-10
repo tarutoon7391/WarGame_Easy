@@ -1,5 +1,6 @@
 import type { CountryId, GameView } from '../../../shared/types';
 import { Flag } from './Flag';
+import { Icon } from './Icon';
 
 export function Bar({ value, color, title }: { value: number; color?: string; title?: string }) {
   const v = Math.max(0, Math.min(1, value));
@@ -16,6 +17,16 @@ export function Chip({ view, id }: { view: GameView; id: CountryId }) {
     <span className="chip">
       <Flag id={id} color={c.color} name={c.name} size="sm" />
       {c.name}
+    </span>
+  );
+}
+
+/** 「歩兵3・戦車1」をアイコンで出す */
+export function UnitCount({ infantry, tank }: { infantry: number; tank: number }) {
+  return (
+    <span className="unit-count">
+      <Icon name="infantry" /> {infantry}
+      <Icon name="tank" /> {tank}
     </span>
   );
 }

@@ -2144,3 +2144,13 @@ input:focus {
     font-size: 20px;
   }
 }
+
+/* 地図の上の指の動きをブラウザに渡さない（スクロール・拡大・引っぱって更新で地図のドラッグが止まるのを防ぐ） */
+.map-area,
+.map-wrap {
+  touch-action: none;
+}
+html,
+body {
+  overscroll-behavior: none;
+}

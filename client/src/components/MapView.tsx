@@ -214,7 +214,26 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   // 指2本での拡大縮小（ピンチ）用：今触れている指の位置と、前回の指の間隔
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
+  // 指やマウスで動かしている間の表示範囲。動かすたびに画面全体を描き直すとスマホでは重いので、
+  // 動かしている間は SVG の viewBox だけを直接書き換え、指を離したときに state に入れる
+  const live = useRef<ViewBox | null>(null);
+  const frame = useRef(0);
+  const lastCommit = useRef(0);
+  const showLive = (next: ViewBox) => {
+    live.current = next;
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const v = live.current;
+      if (v) svgRef.current?.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.w * aspect}`);
+    });
+  };
+  const commitLive = () => {
+    if (live.current) setVb(live.current);
+    live.current = null;
+  };
   const vbH = vb.w * aspect;
+  const shown = live.current ?? vb; // 途中で描き直しが入っても、動かしている最中の位置を保つ
 
   // 地図の枠の縦横比に合わせる（余白が出ないように）
   useLayoutEffect(() => {
@@ -234,9 +253,18 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
-    const prevent = (e: WheelEvent) => e.preventDefault();
+    const prevent = (e: Event) => e.preventDefault();
     el.addEventListener('wheel', prevent, { passive: false });
-    return () => el.removeEventListener('wheel', prevent);
+    // スマホ：ブラウザが指の動きをページのスクロールや拡大として横取りすると、地図のドラッグが途中で打ち切られる
+    // （iOS の Safari は SVG の touch-action を見ないことがある）。指の動きは地図だけで使う
+    el.addEventListener('touchmove', prevent, { passive: false });
+    const gesture = ['gesturestart', 'gesturechange'];
+    for (const g of gesture) el.addEventListener(g, prevent, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', prevent);
+      el.removeEventListener('touchmove', prevent);
+      for (const g of gesture) el.removeEventListener(g, prevent);
+    };
   }, []);
 
   const toSvg = (clientX: number, clientY: number) => {
@@ -269,6 +297,8 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // 最初の指なら前の記録を消す（離した合図を取りこぼしても、指1本をピンチと間違えないように）
+    if (e.isPrimary) pointers.current.clear();
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2) {
       // 2本目の指が触れたらピンチ開始（ドラッグはやめる）
@@ -284,7 +314,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       return;
     }
     if (pointers.current.size > 2) return;
-    drag.current = { x: e.clientX, y: e.clientY, vb, moved: false };
+    drag.current = { x: e.clientX, y: e.clientY, vb: live.current ?? vb, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -293,7 +323,16 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       if (dist > 0 && pinch.current > 0) {
         const [p, q] = [...pointers.current.values()];
         const mid = toSvg((p.x + q.x) / 2, (p.y + q.y) / 2);
-        zoomAt(pinch.current / dist, mid.x, mid.y);
+        const v = live.current ?? vb;
+        const w = Math.min(maxViewW(aspect), Math.max(MIN_VIEW_W, v.w * (pinch.current / dist)));
+        const k = w / v.w;
+        showLive(clampVb({ x: mid.x - (mid.x - v.x) * k, y: mid.y - (mid.y - v.y) * k, w }, aspect));
+        // 文字や印の大きさは拡大率で決まるので、ピンチ中もときどき描き直す
+        const now = performance.now();
+        if (now - lastCommit.current > 120) {
+          lastCommit.current = now;
+          setVb(live.current!);
+        }
       }
       pinch.current = dist;
       return;
@@ -309,7 +348,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     }
     const ctm = svgRef.current?.getScreenCTM();
     const scale = ctm ? ctm.a : 1;
-    setVb(clampVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale }, aspect));
+    showLive(clampVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale }, aspect));
   };
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
@@ -318,10 +357,12 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       if (pointers.current.size < 2) pinch.current = null;
       suppressClick.current = true;
       drag.current = null;
+      commitLive();
       return;
     }
     suppressClick.current = !!drag.current?.moved;
     drag.current = null;
+    commitLive();
   };
   const clickGuard = (fn: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -411,7 +452,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       <svg
         ref={svgRef}
         className="map"
-        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vbH}`}
+        viewBox={`${shown.x} ${shown.y} ${shown.w} ${shown.w * aspect}`}
         preserveAspectRatio="xMidYMid slice"
         onWheel={onWheel}
         onPointerDown={onPointerDown}

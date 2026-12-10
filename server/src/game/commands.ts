@@ -2,7 +2,7 @@
 import { BALANCE, DIVISION_STATS, FACTORY_COST } from '../../../shared/constants';
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
-import { beginDeclaration, canAlly, formAlliance, proposeAlliance } from './diplomacy';
+import { beginDeclaration, canAlly, formAlliance, leaveAlliance, proposeAlliance } from './diplomacy';
 import type { TickContext } from './events';
 import { findEdge, findPath, legDays } from './graph';
 import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
@@ -90,6 +90,8 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       formAlliance(state, ctx, from, cmd.countryId);
       return null;
     }
+    case 'leaveAlliance':
+      return leaveAlliance(state, cmd.countryId);
     default:
       return '知らない命令です';
   }

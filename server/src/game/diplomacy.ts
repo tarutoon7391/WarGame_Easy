@@ -107,6 +107,30 @@ export function expireProposals(state: GameState): void {
 }
 
 /** 2国（とその陣営）が同じ陣営になれるか */
+/**
+ * 同盟（陣営）から抜ける。残りが1国になったら同盟そのものがなくなる。
+ * 戦争はそのまま（すでに戦っている相手とは戦い続ける）。元の同盟国の州にいる師団は、次の日に近くの自国の州へ戻る
+ */
+export function leaveAlliance(state: GameState, c: CountryId): string | null {
+  const country = state.countries[c];
+  const faction = state.factions.find((f) => f.id === country.faction);
+  if (!faction) return '同盟を結んでいません';
+  const others = faction.members.filter((m) => m !== c);
+  const oldName = faction.name;
+  country.faction = null;
+  faction.members = others;
+  if (others.length < 2) {
+    for (const m of others) state.countries[m].faction = null;
+    state.factions = state.factions.filter((f) => f.id !== faction.id);
+  } else {
+    faction.name = others.length > 2 ? `${state.countries[others[0]].name}陣営` : `${state.countries[others[0]].name}・${state.countries[others[1]].name}同盟`;
+  }
+  // 元の同盟国とやりとり中の提案は取り消す
+  state.proposals = state.proposals.filter((p) => !((p.from === c && others.includes(p.to)) || (p.to === c && others.includes(p.from))));
+  addNews(state, 'alliance', `${country.name}が同盟を破棄した（${oldName}）。`, [c, ...others]);
+  return null;
+}
+
 export function canAlly(state: GameState, a: CountryId, b: CountryId): string | null {
   if (a === b) return '自国とは同盟できません';
   const ca = state.countries[a];

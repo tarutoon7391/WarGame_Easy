@@ -17,10 +17,13 @@ type Props = {
 
 export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand }: Props) {
   const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState<CountryId | null>(null);
   const [allMinors, setAllMinors] = useState(false);
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const incoming = view.proposals.filter((p) => p.to === me);
   const myCapitulated = view.countries[me].capitulated;
+  // 自分の同盟にいる、ほかの国の数
+  const alliesCount = (view.factions.find((f) => f.id === view.countries[me].faction)?.members.length ?? 1) - 1;
 
   const relation = (c: CountryId): { text: string; cls: string } => {
     const cc = view.countries[c];
@@ -116,7 +119,45 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                     <div className="statement">「{cc.policy.statement}」</div>
                   )}
                 </div>
-                {canAct && (
+                {canAct && ally && (
+                  <div className="row-buttons">
+                    {confirmLeave === c ? (
+                      <>
+                        <button
+                          className="btn sm danger-outline"
+                          onClick={() => {
+                            onCommand({ type: 'leaveAlliance', countryId: me });
+                            setConfirmLeave(null);
+                          }}
+                        >
+                          破棄だけする
+                        </button>
+                        <button
+                          className="btn sm danger"
+                          onClick={() => {
+                            // 同じ日のうちに、同盟を抜けてから宣戦する（命令は送った順に実行される）
+                            onCommand({ type: 'leaveAlliance', countryId: me });
+                            onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
+                            setConfirmLeave(null);
+                          }}
+                        >
+                          破棄して宣戦布告
+                        </button>
+                        <button className="btn sm" onClick={() => setConfirmLeave(null)}>
+                          やめる
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn sm danger-outline" onClick={() => setConfirmLeave(c)}>
+                        同盟を破棄
+                      </button>
+                    )}
+                  </div>
+                )}
+                {canAct && ally && confirmLeave === c && alliesCount > 1 && (
+                  <div className="hint">同盟から抜けるので、ほかの同盟国とも同盟でなくなります。</div>
+                )}
+                {canAct && !ally && (
                   <div className="row-buttons">
                     {warButton(c, war || ally || isDeclared)}
                     <button
@@ -132,7 +173,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
             );
           })}
         </div>
-        <div className="hint">宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。同盟国は自動で参戦します。</div>
+        <div className="hint">宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。同盟国は自動で参戦します。同盟は「同盟を破棄」で抜けられ、抜けたあとは元の同盟国にも宣戦できます。</div>
       </Section>
 
       <Section title={`小国 ${allMinors ? `全${minorIds.length}` : `${minorIds.length}／${totalMinors}`}`}>

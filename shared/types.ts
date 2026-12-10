@@ -41,7 +41,9 @@ export type Command =
   | { type: 'startFocus'; countryId: CountryId; focusId: string }
   | { type: 'declareWar'; countryId: CountryId; targetCountryId: CountryId }
   | { type: 'proposeAlliance'; countryId: CountryId; targetCountryId: CountryId }
-  | { type: 'respondAlliance'; countryId: CountryId; fromCountryId: CountryId; accept: boolean };
+  | { type: 'respondAlliance'; countryId: CountryId; fromCountryId: CountryId; accept: boolean }
+  /** 自分が同盟（陣営）から抜ける。抜けたあとは元の同盟国にも宣戦できる */
+  | { type: 'leaveAlliance'; countryId: CountryId };
 
 export type Division = {
   id: string;

@@ -90,3 +90,38 @@ test('ほかの主要国がすべて降伏するとその時点で勝利（小�
   assert.equal(state.gameOver!.reason, 'conquest');
   assert.equal(state.gameOver!.winner, 'GER');
 });
+
+test('同盟を破棄すると同盟がなくなり、元の同盟国に宣戦できる', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'ITA');
+  assert.ok(applyCommand(state, ctx, { type: 'declareWar', countryId: 'GER', targetCountryId: 'ITA' }), '同盟国には宣戦できない');
+  // 破棄と宣戦を同じ日に続けて出す
+  advance(state, 1, [
+    { type: 'leaveAlliance', countryId: 'GER' },
+    { type: 'declareWar', countryId: 'GER', targetCountryId: 'ITA' },
+  ]);
+  assert.equal(state.factions.length, 0);
+  assert.equal(state.countries.GER.faction, null);
+  assert.equal(state.countries.ITA.faction, null);
+  assert.equal(state.declarations.filter((d) => d.from === 'GER' && d.to === 'ITA').length, 1);
+  advance(state, BALANCE.WAR_PREP_DAYS + 1);
+  assert.ok(atWar(state, 'GER', 'ITA'));
+});
+
+test('3か国の同盟から1国が抜けても、残りの2国の同盟は続く', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'ITA');
+  formAlliance(state, ctx, 'GER', 'JAP');
+  assert.equal(applyCommand(state, ctx, { type: 'leaveAlliance', countryId: 'ITA' }), null);
+  assert.equal(state.countries.ITA.faction, null);
+  assert.equal(state.factions.length, 1);
+  assert.deepEqual([...state.factions[0].members].sort(), ['GER', 'JAP']);
+  assert.ok(state.countries.GER.faction && state.countries.GER.faction === state.countries.JAP.faction);
+});
+
+test('同盟を結んでいない国は破棄できない', () => {
+  const state = quietState();
+  assert.ok(applyCommand(state, newContext(), { type: 'leaveAlliance', countryId: 'GER' }));
+});

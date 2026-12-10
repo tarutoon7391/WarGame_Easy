@@ -102,6 +102,10 @@ export const BALANCE = {
   MAX_QUEUE: 20,
   /** 保持するニュースの数 */
   NEWS_KEEP: 150,
+  /** 年表に残す出来事の数 */
+  CHRONICLE_KEEP: 120,
+  /** 勝利点の移り変わりを記録する間隔（日） */
+  HISTORY_INTERVAL_DAYS: 30,
 };
 
 export const LLM_SETTINGS = {

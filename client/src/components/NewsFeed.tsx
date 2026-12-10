@@ -13,6 +13,7 @@ const KIND_LABEL: Record<NewsKind, string> = {
   capture: '占領',
   info: '情報',
   game: '終戦',
+  worldline: '世界線',
 };
 
 type Filter = 'all' | 'mine';

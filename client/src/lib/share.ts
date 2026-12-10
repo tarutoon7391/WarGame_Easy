@@ -52,6 +52,10 @@ export function shareView(prev: GameView | null, next: GameView): GameView {
     proposals: shareValue(prev.proposals, next.proposals),
     factions: shareValue(prev.factions, next.factions),
     battles: shareValue(prev.battles, next.battles),
+    supplyBases: shareValue(prev.supplyBases, next.supplyBases),
+    worldline: shareValue(prev.worldline, next.worldline),
+    chronicle: prev.chronicle.length === next.chronicle.length ? prev.chronicle : next.chronicle,
+    history: prev.history.length === next.history.length ? prev.history : next.history,
     news: lastPrev === lastNext && prev.news.length === next.news.length ? prev.news : next.news,
   };
 }

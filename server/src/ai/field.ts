@@ -8,7 +8,8 @@ import { borderMap } from '../game/fronts';
 import { distancesFrom } from '../game/graph';
 import { atWar, enemiesOf, factoryTotals, isFriendly, maxOrg, sameFaction } from '../game/helpers';
 import { neighbors } from '../game/graph';
-import { PERSONALITIES } from './personalities';
+import { wouldFightFriend } from './mockLlm';
+import { personalityOf } from './routes';
 
 export type FieldMemory = {
   proposedAt: Partial<Record<CountryId, number>>;
@@ -63,7 +64,7 @@ function planFocus(state: GameState, id: CountryId, cmds: Command[]): void {
   if (c.currentFocus) return;
   const avail = availableFocuses(state, id);
   if (avail.length === 0) return;
-  const order = PERSONALITIES[id].focusOrder;
+  const order = personalityOf(state, id).focusOrder;
   const pick =
     (c.policy.nextFocusId && avail.includes(c.policy.nextFocusId) ? c.policy.nextFocusId : null) ??
     order.find((f) => avail.includes(f)) ??
@@ -139,7 +140,8 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx
       // 作戦部の返事が来ないときは、性格と共通の敵で決める
       const enemies = enemiesOf(state, id);
       const commonEnemy = enemiesOf(state, pr.from).some((e) => enemies.includes(e));
-      const accept = commonEnemy || PERSONALITIES[id].friendly.includes(pr.from);
+      const friendly = personalityOf(state, id).friendly;
+      const accept = (commonEnemy || friendly.includes(pr.from)) && !wouldFightFriend(state, id, pr.from, friendly);
       cmds.push({ type: 'respondAlliance', countryId: id, fromCountryId: pr.from, accept });
     }
   }
@@ -287,7 +289,7 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
 
   // ---- 攻勢のON/OFF：優勢ならON、劣勢ならOFF（小国は攻めない） ----
   if (minor) return;
-  const aggression = PERSONALITIES[id].aggression;
+  const aggression = personalityOf(state, id).aggression;
   const onAt = 1.3 - aggression * 0.3;
   const offAt = onAt - 0.35;
   for (const e of enemies) {

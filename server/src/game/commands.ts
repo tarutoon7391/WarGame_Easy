@@ -2,6 +2,7 @@
 import { BALANCE, DIVISION_STATS, FACTORY_COST } from '../../../shared/constants';
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
+import { revealIfRouteDriven } from '../ai/routes';
 import { beginDeclaration, canAlly, formAlliance, leaveAlliance, proposeAlliance } from './diplomacy';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
@@ -64,6 +65,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (atWar(state, cmd.countryId, t)) return 'すでに戦争中です';
       if (sameFaction(state, cmd.countryId, t)) return '同盟国には宣戦できません';
       if (state.declarations.some((d) => d.from === cmd.countryId && d.to === t)) return 'すでに宣戦布告を通告しています';
+      revealIfRouteDriven(state, cmd.countryId, 'war', t);
       beginDeclaration(state, ctx, cmd.countryId, t);
       return null;
     }
@@ -75,6 +77,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (state.proposals.some((p) => (p.from === cmd.countryId && p.to === t) || (p.from === t && p.to === cmd.countryId))) {
         return 'すでに同盟の提案が出ています';
       }
+      revealIfRouteDriven(state, cmd.countryId, 'alliance', t);
       proposeAlliance(state, ctx, cmd.countryId, t);
       return null;
     }

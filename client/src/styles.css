@@ -1217,6 +1217,17 @@ select {
 .news-item.k-game .news-text {
   font-weight: 700;
 }
+/* IF世界線のニュース */
+.news-kind.k-worldline {
+  background: var(--accent);
+  color: #1a1408;
+  font-weight: 700;
+}
+.news-item.k-worldline .news-text,
+.chron-row.k-worldline .news-text {
+  color: var(--accent);
+  font-weight: 700;
+}
 .news-item.k-statement .news-text {
   color: #d8c9a6;
 }
@@ -1290,7 +1301,7 @@ select {
   padding: 8px 12px;
 }
 .modal.end {
-  width: 420px;
+  width: min(560px, 94vw);
   padding-top: 18px;
 }
 .end-title {
@@ -1325,6 +1336,247 @@ select {
 .score-table .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* ---------- 年表・世界線 ---------- */
+.modal.chronicle {
+  width: min(640px, 94vw);
+  max-height: 88vh;
+}
+.chron-body {
+  padding: 0 16px 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.chron-h {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 12px 0 4px;
+}
+.vp-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.vp-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+.vp-grid.year {
+  stroke-dasharray: 2 4;
+}
+.vp-axis {
+  fill: var(--muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.vp-line polyline {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.vp-line.me polyline {
+  stroke-width: 3;
+}
+.vp-line.dead polyline {
+  stroke-dasharray: 4 3;
+  opacity: 0.75;
+}
+.vp-line circle {
+  stroke: var(--panel);
+  stroke-width: 1;
+}
+.vp-x {
+  fill: none;
+  stroke-width: 2;
+}
+.vp-label {
+  fill: var(--text, #e8ecf1);
+  font-size: 10px;
+}
+.vp-line.me .vp-label {
+  fill: var(--accent);
+  font-weight: 700;
+}
+.vp-line.dead .vp-label {
+  fill: var(--muted);
+}
+.vp-num {
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.wl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wl-list li {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+.wl-list b {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.wl-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+.chron-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chron-row {
+  display: grid;
+  grid-template-columns: 96px 44px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.modal.end {
+  max-height: 92vh;
+}
+.end-extra {
+  padding: 0 20px 10px;
+  overflow-y: auto;
+  min-height: 0;
+}
+/* 1人用の開始画面：左に世界線の切り替え、右に「戻る」「開始」 */
+.start-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+}
+.start-bottom .wl-toggle {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.start-bottom .start-actions {
+  flex: none;
+}
+/* IF世界線／史実モードの切り替え（開始前の画面） */
+.wl-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 10px;
+  text-align: left;
+}
+.wl-toggle-btns {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.wl-toggle.readonly .btn:disabled {
+  opacity: 0.35;
+}
+/* 速報（大きな出来事を地図の上に数秒だけ出す） */
+.breaking {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: min(680px, 86vw);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 10px;
+  background: rgba(16, 21, 28, 0.96);
+  border: 1px solid #b84a3f;
+  border-left: 5px solid #e0473a;
+  border-radius: var(--r-card);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  animation: breaking-in 4.8s ease-out both;
+}
+.breaking.k-worldline {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+}
+.breaking.k-alliance {
+  border-color: #3f6ea3;
+  border-left-color: #5b9be0;
+}
+.breaking-label {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #e0473a;
+  color: #fff;
+}
+.breaking.k-worldline .breaking-label {
+  background: var(--accent);
+  color: #1a1408;
+}
+.breaking.k-alliance .breaking-label {
+  background: #5b9be0;
+  color: #08121e;
+}
+.breaking-flags {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.breaking-more {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+@keyframes breaking-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  6% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  92% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+/* スマホ：年表・結果は画面の高さに収め、中だけ動かせるようにする */
+.game.phone .modal.chronicle,
+.game.phone .modal.end {
+  max-height: 94vh;
+  width: min(640px, 94vw);
+}
+.game.phone .modal.end {
+  padding-top: 8px;
+}
+.game.phone .end-title {
+  font-size: 22px;
+}
+.game.phone .score-table td {
+  padding: 2px 8px;
+}
+.game.phone ~ .breaking,
+.game.phone .breaking {
+  top: 52px;
+  font-size: 13px;
+  max-width: min(520px, 70vw);
+  padding: 7px 12px 7px 8px;
 }
 .toasts {
   position: fixed;

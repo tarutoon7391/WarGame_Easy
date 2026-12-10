@@ -104,6 +104,7 @@ function makeRoom(match: Match, humanCountries: CountryId[]): Room {
   const room = new Room({
     id: match.code,
     humanCountries,
+    ifRoutes: match.ifRoutes,
     llm: llmStats.disabled ? null : llm,
     msPerDayOverride: process.env.MS_PER_DAY ? Number(process.env.MS_PER_DAY) : undefined,
     onUpdate: broadcastState,
@@ -230,6 +231,7 @@ io.on('connection', (socket: GameSocket) => {
     const player = match.addPlayer(data.name ?? '');
     if (typeof player === 'string') return notice(socket, player);
     match.pick(player.id, data.countryId);
+    match.ifRoutes = data.ifRoutes !== false;
     match.start(player.id, (humans) => makeRoom(match, humans));
     attach(socket, match, player);
   });
@@ -261,6 +263,14 @@ io.on('connection', (socket: GameSocket) => {
     const id = data.countryId === null ? null : isMajorId(data.countryId) ? data.countryId : undefined;
     if (id === undefined) return;
     const err = cur.match.pick(cur.player.id, id);
+    if (err) return notice(socket, err);
+    broadcastMatch(cur.match);
+  });
+
+  socket.on('setMatchOption', (data) => {
+    const cur = currentPlayer(socket);
+    if (!cur || !data) return;
+    const err = cur.match.setOption(cur.player.id, data);
     if (err) return notice(socket, err);
     broadcastMatch(cur.match);
   });

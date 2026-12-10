@@ -42,6 +42,8 @@ export class Match {
   players: Player[] = [];
   hostId: string | null = null;
   room: Room | null = null;
+  /** IF世界線を使うか（ホストがロビーで決める。最初はON） */
+  ifRoutes = true;
   readonly createdAt = Date.now();
 
   constructor(code: string) {
@@ -137,6 +139,14 @@ export class Match {
     return null;
   }
 
+  /** ロビーでルームの設定を変える（ホストだけ） */
+  setOption(playerId: string, opts: { ifRoutes?: unknown }): MatchError | null {
+    if (this.phase !== 'lobby') return 'ゲームが始まったあとは変えられません';
+    if (playerId !== this.hostId) return '設定を変えられるのはホストだけです';
+    if (typeof opts.ifRoutes === 'boolean') this.ifRoutes = opts.ifRoutes;
+    return null;
+  }
+
   /** 開始できるか。できないときは理由 */
   startError(playerId: string): MatchError | null {
     if (this.phase !== 'lobby') return 'ゲームはもう始まっています';
@@ -187,6 +197,7 @@ export class Match {
         }),
       ),
       maxPlayers: MATCH_SETTINGS.MAX_PLAYERS,
+      ifRoutes: this.ifRoutes,
     };
   }
 }

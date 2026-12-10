@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, MatchView } from '../../../shared/types';
 import { CountryCard } from './title/CountryCard';
+import { WorldlineToggle } from './title/SoloScreen';
 import { Flag } from './Flag';
 
 type Props = {
@@ -9,12 +10,14 @@ type Props = {
   connected: boolean;
   onPick: (id: CountryId | null) => void;
   onStart: () => void;
+  /** IF世界線のON/OFF（ホストだけが変えられる） */
+  onOption: (ifRoutes: boolean) => void;
   onLeave: () => void;
   pushToast: (text: string, kind?: 'error' | 'info') => void;
 };
 
 /** ロビー：招待コードを見せて、国を取り合い、ホストが開始する */
-export function LobbyScreen({ match, countries, connected, onPick, onStart, onLeave, pushToast }: Props) {
+export function LobbyScreen({ match, countries, connected, onPick, onStart, onOption, onLeave, pushToast }: Props) {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const me = match.players.find((p) => p.id === match.you);
   const isHost = !!me?.host;
@@ -98,6 +101,7 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onLe
         })}
       </div>
 
+      <WorldlineToggle value={match.ifRoutes} onChange={isHost ? onOption : undefined} disabled={!isHost} />
       <div className="lobby-status">{status}</div>
 
       <div className="start-actions">

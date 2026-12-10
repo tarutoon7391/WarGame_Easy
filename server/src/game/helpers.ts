@@ -26,6 +26,21 @@ export function addNews(state: GameState, kind: NewsKind, text: string, countrie
   state.nextId += 1;
   state.news.push({ id: state.nextId, day: state.day, kind, text, countries });
   if (state.news.length > BALANCE.NEWS_KEEP) state.news.splice(0, state.news.length - BALANCE.NEWS_KEEP);
+  if (isHistoric(state, kind, text, countries)) {
+    state.chronicle.push({ day: state.day, kind, text, countries });
+    if (state.chronicle.length > BALANCE.CHRONICLE_KEEP) state.chronicle.splice(0, state.chronicle.length - BALANCE.CHRONICLE_KEEP);
+  }
+}
+
+/** 年表に残す出来事か：世界線・終戦・同盟の成立と破棄・主要国の降伏・主要国どうしの開戦・小国の併合 */
+function isHistoric(state: GameState, kind: NewsKind, text: string, countries: CountryId[]): boolean {
+  if (kind === 'worldline' || kind === 'game' || kind === 'capitulation') return true;
+  if (kind === 'alliance') return text.includes('同盟を結んだ') || text.includes('同盟を破棄');
+  if (kind === 'war') {
+    if (text.includes('包囲された')) return true;
+    return (text.includes('開戦した') || text.includes('宣戦布告した')) && countries.length >= 2;
+  }
+  return false;
 }
 
 // ---- 国どうしの関係 ----

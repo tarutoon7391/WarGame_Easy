@@ -4,7 +4,7 @@ import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
 import { borderStates, sharesOwnBorder } from '../game/fronts';
 import { alliesOf, divisionsOf, enemiesOf, sameFaction } from '../game/helpers';
-import { PERSONALITIES } from './personalities';
+import { personalityOf } from './routes';
 
 /** 陣営全体の戦力（師団数を戦車1.6倍・strengthで重みづけ） */
 export function factionPower(state: GameState, c: CountryId): number {
@@ -17,8 +17,22 @@ export function factionPower(state: GameState, c: CountryId): number {
 
 export type MockMemory = { focusChoice?: string };
 
+/**
+ * other（とその同盟国）と組むと、仲のよい国（friendly）と戦うことになるか。
+ * 「敵の敵は味方」だけで、もともと仲のよい国の敵側へ回ってしまうのを防ぐ
+ */
+export function wouldFightFriend(state: GameState, self: CountryId, other: CountryId, friendly: CountryId[]): boolean {
+  const mine = enemiesOf(state, self);
+  for (const m of [other, ...alliesOf(state, other)]) {
+    for (const e of enemiesOf(state, m)) {
+      if (e !== self && !mine.includes(e) && friendly.includes(e) && state.countries[e].major) return true;
+    }
+  }
+  return false;
+}
+
 export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory, pick: () => number): Policy {
-  const p = PERSONALITIES[self];
+  const p = personalityOf(state, self);
   const me = state.countries[self];
   const enemies = enemiesOf(state, self);
   const atWar = enemies.length > 0;
@@ -88,7 +102,7 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     for (const other of enemiesOf(state, e)) {
       if (!state.countries[other].major) continue;
       if (other !== self && !sameFaction(state, self, other) && !allianceProposals.includes(other)) {
-        if (!state.countries[other].capitulated) allianceProposals.push(other);
+        if (!state.countries[other].capitulated && !wouldFightFriend(state, self, other, p.friendly)) allianceProposals.push(other);
       }
     }
   }
@@ -98,7 +112,7 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     .map((pr) => {
       const commonEnemy = enemiesOf(state, pr.from).some((e) => enemies.includes(e));
       const likes = p.friendly.includes(pr.from);
-      return { from: pr.from, accept: commonEnemy || likes };
+      return { from: pr.from, accept: (commonEnemy || likes) && !wouldFightFriend(state, self, pr.from, p.friendly) };
     });
 
   // ---- ひとこと ----

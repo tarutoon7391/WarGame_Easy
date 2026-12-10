@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
+import { Breaking } from './Breaking';
+import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
 import { MapView } from './MapView';
 import { NewsFeed } from './NewsFeed';
@@ -52,6 +54,7 @@ export function GameScreen(props: Props) {
   const [tab, setTab] = useState<TabId>('state');
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
+  const [chronicle, setChronicle] = useState(false);
   const [dismissedEnd, setDismissedEnd] = useState<string | null>(null);
   // スマホ（指で操作する小さい画面）は横向き専用の画面にする
   const { phone, portrait } = usePhone();
@@ -265,6 +268,15 @@ export function GameScreen(props: Props) {
                 className="btn"
                 onClick={() => {
                   setMenu(false);
+                  setChronicle(true);
+                }}
+              >
+                年表・世界線
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setMenu(false);
                   setHelp(true);
                 }}
               >
@@ -284,6 +296,8 @@ export function GameScreen(props: Props) {
         </div>
       )}
       {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {chronicle && <ChronicleDialog view={view} me={me} onClose={() => setChronicle(false)} />}
+      <Breaking view={view} me={me} />
       {endKind && !showEnd && (
         <button className="btn primary result-btn" onClick={() => setDismissedEnd(null)}>
           {view.gameOver ? '結果を見る' : '降伏 — 結果を見る'}

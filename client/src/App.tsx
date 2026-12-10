@@ -114,10 +114,10 @@ export function App() {
     };
   }, [pushToast, resetToTitle]);
 
-  const startSolo = (countryId: CountryId) => {
+  const startSolo = (countryId: CountryId, ifRoutes: boolean) => {
     setBusy(true);
     setView(null);
-    socket.emit('startGame', { countryId, name });
+    socket.emit('startGame', { countryId, name, ifRoutes });
   };
 
   const leave = (back: Menu = 'title') => {
@@ -169,6 +169,7 @@ export function App() {
           connected={connected}
           onPick={(countryId) => socket.emit('pickCountry', { countryId })}
           onStart={() => socket.emit('startMatch')}
+          onOption={(ifRoutes) => socket.emit('setMatchOption', { ifRoutes })}
           onLeave={() => leave('online')}
           pushToast={pushToast}
         />

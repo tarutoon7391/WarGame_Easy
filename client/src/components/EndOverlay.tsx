@@ -2,6 +2,7 @@ import { MAJOR_IDS } from '../../../shared/constants';
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView } from '../../../shared/types';
 import { victoryPoints } from '../lib/game';
+import { VpChart, WorldlineList } from './Chronicle';
 import { Flag } from './Flag';
 
 type Props = { view: GameView; me: CountryId; onClose: () => void; onLeave: () => void };
@@ -37,6 +38,12 @@ export function EndOverlay({ view, me, onClose, onLeave }: Props) {
             ))}
           </tbody>
         </table>
+        <div className="end-extra">
+          <div className="chron-h">勝利点の移り変わり</div>
+          <VpChart view={view} me={me} />
+          <div className="chron-h">この世界線</div>
+          <WorldlineList view={view} />
+        </div>
         <div className="modal-foot">
           <button className="btn" onClick={onClose}>
             {over ? '地図を見る' : '観戦を続ける'}

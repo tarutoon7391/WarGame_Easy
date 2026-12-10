@@ -1,6 +1,7 @@
 // 1日の処理の流れ（順番が大事）
-import { END_DAY, MAJOR_IDS } from '../../../shared/constants';
+import { BALANCE, END_DAY, MAJOR_IDS } from '../../../shared/constants';
 import type { Command, CountryId, GameState } from '../../../shared/types';
+import { revealRoutes } from '../ai/routes';
 import { processCombat } from './combat';
 import { processCommands } from './commands';
 import { advanceDeclarations, checkCapitulations, expireProposals, relocateStranded } from './diplomacy';
@@ -22,6 +23,7 @@ import { updateSupply } from './supply';
 export function runDay(state: GameState, ctx: TickContext, queue: Command[]): void {
   if (state.gameOver) return;
   processCommands(state, ctx, queue);
+  revealRoutes(state); // IF世界線：その日が来たら、AIの国が選んだ道を明かす
   advanceDeclarations(state, ctx);
   expireProposals(state);
   planFronts(state);
@@ -37,6 +39,10 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   processFocus(state, (c, f) => applyFocusEffects(state, c, f));
   checkCapitulations(state, ctx);
   checkVictory(state);
+  // 勝利点の移り変わりを記録（30日ごとと、終わった日）
+  if (state.gameOver || state.day % BALANCE.HISTORY_INTERVAL_DAYS === 0) {
+    if (state.history[state.history.length - 1]?.day !== state.day) state.history.push({ day: state.day, vp: scores(state) });
+  }
   if (!state.gameOver) state.day += 1;
 }
 

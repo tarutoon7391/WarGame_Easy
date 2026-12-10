@@ -180,3 +180,16 @@ describe('退出・ホスト', () => {
     assert.ok(!JSON.stringify(v).includes(a.token));
   });
 });
+
+it('IF世界線の設定：最初はON。変えられるのはホストだけで、ロビーの間だけ', () => {
+  const m = new Match('WWWWW');
+  const host = m.addPlayer('ほすと') as Player;
+  const guest = m.addPlayer('げすと') as Player;
+  assert.equal(m.view(host.id).ifRoutes, true);
+  assert.ok(m.setOption(guest.id, { ifRoutes: false }), 'ホスト以外は変えられない');
+  assert.equal(m.ifRoutes, true);
+  assert.equal(m.setOption(host.id, { ifRoutes: false }), null);
+  assert.equal(m.view(guest.id).ifRoutes, false);
+  assert.equal(m.setOption(host.id, { ifRoutes: 'yes' }), null, '変な値は無視');
+  assert.equal(m.ifRoutes, false);
+});

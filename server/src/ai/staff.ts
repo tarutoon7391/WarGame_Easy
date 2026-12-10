@@ -5,7 +5,7 @@ import type { GameEvent } from '../game/events';
 import { addNews, random } from '../game/helpers';
 import { askGeneralStaff, llmStats, type LlmConfig } from './llm';
 import { mockPolicy, type MockMemory } from './mockLlm';
-import { PERSONALITIES } from './personalities';
+import { personalityOf } from './routes';
 import { sanitizePolicy } from './policy';
 import { summarize } from './summary';
 
@@ -66,7 +66,7 @@ export class GeneralStaff {
       }
       // 守ると約束した小国が攻められたら、すぐに作戦部を開く
       if (e.kind === 'warStarted' && !state.countries[e.country].major) {
-        for (const id of MAJOR_IDS) if (PERSONALITIES[id].protects?.includes(e.country)) triggered.add(id);
+        for (const id of MAJOR_IDS) if (personalityOf(state, id).protects?.includes(e.country)) triggered.add(id);
       }
     }
     MAJOR_IDS.forEach((id, i) => {
@@ -115,7 +115,7 @@ export class GeneralStaff {
     this.inFlight.add(id);
     const summary = summarize(state, id);
     const config = this.config;
-    askGeneralStaff(config, id, summary)
+    askGeneralStaff(config, id, summary, personalityOf(state, id).text)
       .then((result) => {
         if (!this.alive) return;
         if (result.ok) {

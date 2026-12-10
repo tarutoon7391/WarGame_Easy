@@ -207,8 +207,14 @@ function policyTool(self: CountryId, focusIds: string[], targets: CountryId[]): 
 export type LlmResult = { ok: true; input: unknown } | { ok: false; reason: string; fatal?: boolean };
 
 /** 作戦部を呼ぶ。失敗しても例外は投げず、理由を返す（呼び出し側は前の方針のまま続ける） */
-export async function askGeneralStaff(config: LlmConfig, self: CountryId, summary: CountrySummary): Promise<LlmResult> {
-  const personality = PERSONALITIES[self];
+export async function askGeneralStaff(
+  config: LlmConfig,
+  self: CountryId,
+  summary: CountrySummary,
+  /** 国の性格の文（IF世界線の方針を足したもの）。省略時は史実の性格 */
+  personalityText?: string,
+): Promise<LlmResult> {
+  const personality = { text: personalityText ?? PERSONALITIES[self].text };
   const focusIds = summary.availableFocuses.map((f) => f.id);
   const userText =
     `あなたの国: ${summary.self.name} (${self})\n` +

@@ -187,7 +187,9 @@ export type NewsKind =
   | 'focus'
   | 'capture'
   | 'info'
-  | 'game';
+  | 'game'
+  /** IF世界線：AIの国が史実と違う道を選んだ */
+  | 'worldline';
 
 export type NewsItem = {
   id: number;
@@ -196,6 +198,13 @@ export type NewsItem = {
   text: string;
   countries: CountryId[];
 };
+
+/** 明かされた世界線（AIの国が選んだ、史実と違う道） */
+export type WorldlineEntry = { country: CountryId; routeId: string; name: string; text: string; day: number };
+/** 年表に残す大きな出来事（ニュースは古いものから消えるので、別に取っておく） */
+export type ChronicleEntry = { day: number; kind: NewsKind; text: string; countries: CountryId[] };
+/** 勝利点の移り変わり（30日ごと。主要国だけ） */
+export type HistoryPoint = { day: number; vp: Record<CountryId, number> };
 
 export type GameOver = {
   winner: CountryId;
@@ -226,10 +235,20 @@ export type GameState = {
   supplyBases: Record<CountryId, string[]>;
   /** 補給切れのニュース用の記録（国 → 失った師団数・最後に知らせた日）。サーバーだけが使う */
   supplyLog: Record<CountryId, { lost: number; newsDay: number }>;
+  /** IF世界線：AIの主要国が、史実と違う道を選ぶことがある（false なら全員が史実どおり） */
+  ifRoutes: boolean;
+  /** 国 → 選ばれた道のID。明かされるまで画面には送らない（サーバーだけが持つ） */
+  routes: Record<CountryId, string>;
+  /** 明かされた世界線 */
+  worldline: WorldlineEntry[];
+  /** 年表（大きな出来事） */
+  chronicle: ChronicleEntry[];
+  /** 勝利点の移り変わり */
+  history: HistoryPoint[];
 };
 
 /** クライアントに送る「その国から見た」状態。今は全情報を見せる（霧は Phase 3） */
-export type GameView = Omit<GameState, 'rngState' | 'nextId' | 'edges' | 'supplyLog'> & {
+export type GameView = Omit<GameState, 'rngState' | 'nextId' | 'edges' | 'supplyLog' | 'routes'> & {
   viewer: CountryId | null;
 };
 
@@ -271,6 +290,8 @@ export type MatchView = {
   you: string; // 自分のプレイヤーID
   players: PlayerInfo[];
   maxPlayers: number;
+  /** IF世界線を使うか（ホストがロビーで決める） */
+  ifRoutes: boolean;
 };
 
 // ---- Socket.io イベント ----
@@ -292,12 +313,14 @@ export type ServerToClient = {
 
 export type ClientToServer = {
   /** 1人で遊ぶ：自分だけのルームを作ってすぐ始める */
-  startGame: (data: { countryId: CountryId; name?: string }) => void;
+  startGame: (data: { countryId: CountryId; name?: string; ifRoutes?: boolean }) => void;
   createMatch: (data: { name: string }) => void;
   joinMatch: (data: { code: string; name: string }) => void;
   /** null で選択を外す */
   pickCountry: (data: { countryId: CountryId | null }) => void;
   startMatch: () => void;
+  /** ロビーでルームの設定を変える（ホストだけ） */
+  setMatchOption: (data: { ifRoutes: boolean }) => void;
   resumeGame: (data: { code: string; token: string }) => void;
   /** ロビーなら抜ける。ゲーム中なら自分の国を AI に任せて抜ける（最後の1人ならゲーム終了） */
   leaveGame: () => void;

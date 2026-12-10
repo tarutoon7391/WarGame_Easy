@@ -4,7 +4,7 @@ import type { CountryId, GameState, GameView, StaticData } from '../../../shared
 import { loadGameData } from '../data';
 
 export function buildView(state: GameState, viewer: CountryId | null): GameView {
-  const { rngState: _r, nextId: _n, edges: _e, supplyLog: _s, ...rest } = state;
+  const { rngState: _r, nextId: _n, edges: _e, supplyLog: _s, routes: _ro, ...rest } = state;
   return {
     ...structuredClone(rest),
     news: state.news.slice(-BALANCE.NEWS_KEEP),

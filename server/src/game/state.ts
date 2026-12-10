@@ -2,6 +2,7 @@
 import { BALANCE, DEFAULT_SPEED, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, Policy, State } from '../../../shared/types';
 import { loadGameData } from '../data';
+import { rollRoutes } from '../ai/routes';
 import { computeSupplyBases } from './supply';
 
 export function defaultPolicy(): Policy {
@@ -19,6 +20,8 @@ export function createInitialState(opts: {
   roomId: string;
   humanCountries: CountryId[];
   seed?: number;
+  /** IF世界線を使う（AIの主要国が史実と違う道を選ぶことがある） */
+  ifRoutes?: boolean;
 }): GameState {
   const data = loadGameData();
   const states: Record<string, State> = {};
@@ -81,8 +84,14 @@ export function createInitialState(opts: {
     gameOver: null,
     supplyBases: {},
     supplyLog: {},
+    ifRoutes: opts.ifRoutes ?? false,
+    routes: {},
+    worldline: [],
+    chronicle: [],
+    history: [],
   };
   state.supplyBases = computeSupplyBases(state);
+  rollRoutes(state);
 
   for (const c of data.countries) {
     for (const d of c.divisions) {

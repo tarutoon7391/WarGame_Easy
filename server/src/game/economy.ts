@@ -3,6 +3,7 @@ import { BALANCE, DIVISION_STATS } from '../../../shared/constants';
 import type { CountryId, GameState } from '../../../shared/types';
 import { activeCountries, factoryTotals, isFriendly, maxOrg } from './helpers';
 import { spawnDivision } from './state';
+import { isStarving, noteSupplyLoss } from './supply';
 
 export function dailyConstructionPoints(state: GameState, c: CountryId): number {
   return factoryTotals(state, c).civ * (1 + state.countries[c].modifiers.construction);
@@ -105,6 +106,18 @@ export function processEconomy(state: GameState, inCombat: Set<string>): void {
 /** 戦闘していない師団の回復（組織力は無料、strength は人的資源を使う） */
 function reinforce(state: GameState, inCombat: Set<string>): void {
   for (const d of Object.values(state.divisions)) {
+    if (d.unsupplied > 0) {
+      // 補給切れ：回復も補充もできない。猶予を過ぎると組織力が減り、長引くと消耗して消える（戦闘中でも同じ）
+      if (isStarving(d)) d.org = Math.max(0, d.org - BALANCE.UNSUPPLIED_ORG_LOSS);
+      if (d.unsupplied > BALANCE.SUPPLY_STARVE_DAYS) {
+        d.strength -= BALANCE.UNSUPPLIED_ATTRITION;
+        if (d.strength <= 0) {
+          noteSupplyLoss(state, d.owner);
+          delete state.divisions[d.id];
+        }
+      }
+      continue;
+    }
     if (inCombat.has(d.id)) continue;
     if (d.afloat) {
       // 沖で待機中：立て直しは遅く、少しずつ消耗する（帰還中は消耗しない）

@@ -2,6 +2,7 @@
 import { BALANCE, DEFAULT_SPEED, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, Policy, State } from '../../../shared/types';
 import { loadGameData } from '../data';
+import { computeSupplyBases } from './supply';
 
 export function defaultPolicy(): Policy {
   return {
@@ -78,7 +79,10 @@ export function createInitialState(opts: {
     nextId: 0,
     rngState: (opts.seed ?? Math.floor(Math.random() * 2 ** 31)) | 0,
     gameOver: null,
+    supplyBases: {},
+    supplyLog: {},
   };
+  state.supplyBases = computeSupplyBases(state);
 
   for (const c of data.countries) {
     for (const d of c.divisions) {
@@ -115,6 +119,7 @@ export function spawnDivision(
     afloat: false,
     returnLeft: 0,
     returnTotal: 0,
+    unsupplied: 0,
     moveTo: null,
     moveDaysLeft: 0,
     moveDaysTotal: 0,

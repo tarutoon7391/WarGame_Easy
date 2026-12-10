@@ -136,6 +136,11 @@ export function dailyManpower(v: GameView, c: CountryId): number {
 }
 
 export function divisionStatus(v: GameView, d: Division): string {
+  const s = divisionAction(v, d);
+  return d.unsupplied > 0 ? `補給切れ${d.unsupplied}日目・${s}` : s;
+}
+
+function divisionAction(v: GameView, d: Division): string {
   const name = (id: string) => v.states[id]?.name ?? id;
   if (d.returnLeft > 0) return `帰還中（あと${Math.ceil(d.returnLeft)}日）`;
   if (d.attacking) return `${d.afloat ? '上陸戦' : '攻撃中'} → ${name(d.attacking)}`;

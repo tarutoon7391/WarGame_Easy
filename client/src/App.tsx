@@ -7,6 +7,7 @@ import { OnlineScreen } from './components/title/OnlineScreen';
 import { SoloScreen } from './components/title/SoloScreen';
 import { TitleScreen } from './components/title/TitleScreen';
 import { PlayersContext } from './lib/players';
+import { shareView } from './lib/share';
 import { socket } from './socket';
 
 const SAVE_KEY = 'wargame-easy:session';
@@ -91,7 +92,7 @@ export function App() {
       setGame(data);
     });
     socket.on('state', (v) => {
-      setView(v);
+      setView((prev) => shareView(prev, v));
       // 状態が届いた時点で、それまでに送った命令は処理済み
       setPending(0);
     });

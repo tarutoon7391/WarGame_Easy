@@ -168,11 +168,15 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
 
   // ---- どの国境に何割置くか ----
   const fronts = new Map<CountryId, { weight: number; border: string[] }>();
-  const addFront = (t: CountryId, mult: number) => {
+  // guard=true は「戦っていない相手への備え」。自国の州が接している相手だけに置き、
+  // 相手の兵力に合わせすぎない（お互いに国境へ兵を積み上げ続けるのを防ぐ）
+  const addFront = (t: CountryId, mult: number, guard = false) => {
     if (fronts.has(t) || t === id || state.countries[t].capitulated || sameFaction(state, id, t)) return;
     const border = borders.get(t) ?? [];
     if (border.length === 0) return;
-    fronts.set(t, { weight: (1 + enemyNearBorder(state, id, t, border, idx).length) * mult, border });
+    if (guard && !border.some((sid) => state.states[sid].owner === id)) return;
+    const near = enemyNearBorder(state, id, t, border, idx).length;
+    fronts.set(t, { weight: (1 + (guard ? Math.sqrt(near) * 2 : near)) * mult, border });
   };
   const enemies = enemiesOf(state, id);
   for (const e of enemies) addFront(e, 2);
@@ -182,7 +186,7 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
     if (fronts.size === 0) return;
   } else if (fronts.size > 0) {
     // 戦争中でも、接している主要国との国境を空にはしない
-    for (const m of MAJOR_IDS) addFront(m, 0.4);
+    for (const m of MAJOR_IDS) addFront(m, 0.4, true);
   }
   if (fronts.size === 0) {
     for (const d of state.declarations) if (d.from === id) addFront(d.to, 1.5);
@@ -193,7 +197,7 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
     // 平時：隣国の兵力に合わせて国境を守る
     for (const other of Object.values(state.countries)) {
       if (other.id === id || other.capitulated) continue;
-      addFront(other.id, 0.5);
+      addFront(other.id, 0.5, true);
     }
   }
 

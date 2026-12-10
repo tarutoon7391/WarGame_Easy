@@ -65,6 +65,8 @@ export type Division = {
   /** 沖から出発地へ帰るまでの残り日数（0 なら帰還中ではない） */
   returnLeft: number;
   returnTotal: number;
+  /** 補給が切れて何日目か（0 なら補給が届いている）。味方の州づたいに補給の拠点とつながっていないと増える */
+  unsupplied: number;
   moveTo: string | null; // 今向かっている隣の州
   moveDaysLeft: number;
   moveDaysTotal: number;
@@ -220,10 +222,14 @@ export type GameState = {
   nextId: number;
   rngState: number;
   gameOver: GameOver | null;
+  /** 補給の拠点（国 → 州）。首都と、本国から離れた土地ごとの中心の州。ゲーム開始時に決まる */
+  supplyBases: Record<CountryId, string[]>;
+  /** 補給切れのニュース用の記録（国 → 失った師団数・最後に知らせた日）。サーバーだけが使う */
+  supplyLog: Record<CountryId, { lost: number; newsDay: number }>;
 };
 
 /** クライアントに送る「その国から見た」状態。今は全情報を見せる（霧は Phase 3） */
-export type GameView = Omit<GameState, 'rngState' | 'nextId' | 'edges'> & {
+export type GameView = Omit<GameState, 'rngState' | 'nextId' | 'edges' | 'supplyLog'> & {
   viewer: CountryId | null;
 };
 

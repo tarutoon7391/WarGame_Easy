@@ -25,4 +25,14 @@ export function applyDevScenario(state: GameState, name: string): void {
     }
     for (let i = 0; i < 5; i++) spawnDivision(state, 'FRA', 'infantry', 'als', 1);
   }
+  if (name === 'pocket') {
+    // ドイツで見る：フランスの奥で切り離された（補給切れの）師団
+    startWar(state, ctx, 'GER', 'FRA');
+    const pocket = Object.values(state.states).find((s) => s.name === 'オルレアン') ?? state.states.lyo;
+    pocket.owner = 'GER';
+    for (let i = 0; i < 4; i++) {
+      const d = spawnDivision(state, 'GER', i === 0 ? 'tank' : 'infantry', pocket.id, 0.6);
+      d.unsupplied = 5;
+    }
+  }
 }

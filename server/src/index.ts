@@ -27,6 +27,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>(server, {
   maxHttpBufferSize: 64 * 1024,
+  // 毎日送る状態は数百KBあるので縮めて送る（州と師団が多い。縮めると1/10ほどになる）
+  perMessageDeflate: { threshold: 4096 },
 });
 
 // ---- ルーム管理 ----

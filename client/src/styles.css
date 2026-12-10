@@ -471,9 +471,6 @@ select {
 }
 .territory {
   fill-opacity: 0.6;
-  stroke: rgba(8, 10, 13, 0.6);
-  stroke-width: 0.7;
-  vector-effect: non-scaling-stroke;
   cursor: pointer;
   transition: fill 0.4s, fill-opacity 0.15s;
 }
@@ -684,6 +681,61 @@ select {
   flex-direction: column;
   gap: 4px;
 }
+.map-zoom .btn {
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+/* 州の印・師団数の札などは、地図を拡大縮小しても画面上でほぼ同じ大きさに保つ。
+   大きさは地図全体でひとつの変数（--ms）で決める */
+.ms {
+  transform: scale(var(--ms, 1));
+}
+/* 引いて見るほど、小さな町の名前・印を隠す（lod-0＝全部 … lod-3＝世界全体）。
+   州ごとに描き直さず、地図のクラスひとつで切り替える */
+.map.lod-1 .ll0,
+.map.lod-2 .ll0,
+.map.lod-2 .ll1,
+.map.lod-3 .state-label,
+.map.lod-2 .dl1,
+.map.lod-3 .dl1,
+.map.lod-3 .dl2,
+.map.lod-3 .far-hide,
+.map.lod-3 .b-inner {
+  display: none;
+}
+/* マウスが乗っている州 */
+.hover-shape {
+  fill: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+/* 補給が切れている師団のいる州 */
+.cut-mark circle {
+  fill: #d6402f;
+  stroke: #0c0f13;
+  stroke-width: 1.4;
+  animation: battle-pulse 1.6s ease-in-out infinite;
+}
+.cut-mark text {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  text-anchor: middle;
+  pointer-events: none;
+}
+/* 補給の拠点（首都のほかの拠点は、印の中に小さな四角） */
+.base-mark {
+  fill: #0c0f13;
+  pointer-events: none;
+}
 .map-legend {
   position: absolute;
   left: 10px;
@@ -720,6 +772,13 @@ select {
   height: 10px;
   width: 14px;
   background: repeating-linear-gradient(45deg, #8a8f96 0 3px, #3d6fd6 3px 6px);
+}
+.lg.cut {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d6402f;
+  box-shadow: 0 0 0 1px #0c0f13;
 }
 
 /* ---------- 右パネル ---------- */

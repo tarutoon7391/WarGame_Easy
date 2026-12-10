@@ -332,6 +332,7 @@ export function relocateStranded(state: GameState): void {
     d.afloat = false;
     d.returnLeft = 0;
     d.returnTotal = 0;
+    d.unsupplied = 0;
     d.frontStateId = null;
   }
 }

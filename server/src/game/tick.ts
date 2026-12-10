@@ -11,6 +11,7 @@ import { planFronts, runOffensives } from './fronts';
 import { advanceGoals, clearStaleHalts, updateAfloat } from './orders';
 import { activeMajors, addNews, victoryPointsOf } from './helpers';
 import { processMovement } from './movement';
+import { updateSupply } from './supply';
 
 /**
  * 1日進める。
@@ -31,6 +32,7 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   const inCombat = processCombat(state, ctx); // 占領・退却も含む
   relocateStranded(state);
   clearStaleHalts(state);
+  updateSupply(state); // 占領のあとで、補給が届いているかを調べる
   processEconomy(state, inCombat); // 生産・建設・人的資源・回復
   processFocus(state, (c, f) => applyFocusEffects(state, c, f));
   checkCapitulations(state, ctx);

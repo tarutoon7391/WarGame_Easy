@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
@@ -34,10 +34,21 @@ export function GameScreen(props: Props) {
   const onSpeed = (seconds: number) => (canControl ? props.onSpeed(seconds) : pushToast(`速度はホスト（${hostName}さん）が操作します`));
   const onPause = (paused: boolean) => (canControl ? props.onPause(paused) : pushToast(`一時停止はホスト（${hostName}さん）が操作します`));
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
-  const [selectedState, setSelectedState] = useState<string | null>(null);
+  const [selectedState, setSelectedStateRaw] = useState<string | null>(null);
   const [selectedDivs, setSelectedDivs] = useState<string[]>([]);
   /** 沖にいる師団を選んでいるとき、その相手の州（選んだ州＝出発地から、この州の沖へ出ている師団） */
-  const [offshore, setOffshore] = useState<string | null>(null);
+  const [offshore, setOffshoreRaw] = useState<string | null>(null);
+  // いま選んでいる州・沖の、いちばん新しい値。押した直後（画面が描き直される前）に、
+  // 1つ前の状態をもとにした「選択の整理」が走っても、選んだばかりの師団を外さないようにする
+  const latestSel = useRef<{ state: string | null; offshore: string | null }>({ state: null, offshore: null });
+  const setSelectedState = (id: string | null) => {
+    latestSel.current = { ...latestSel.current, state: id };
+    setSelectedStateRaw(id);
+  };
+  const setOffshore = (to: string | null) => {
+    latestSel.current = { ...latestSel.current, offshore: to };
+    setOffshoreRaw(to);
+  };
   const [tab, setTab] = useState<TabId>('state');
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
@@ -58,9 +69,10 @@ export function GameScreen(props: Props) {
   // 消えた師団・別の州へ行った師団は選択から外す
   useEffect(() => {
     setSelectedDivs((ids) => {
+      const sel = latestSel.current;
       const next = ids.filter((id) => {
         const d = view.divisions[id];
-        return d && d.stateId === selectedState && (offshore ? offshoreTarget(d) === offshore : !d.afloat);
+        return d && d.stateId === sel.state && (sel.offshore ? offshoreTarget(d) === sel.offshore : !d.afloat);
       });
       return next.length === ids.length ? ids : next;
     });

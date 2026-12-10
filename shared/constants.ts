@@ -57,6 +57,20 @@ export const BALANCE = {
   AFLOAT_ORG_FACTOR: 0.5,
   /** 沖の師団は strength がこれを下回ると自動で帰還する */
   AFLOAT_RETURN_STRENGTH: 35,
+  /** 補給が切れてから、影響が出るまでの日数（この間は回復しないだけ） */
+  SUPPLY_GRACE_DAYS: 3,
+  /** 補給切れの師団の攻撃力・防御力の倍率 */
+  UNSUPPLIED_POWER: 0.6,
+  /** 補給切れの師団が1日に失う組織力 */
+  UNSUPPLIED_ORG_LOSS: 2,
+  /** この日数を過ぎると、補給切れの師団は strength も失い始める */
+  SUPPLY_STARVE_DAYS: 10,
+  /** 補給切れの師団が1日に失う strength（SUPPLY_STARVE_DAYS を過ぎてから） */
+  UNSUPPLIED_ATTRITION: 2.5,
+  /** 主要国の師団がこの数以上まとめて切り離されたら、ニュースで知らせる */
+  POCKET_NEWS_MIN: 3,
+  /** 同じ国の包囲のニュースは、この日数あける */
+  POCKET_NEWS_GAP_DAYS: 10,
   /** 組織力0の防御側の防御力倍率 */
   ORGLESS_DEFENSE_FACTOR: 0.5,
   /** 戦闘していない日の組織力回復 */

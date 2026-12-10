@@ -6,11 +6,13 @@ import type { TickContext } from './events';
 import { neighbors } from './graph';
 import { atWar, isFriendly, maxOrg, randomRange } from './helpers';
 import { haltAction, startReturn } from './orders';
+import { isStarving } from './supply';
 
 export function attackPower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
   let p = DIVISION_STATS[d.type].attack * (d.strength / 100) * (1 + c.modifiers.attack);
   if (d.attackBySea) p *= Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + c.modifiers.seaAttack));
+  if (isStarving(d)) p *= BALANCE.UNSUPPLIED_POWER;
   return p;
 }
 
@@ -18,6 +20,7 @@ export function defensePower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
   let p = DIVISION_STATS[d.type].defense * (d.strength / 100) * (1 + c.modifiers.defense);
   if (d.org <= 0) p *= BALANCE.ORGLESS_DEFENSE_FACTOR;
+  if (isStarving(d)) p *= BALANCE.UNSUPPLIED_POWER;
   return p;
 }
 

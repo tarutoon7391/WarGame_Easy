@@ -25,8 +25,11 @@ export type State = {
   isCapital: boolean;
 };
 
-/** 隣接（線）。sea=true は海上ルート。length は海上ルートの長さ倍率（省略時1） */
-export type Edge = { a: string; b: string; sea: boolean; length?: number; name?: string };
+/**
+ * 隣接（線）。sea=true は海上ルート。length は海上ルートの長さ倍率（省略時1）。
+ * dist は陸路の長さ（州の中心どうしの距離・地図の単位）。読み込むときに計算して入れる
+ */
+export type Edge = { a: string; b: string; sea: boolean; length?: number; name?: string; dist?: number };
 
 /**
  * 人間もAIも、この形の命令をサーバーのキューに入れるだけ。
@@ -49,12 +52,19 @@ export type Division = {
   id: string;
   owner: CountryId;
   type: DivisionType;
-  stateId: string; // 今いる州（移動中・攻撃中は出発元）
+  stateId: string; // 今いる州（移動中・攻撃中・沖で待機中は出発元）
   strength: number; // 0〜100
   org: number; // 組織力
-  path: string[]; // この先に通る州（次の行き先は moveTo）
-  /** 手動の移動で、道の最後が敵の州（着いたら攻め込む）。戦線の自動移動では使わない */
-  pathAttack?: boolean;
+  path: string[]; // この先に通る州（次の行き先は moveTo）。戦線の自動移動が使う
+  /** 手動で命令された行き先。着くまで、味方の州は通り、戦争中の敵の州は攻めながら進む（止められるか着くまで続く） */
+  goal: string | null;
+  /** 攻撃に失敗するなどして、手前で止まっている相手の州。海からなら沖で待機している */
+  haltedAt: string | null;
+  /** 海の上にいる（上陸戦の最中・沖で待機・帰還中）。出発した州の守りには加わらない */
+  afloat: boolean;
+  /** 沖から出発地へ帰るまでの残り日数（0 なら帰還中ではない） */
+  returnLeft: number;
+  returnTotal: number;
   moveTo: string | null; // 今向かっている隣の州
   moveDaysLeft: number;
   moveDaysTotal: number;

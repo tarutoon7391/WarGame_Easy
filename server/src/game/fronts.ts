@@ -3,6 +3,9 @@ import { BALANCE, DIVISION_STATS, TERRAIN_FACTOR } from '../../../shared/constan
 import type { CountryId, Division, Edge, GameState } from '../../../shared/types';
 import { distancesFrom, findPath, legDays, neighbors } from './graph';
 import { atWar, isFriendly, maxOrg } from './helpers';
+import { startLeg } from './orders';
+
+export { startLeg };
 
 /** country から見た target との国境の州（自国か同盟国の州で、target の州に隣接） */
 export function borderStates(state: GameState, country: CountryId, target: CountryId): string[] {
@@ -46,6 +49,7 @@ export function borderMap(state: GameState, country: CountryId): Map<CountryId, 
 function divisionCounts(state: GameState): Map<string, number> {
   const out = new Map<string, number>();
   for (const d of Object.values(state.divisions)) {
+    if (d.afloat) continue;
     const k = `${d.stateId}|${d.owner}`;
     out.set(k, (out.get(k) ?? 0) + 1);
   }
@@ -53,7 +57,7 @@ function divisionCounts(state: GameState): Map<string, number> {
 }
 
 function isIdle(d: Division): boolean {
-  return !d.moveTo && !d.attacking && d.path.length === 0;
+  return !d.moveTo && !d.attacking && d.path.length === 0 && !d.afloat && !d.goal;
 }
 
 /** 前線の割り当てに従って師団を国境の州へ振り分け、移動させる */
@@ -152,8 +156,7 @@ function distribute(
 
 /** 味方の州だけを通って目的の州へ向かわせる */
 export function routeTo(state: GameState, d: Division, to: string | null): void {
-  if (!to || d.attacking) return;
-  d.pathAttack = false; // 戦線の自動移動は敵の州へ入らない
+  if (!to || d.attacking || d.afloat || d.goal) return;
   // 敵の州へ攻め込む途中なら邪魔しない
   if (d.moveTo && !isFriendly(state, d.owner, state.states[d.moveTo].owner)) return;
   if (d.stateId === to) {
@@ -179,23 +182,11 @@ export function routeTo(state: GameState, d: Division, to: string | null): void 
   d.path = p.slice(1);
 }
 
-export function startLeg(state: GameState, d: Division, next: string): void {
-  const edge = neighbors(state, d.stateId).find((n) => n.id === next)?.edge;
-  if (!edge) {
-    d.moveTo = null;
-    d.path = [];
-    return;
-  }
-  d.moveTo = next;
-  d.moveDaysTotal = legDays(d.type, edge);
-  d.moveDaysLeft = d.moveDaysTotal;
-}
-
 /** 防御力の見積もり（AIと攻勢の目標選びに使う） */
 export function defenseEstimate(state: GameState, stateId: string, attacker: CountryId): number {
   let sum = 0;
   for (const d of Object.values(state.divisions)) {
-    if (d.stateId !== stateId || !atWar(state, attacker, d.owner)) continue;
+    if (d.stateId !== stateId || d.afloat || !atWar(state, attacker, d.owner)) continue;
     sum += DIVISION_STATS[d.type].defense * (d.strength / 100) * (0.3 + (0.7 * d.org) / maxOrg(d));
   }
   return sum;
@@ -256,6 +247,7 @@ export function runOffensives(state: GameState): void {
         x.div.moveDaysTotal = legDays(x.div.type, x.edge);
         x.div.moveDaysLeft = x.div.moveDaysTotal;
         x.div.path = [];
+        x.div.haltedAt = null;
       }
     }
   }

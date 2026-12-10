@@ -326,6 +326,12 @@ export function relocateStranded(state: GameState): void {
     d.moveTo = null;
     d.moveDaysLeft = 0;
     d.attacking = null;
+    d.attackBySea = false;
+    d.goal = null;
+    d.haltedAt = null;
+    d.afloat = false;
+    d.returnLeft = 0;
+    d.returnTotal = 0;
     d.frontStateId = null;
   }
 }

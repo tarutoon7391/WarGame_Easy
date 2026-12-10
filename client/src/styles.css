@@ -2366,3 +2366,41 @@ body {
 .ph-chip .dc-num {
   min-width: 30px;
 }
+
+/* ---------- 命令された行き先・立て直し中・沖の師団 ---------- */
+.goal-line line {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.goal-line circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.halt-mark circle {
+  stroke: #0b0f14;
+  stroke-width: 1.5;
+}
+.offshore-rect {
+  stroke: #0b0f14;
+  stroke-width: 1.5;
+}
+.offshore-mark.mine {
+  cursor: pointer;
+}
+.offshore-mark.mine .offshore-rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.offshore-wave {
+  fill: none;
+  stroke: #8fc3f0;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}

@@ -90,8 +90,19 @@ export function buildAdjacency(edges: Edge[]): Adjacency {
   return adj;
 }
 
+/** その州にいる師団（沖にいる師団は含めない） */
 export function divisionsIn(v: GameView, stateId: string): Division[] {
-  return Object.values(v.divisions).filter((d) => d.stateId === stateId);
+  return Object.values(v.divisions).filter((d) => d.stateId === stateId && !d.afloat);
+}
+
+/** 沖にいる師団が向かっている（待機している）相手の州。沖にいなければ null */
+export function offshoreTarget(d: Division): string | null {
+  return d.afloat ? (d.attacking ?? d.haltedAt) : null;
+}
+
+/** from を出て、to の沖にいる c の師団 */
+export function offshoreDivisions(v: GameView, c: CountryId, from: string, to: string): Division[] {
+  return Object.values(v.divisions).filter((d) => d.owner === c && d.stateId === from && offshoreTarget(d) === to);
 }
 
 export function divisionsOf(v: GameView, c: CountryId): Division[] {
@@ -126,12 +137,17 @@ export function dailyManpower(v: GameView, c: CountryId): number {
 
 export function divisionStatus(v: GameView, d: Division): string {
   const name = (id: string) => v.states[id]?.name ?? id;
-  if (d.attacking) return `攻撃中 → ${name(d.attacking)}`;
+  if (d.returnLeft > 0) return `帰還中（あと${Math.ceil(d.returnLeft)}日）`;
+  if (d.attacking) return `${d.afloat ? '上陸戦' : '攻撃中'} → ${name(d.attacking)}`;
+  if (d.afloat) return `沖で待機 → ${name(d.haltedAt ?? '')}`;
   if (d.moveTo) {
     const target = v.states[d.moveTo];
     const hostile = target && !isFriendly(v, d.owner, target.owner);
-    return `${hostile ? '進撃' : '移動'} → ${name(d.moveTo)}（あと${d.moveDaysLeft}日）`;
+    const beyond = d.goal && d.goal !== d.moveTo ? `／行き先 ${name(d.goal)}` : '';
+    return `${hostile ? '進撃' : '移動'} → ${name(d.moveTo)}（あと${Math.max(1, Math.ceil(d.moveDaysLeft))}日）${beyond}`;
   }
+  if (d.haltedAt) return `立て直し中 → ${name(d.haltedAt)}`;
+  if (d.goal) return `進軍 → ${name(d.goal)}`;
   if (d.front) return `国境：${v.countries[d.front].name}`;
   return '待機';
 }

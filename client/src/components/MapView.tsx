@@ -34,6 +34,8 @@ type Props = {
   selectedState: string | null;
   moveTargets: Set<string>;
   onStateClick: (id: string) => void;
+  /** 沖にいる自国の師団の印を押した（from＝出発地、to＝その沖にいる相手の州） */
+  onPickOffshore?: (from: string, to: string) => void;
   /** その州から引っぱって移動命令を出せるか（自国の師団がいる州） */
   canDragFrom?: (id: string) => boolean;
   /** 州 from を押したまま州 to まで引っぱって離した */
@@ -207,7 +209,7 @@ const CountryLabelLayer = memo(function CountryLabelLayer({ labels, view, ui }: 
   );
 });
 
-export function MapView({ view, edges, me, selectedState, moveTargets, onStateClick, onBackgroundClick, canDragFrom, onDragOrder }: Props) {
+export function MapView({ view, edges, me, selectedState, moveTargets, onStateClick, onPickOffshore, onBackgroundClick, canDragFrom, onDragOrder }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [aspect, setAspect] = useState(0.52);
@@ -474,6 +476,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   const stacks = useMemo(() => {
     const m = new Map<string, Map<CountryId, Division[]>>();
     for (const d of Object.values(view.divisions)) {
+      if (d.afloat) continue; // 沖にいる師団は、相手の州の沖に別の印で出す
       if (!m.has(d.stateId)) m.set(d.stateId, new Map());
       const byOwner = m.get(d.stateId)!;
       if (!byOwner.has(d.owner)) byOwner.set(d.owner, []);
@@ -498,6 +501,50 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     }
     return [...m.values()];
   }, [view, states]);
+
+  // 沖にいる師団（上陸戦の最中・沖で待機・帰還中）。出発地→相手の州、国ごと
+  const offshoreGroups = useMemo(() => {
+    const m = new Map<string, { from: string; to: string; owner: CountryId; count: number; back: number; fighting: boolean }>();
+    for (const d of Object.values(view.divisions)) {
+      const to = d.afloat ? (d.attacking ?? d.haltedAt) : null;
+      if (!to) continue;
+      const key = `${d.stateId}>${to}>${d.owner}`;
+      // back：帰還がどこまで進んだか（0＝相手の沖、1＝出発地）
+      const back = d.returnTotal > 0 ? 1 - d.returnLeft / d.returnTotal : 0;
+      const g = m.get(key);
+      if (g) {
+        g.count++;
+        g.back = Math.min(g.back, back);
+        g.fighting = g.fighting || !!d.attacking;
+      } else m.set(key, { from: d.stateId, to, owner: d.owner, count: 1, back, fighting: !!d.attacking });
+    }
+    return [...m.values()];
+  }, [view.divisions]);
+
+  // 陸で攻撃に失敗して、相手の州の手前で立て直している師団（州→相手の州、国ごと）
+  const haltGroups = useMemo(() => {
+    const m = new Map<string, { from: string; to: string; owner: CountryId; count: number }>();
+    for (const d of Object.values(view.divisions)) {
+      if (d.afloat || !d.haltedAt || d.moveTo || d.attacking) continue;
+      const key = `${d.stateId}>${d.haltedAt}>${d.owner}`;
+      const g = m.get(key);
+      if (g) g.count++;
+      else m.set(key, { from: d.stateId, to: d.haltedAt, owner: d.owner, count: 1 });
+    }
+    return [...m.values()];
+  }, [view.divisions]);
+
+  // 自国の師団が命令されている行き先（今いる州→行き先）
+  const goalLines = useMemo(() => {
+    const m = new Map<string, { from: string; to: string }>();
+    for (const d of Object.values(view.divisions)) {
+      if (d.owner !== me || !d.goal || d.afloat) continue;
+      const from = d.moveTo ?? d.stateId;
+      if (from === d.goal) continue;
+      m.set(`${from}>${d.goal}`, { from, to: d.goal });
+    }
+    return [...m.values()];
+  }, [view.divisions, me]);
 
   const battleStates = new Set(view.battles.map((b) => b.stateId));
   // 選んだ州から出る海上ルート・中立国をまたぐ道を強調（接している隣の州は移動先の枠で分かる）
@@ -619,6 +666,22 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
           })}
         </g>
 
+        {/* 自国の師団が向かっている行き先（遠くまで命令したとき） */}
+        <g>
+          {goalLines.map((gl) => {
+            const a = GEO.states[gl.from];
+            const b = GEO.states[gl.to];
+            // 東西の端をまたぐほうが近いときは、そちら向きに引く
+            const bx = Math.abs(b.x - a.x) > W / 2 ? b.x + (b.x < a.x ? W : -W) : b.x;
+            return (
+              <g key={`goal-${gl.from}>${gl.to}`} className="goal-line">
+                <line x1={a.x} y1={a.y} x2={bx} y2={b.y} />
+                <circle cx={bx} cy={b.y} r={6 * markScale} />
+              </g>
+            );
+          })}
+        </g>
+
         {/* 移動の矢印 */}
         <g>
           {arrows.map((a) => {
@@ -652,6 +715,51 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
               })}
             </g>
           ))}
+        </g>
+
+        {/* 攻撃に失敗して、相手の州の手前で立て直している師団 */}
+        <g>
+          {haltGroups.map((h) => {
+            const pts = line(h.from, h.to);
+            const [x, y] = pointAlong(pts, 0.42);
+            const c = view.countries[h.owner];
+            return wrapShifts(pts).map((dx) => (
+              <g key={`halt-${h.from}>${h.to}>${h.owner}@${dx}`} transform={`${dx ? `translate(${dx},0) ` : ''}translate(${x},${y}) scale(${markScale})`} className="halt-mark">
+                <title>{`${c.name} ${h.count}師団：${states[h.to].name}への攻撃に失敗し、手前で立て直し中`}</title>
+                <circle r={8} fill={c.color} />
+                <rect x={-3.4} y={-3.6} width={2.4} height={7.2} fill={c.textColor} />
+                <rect x={1} y={-3.6} width={2.4} height={7.2} fill={c.textColor} />
+              </g>
+            ));
+          })}
+        </g>
+
+        {/* 沖にいる師団（上陸戦の最中・沖で待機・帰還中） */}
+        <g>
+          {offshoreGroups.map((o) => {
+            const pts = line(o.from, o.to);
+            const [x, y] = pointAlong(pts, 0.86 * (1 - o.back));
+            const c = view.countries[o.owner];
+            const label = String(o.count);
+            const w = 11 + label.length * 7.5;
+            const mine = o.owner === me;
+            const tip = `${c.name} ${o.count}師団：${states[o.to].name}の沖${o.back > 0 ? `から${states[o.from].name}へ帰還中` : o.fighting ? 'で上陸戦' : 'で待機（上陸に失敗）'}`;
+            return wrapShifts(pts).map((dx) => (
+              <g
+                key={`off-${o.from}>${o.to}>${o.owner}@${dx}`}
+                transform={`${dx ? `translate(${dx},0) ` : ''}translate(${x},${y}) scale(${markScale})`}
+                className={`offshore-mark ${mine ? 'mine' : ''} ${selectedState === o.from && mine ? 'near' : ''}`}
+                onClick={mine && onPickOffshore ? clickGuard(() => onPickOffshore(o.from, o.to)) : undefined}
+              >
+                <title>{tip}</title>
+                <rect x={-w / 2} y={-9} width={w} height={17} rx={8.5} fill={c.color} className="offshore-rect" />
+                <text y={4} className="badge-text" fill={c.textColor}>
+                  {label}
+                </text>
+                <path d={`M${-w / 2 + 2},13 q3,-4 6,0 t6,0 t6,0`} className="offshore-wave" />
+              </g>
+            ));
+          })}
         </g>
 
         {/* 州の印（都市）・名前・師団数。拡大しても画面上ではほぼ同じ大きさ */}

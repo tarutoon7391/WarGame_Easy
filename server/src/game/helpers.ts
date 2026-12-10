@@ -90,8 +90,9 @@ export function divisionsOf(state: GameState, c: CountryId): Division[] {
   return Object.values(state.divisions).filter((d) => d.owner === c);
 }
 
+/** その州にいる師団（沖にいる師団は含めない） */
 export function divisionsIn(state: GameState, stateId: string): Division[] {
-  return Object.values(state.divisions).filter((d) => d.stateId === stateId);
+  return Object.values(state.divisions).filter((d) => d.stateId === stateId && !d.afloat);
 }
 
 export function countryName(state: GameState, c: CountryId): string {

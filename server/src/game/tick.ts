@@ -8,6 +8,7 @@ import { processEconomy, processFocus } from './economy';
 import type { TickContext } from './events';
 import { applyFocusEffects } from './focus';
 import { planFronts, runOffensives } from './fronts';
+import { advanceGoals, clearStaleHalts, updateAfloat } from './orders';
 import { activeMajors, addNews, victoryPointsOf } from './helpers';
 import { processMovement } from './movement';
 
@@ -24,9 +25,12 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   expireProposals(state);
   planFronts(state);
   runOffensives(state);
+  updateAfloat(state); // 沖で待機している師団：再上陸・帰還
+  advanceGoals(state); // 命令された行き先へ1歩進める
   processMovement(state, ctx);
   const inCombat = processCombat(state, ctx); // 占領・退却も含む
   relocateStranded(state);
+  clearStaleHalts(state);
   processEconomy(state, inCombat); // 生産・建設・人的資源・回復
   processFocus(state, (c, f) => applyFocusEffects(state, c, f));
   checkCapitulations(state, ctx);

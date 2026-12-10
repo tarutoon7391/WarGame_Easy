@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
-import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, orgRatio } from '../../lib/game';
+import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, offshoreDivisions, orgRatio } from '../../lib/game';
 import { DivCount } from '../DivCount';
 import { Icon } from '../Icon';
 import { Bar, Chip, Section, UnitCount } from '../ui';
@@ -13,10 +13,12 @@ type Props = {
   selectedState: string | null;
   selectedDivs: string[];
   setSelectedDivs: (ids: string[]) => void;
+  /** 沖にいる師団を選んでいるとき、その相手の州 */
+  offshore?: string | null;
   onCommand: (cmd: Command) => void;
 };
 
-export function StatePanel({ view, staticData, me, selectedState, selectedDivs, setSelectedDivs, onCommand }: Props) {
+export function StatePanel({ view, staticData, me, selectedState, selectedDivs, setSelectedDivs, offshore, onCommand }: Props) {
   const [frontTarget, setFrontTarget] = useState<CountryId | ''>('');
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   if (!selectedState) {
@@ -30,7 +32,8 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
   }
   const s = view.states[selectedState];
   const divs = divisionsIn(view, s.id);
-  const mine = divs.filter((d) => d.owner === me).sort((a, b) => (a.type === b.type ? (a.id < b.id ? -1 : 1) : a.type === 'tank' ? -1 : 1));
+  // 沖の師団を選んでいるときは、その師団だけを並べる
+  const mine = (offshore ? offshoreDivisions(view, me, s.id, offshore) : divs.filter((d) => d.owner === me)).sort((a, b) => (a.type === b.type ? (a.id < b.id ? -1 : 1) : a.type === 'tank' ? -1 : 1));
   const byOwner = new Map<CountryId, Division[]>();
   for (const d of divs) {
     if (d.owner === me) continue;
@@ -104,7 +107,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
       )}
 
       <Section
-        title={`自国の師団 ${mine.length}`}
+        title={offshore ? `沖の師団 ${mine.length}（${view.states[offshore]?.name ?? ''}の沖）` : `自国の師団 ${mine.length}`}
         right={
           mine.length > 0 && (
             <span className="head-actions">
@@ -136,8 +139,29 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
                 </label>
               ))}
             </div>
-            <div className="hint">選択中 {selectedDivs.length} 師団 → 隣の州をクリック、またはこの州から行き先まで引っぱる（遠くの州でもよい）</div>
-            <div className="row-buttons">
+            {offshore && (
+              <>
+                <div className="hint">海からの上陸に失敗して、沖で待機しています。少しずつ消耗するので、もう一度上陸するか帰還させてください。</div>
+                <div className="row-buttons">
+                  <button
+                    className="btn"
+                    disabled={selectedDivs.length === 0}
+                    onClick={() => onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: offshore })}
+                  >
+                    もう一度上陸
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={selectedDivs.length === 0}
+                    onClick={() => onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: s.id })}
+                  >
+                    {s.name}へ帰還
+                  </button>
+                </div>
+              </>
+            )}
+            {!offshore && <div className="hint">選択中 {selectedDivs.length} 師団 → 隣の州をクリック、またはこの州から行き先まで引っぱる（遠くの州・敵の州でもよい。敵の州は順番に攻めながら進む）</div>}
+            <div className="row-buttons" style={offshore ? { display: 'none' } : undefined}>
               <select value={frontTarget} onChange={(e) => setFrontTarget(e.target.value as CountryId)}>
                 <option value="">国境を選ぶ…</option>
                 {frontOptions.map((c) => (

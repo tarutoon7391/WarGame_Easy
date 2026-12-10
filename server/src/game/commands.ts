@@ -4,7 +4,9 @@ import type { Command, CountryId, Division, GameState } from '../../../shared/ty
 import { getFocus } from '../data';
 import { beginDeclaration, canAlly, formAlliance, leaveAlliance, proposeAlliance } from './diplomacy';
 import type { TickContext } from './events';
-import { findEdge, findPath, legDays } from './graph';
+import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
+
+export { stopDivision };
 import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
 
 /** 命令キューをまとめて処理する（tick の最初に呼ぶ） */
@@ -107,7 +109,10 @@ function ownDivisions(state: GameState, countryId: CountryId, ids: unknown): Div
   return out;
 }
 
-/** 隣の州への移動（敵の州なら攻撃）。他国の師団・隣でない州は破棄 */
+/**
+ * 移動の命令。行き先（隣でなくてもよい）を覚えさせ、着くまで進ませる。
+ * 味方の州は通り、戦争中の敵の州は攻めながら進む。道がなければ断る。
+ */
 function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): string | null {
   const target = state.states[cmd.toStateId];
   if (!target) return '移動先の州がありません';
@@ -119,48 +124,41 @@ function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): s
 
   let moved = 0;
   for (const d of divs) {
+    if (d.afloat) {
+      // 沖にいる師団：目の前の州を指せばもう一度上陸、ほかを指せば出発地へ帰ってから向かう
+      const off = d.attacking ?? d.haltedAt;
+      d.front = null;
+      d.frontStateId = null;
+      if (cmd.toStateId === off) {
+        d.goal = cmd.toStateId;
+        d.returnLeft = 0;
+        d.returnTotal = 0;
+      } else {
+        if (d.returnLeft <= 0) startReturn(state, d);
+        d.goal = cmd.toStateId === d.stateId ? null : cmd.toStateId;
+      }
+      moved++;
+      continue;
+    }
+    if (d.stateId === cmd.toStateId) {
+      // その場にとどまる（移動・攻撃の取り消し）
+      d.front = null;
+      d.frontStateId = null;
+      stopDivision(d);
+      moved++;
+      continue;
+    }
+    if (!goalPath(state, d, cmd.toStateId)) continue; // 道がない師団は動かさない
     // 手動の移動は国境の割り当てを外す
     d.front = null;
     d.frontStateId = null;
-    if (d.stateId === cmd.toStateId) {
-      // その場にとどまる（移動・攻撃の取り消し）
-      stopDivision(d);
-      moved++;
-      continue;
-    }
-    const edge = findEdge(state, d.stateId, cmd.toStateId);
-    if (edge) {
-      stopDivision(d);
-      d.moveTo = cmd.toStateId;
-      d.moveDaysTotal = legDays(d.type, edge);
-      d.moveDaysLeft = d.moveDaysTotal;
-      moved++;
-      continue;
-    }
-    // 隣でない州へは、味方の州だけを通る道で向かう（行き先だけは戦争中の敵の州でもよい）
-    const path = findPath(state, d.stateId, cmd.toStateId, d.type, (sid) => sid === cmd.toStateId || isFriendly(state, cmd.countryId, state.states[sid].owner));
-    if (!path || path.length === 0) continue;
-    const first = findEdge(state, d.stateId, path[0]);
-    if (!first) continue;
-    stopDivision(d);
-    d.moveTo = path[0];
-    d.moveDaysTotal = legDays(d.type, first);
-    d.moveDaysLeft = d.moveDaysTotal;
-    d.path = path.slice(1);
-    d.pathAttack = !friendly;
+    haltAction(d);
+    d.haltedAt = null;
+    d.goal = cmd.toStateId;
+    advanceGoal(state, d); // 今日から動き出す
     moved++;
   }
   return moved > 0 ? null : 'その州へ行ける道がありません';
-}
-
-export function stopDivision(d: Division): void {
-  d.path = [];
-  d.moveTo = null;
-  d.moveDaysLeft = 0;
-  d.moveDaysTotal = 0;
-  d.attacking = null;
-  d.attackBySea = false;
-  d.pathAttack = false;
 }
 
 function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assignFront' }>): string | null {

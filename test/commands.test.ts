@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIVISION_STATS } from '../shared/constants';
 import { applyCommand } from '../server/src/game/commands';
 import { newContext } from '../server/src/game/events';
-import { findEdge, neighbors } from '../server/src/game/graph';
+import { findEdge, legDays, neighbors } from '../server/src/game/graph';
 import { advance, clearDivisions, landBorder, quietState, spawn } from './helpers';
 
 test('他国の師団は動かせない', () => {
@@ -37,23 +36,29 @@ test('戦争していない国の州には入れない', () => {
 test('正しい移動は「移動日数」後に到着する', () => {
   const state = quietState();
   clearDivisions(state);
-  const to = neighbors(state, 'ber').find((x) => !x.edge.sea && state.states[x.id].owner === 'GER')!.id;
+  const n = neighbors(state, 'ber').find((x) => !x.edge.sea && state.states[x.id].owner === 'GER')!;
+  const to = n.id;
   const [id] = spawn(state, 'GER', 'infantry', 'ber');
-  const days = DIVISION_STATS.infantry.moveDays;
+  // 日数は距離÷速さ（端数は切り上げた日に着く）
+  const days = Math.ceil(legDays('infantry', n.edge));
+  assert.ok(days >= 2, '隣の州まで2日以上かかる地図で試す');
   advance(state, days - 1, [{ type: 'move', countryId: 'GER', divisionIds: [id], toStateId: to }]);
   assert.equal(state.divisions[id].stateId, 'ber', `${days - 1}日ではまだ着かない`);
   assert.equal(state.divisions[id].moveTo, to);
-  advance(state, 2);
-  assert.equal(state.divisions[id].stateId, to, `${days + 1}日以内には着く`);
+  advance(state, 1);
+  assert.equal(state.divisions[id].stateId, to, `${days}日目に着く`);
 });
 
 test('戦車は歩兵より速い', () => {
   const state = quietState();
   clearDivisions(state);
-  const to = neighbors(state, 'ber').find((x) => !x.edge.sea && state.states[x.id].owner === 'GER')!.id;
+  const n = neighbors(state, 'ber').find((x) => !x.edge.sea && state.states[x.id].owner === 'GER')!;
+  const to = n.id;
   const [inf] = spawn(state, 'GER', 'infantry', 'ber');
   const [tank] = spawn(state, 'GER', 'tank', 'ber');
-  advance(state, DIVISION_STATS.tank.moveDays + 1, [{ type: 'move', countryId: 'GER', divisionIds: [inf, tank], toStateId: to }]);
+  const tankDays = Math.ceil(legDays('tank', n.edge));
+  assert.ok(tankDays < Math.ceil(legDays('infantry', n.edge)));
+  advance(state, tankDays, [{ type: 'move', countryId: 'GER', divisionIds: [inf, tank], toStateId: to }]);
   assert.equal(state.divisions[tank].stateId, to);
   assert.equal(state.divisions[inf].stateId, 'ber');
 });
@@ -90,7 +95,7 @@ test('隣でない味方の州へは、味方の州を通る道で向かう', ()
   assert.equal(reason, null);
   const d = state.divisions[id];
   assert.ok(d.moveTo && d.moveTo !== far.id, '最初は途中の州へ向かう');
-  assert.equal(d.path[d.path.length - 1], far.id);
+  assert.equal(d.goal, far.id);
   advance(state, 60);
   assert.equal(state.divisions[id].stateId, far.id);
   assert.equal(state.divisions[id].moveTo, null);
@@ -114,7 +119,7 @@ test('離れた敵の州へ命令すると、味方の州を通って最後に�
   const [id] = spawn(state, 'GER', 'infantry', 'ber');
   const reason = applyCommand(state, newContext(), { type: 'move', countryId: 'GER', divisionIds: [id], toStateId: to });
   assert.equal(reason, null);
-  assert.equal(state.divisions[id].pathAttack, true);
+  assert.equal(state.divisions[id].goal, to);
   advance(state, 80);
   // 守る師団がいないので、着いたら占領している
   assert.equal(state.states[to].owner, 'GER');

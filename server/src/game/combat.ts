@@ -1,11 +1,11 @@
 // 戦闘（毎日の処理）と占領・退却
 import { BALANCE, DIVISION_STATS, TERRAIN_FACTOR } from '../../../shared/constants';
 import type { Battle, CountryId, Division, GameState } from '../../../shared/types';
-import { stopDivision } from './commands';
 import { captureState } from './diplomacy';
 import type { TickContext } from './events';
 import { neighbors } from './graph';
 import { atWar, isFriendly, maxOrg, randomRange } from './helpers';
+import { haltAction, startReturn } from './orders';
 
 export function attackPower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
@@ -29,10 +29,10 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
     if (!d.attacking) continue;
     const target = state.states[d.attacking];
     const hostileInside = Object.values(state.divisions).some(
-      (x) => x.stateId === d.attacking && atWar(state, d.owner, x.owner),
+      (x) => x.stateId === d.attacking && !x.afloat && atWar(state, d.owner, x.owner),
     );
     if (!atWar(state, d.owner, target.owner) && !hostileInside) {
-      stopDivision(d);
+      callOff(state, d);
       continue;
     }
     if (!byTarget.has(d.attacking)) byTarget.set(d.attacking, []);
@@ -45,22 +45,19 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
   for (const [stateId, allAttackers] of [...byTarget.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const target = state.states[stateId];
     const attackers = allAttackers.filter((d) => state.divisions[d.id] && d.org > 0);
-    for (const d of allAttackers) if (d.org <= 0) stopDivision(d);
+    for (const d of allAttackers) if (d.org <= 0) repulsed(d, stateId);
     if (attackers.length === 0) continue;
     const defenders = Object.values(state.divisions).filter(
-      (x) => x.stateId === stateId && attackers.some((a) => atWar(state, a.owner, x.owner)),
+      (x) => x.stateId === stateId && !x.afloat && attackers.some((a) => atWar(state, a.owner, x.owner)),
     );
     const main = mainAttacker(attackers);
 
     if (defenders.length === 0) {
       if (atWar(state, main, target.owner)) {
         captureState(state, ctx, stateId, main);
-        for (const a of attackers) {
-          stopDivision(a);
-          a.stateId = stateId;
-        }
+        for (const a of attackers) moveIn(a, stateId);
       } else {
-        for (const a of attackers) stopDivision(a);
+        for (const a of attackers) callOff(state, a);
       }
       continue;
     }
@@ -92,7 +89,7 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
     }
     const liveDef = defenders.filter((d) => state.divisions[d.id]);
     const liveAtk = attackers.filter((d) => state.divisions[d.id]);
-    for (const d of liveAtk) if (d.org <= 0) stopDivision(d); // 組織力が尽きた攻撃側は下がる
+    for (const d of liveAtk) if (d.org <= 0) repulsed(d, stateId); // 組織力が尽きた攻撃側は、手前で止まって立て直す
     const stillAttacking = liveAtk.filter((d) => d.org > 0);
 
     // ---- 防御側が全員組織力0（または全滅）なら退却・占領 ----
@@ -100,10 +97,7 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
       for (const d of liveDef) retreat(state, d, byTarget);
       const newMain = mainAttacker(stillAttacking);
       if (atWar(state, newMain, state.states[stateId].owner)) captureState(state, ctx, stateId, newMain);
-      for (const a of stillAttacking) {
-        stopDivision(a);
-        a.stateId = stateId;
-      }
+      for (const a of stillAttacking) moveIn(a, stateId);
       continue;
     }
 
@@ -141,6 +135,32 @@ function avgOrg(divs: Division[]): number {
   return divs.reduce((s, d) => s + d.org / maxOrg(d), 0) / divs.length;
 }
 
+/** 攻め落とした州へ入る（命令された行き先がまだ先なら、翌日そのまま進む） */
+function moveIn(d: Division, stateId: string): void {
+  haltAction(d);
+  d.stateId = stateId;
+  d.afloat = false;
+  d.haltedAt = null;
+}
+
+/** 攻撃が跳ね返された：元の場所へは戻らず、相手の州の手前（海からなら沖）で止まる */
+function repulsed(d: Division, target: string): void {
+  haltAction(d);
+  d.haltedAt = target;
+}
+
+/** 攻める相手ではなくなった（講和・同盟など）：攻撃をやめる。沖にいれば、味方の州なら上がり、そうでなければ帰る */
+function callOff(state: GameState, d: Division): void {
+  const target = d.attacking;
+  if (d.afloat && target) {
+    if (isFriendly(state, d.owner, state.states[target].owner)) moveIn(d, target);
+    else startReturn(state, d);
+    return;
+  }
+  haltAction(d);
+  d.haltedAt = null;
+}
+
 /** 隣の味方の州へ退却する。行き先がなければ全滅 */
 function retreat(state: GameState, d: Division, battleTargets: Map<string, Division[]>): void {
   const options = neighbors(state, d.stateId)
@@ -157,7 +177,9 @@ function retreat(state: GameState, d: Division, battleTargets: Map<string, Divis
     delete state.divisions[d.id];
     return;
   }
-  stopDivision(d);
+  haltAction(d);
+  d.goal = null;
+  d.haltedAt = null;
   d.stateId = options[0].id;
   d.org = 0;
 }

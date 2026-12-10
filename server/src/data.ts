@@ -1,6 +1,7 @@
 // server/data/*.json を読み込む
 import fs from 'node:fs';
 import path from 'node:path';
+import { MAP_WIDTH } from '../../shared/constants';
 import type { CountryId, DivisionType, Edge, Focus, State } from '../../shared/types';
 
 export type CountryData = {
@@ -45,6 +46,16 @@ export function loadGameData(): GameData {
   const cj = read('countries.json') as { countries: CountryData[]; wars?: [CountryId, CountryId][] };
   const countries = cj.countries;
   const focuses = (read('focuses.json') as { focuses: Focus[] }).focuses;
+  // 陸路の長さ（州の中心どうしの距離）。移動日数はこれを師団の速さで割って決める
+  const pos = new Map(map.states.map((s) => [s.id, s]));
+  for (const e of map.edges) {
+    if (e.sea) continue;
+    const a = pos.get(e.a);
+    const b = pos.get(e.b);
+    if (!a || !b) continue;
+    const dx = Math.abs(a.x - b.x);
+    e.dist = Math.round(Math.hypot(Math.min(dx, MAP_WIDTH - dx), a.y - b.y) * 10) / 10;
+  }
   cache = { states: map.states, edges: map.edges, countries, focuses, wars: cj.wars ?? [] };
   return cache;
 }

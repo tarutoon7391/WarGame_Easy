@@ -4,11 +4,12 @@ import { DIVISION_STATS } from '../../../shared/constants';
 import type { Division, GameState } from '../../../shared/types';
 import { captureState } from './diplomacy';
 import type { TickContext } from './events';
-import { startLeg } from './fronts';
 import { findEdge } from './graph';
 import { atWar, isFriendly, random } from './helpers';
+import { advanceGoal, isDefended, processReturns, startLeg } from './orders';
 
 export function processMovement(state: GameState, ctx: TickContext): void {
+  processReturns(state);
   const moving = Object.values(state.divisions)
     .filter((d) => d.moveTo && !d.attacking)
     .sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -18,48 +19,60 @@ export function processMovement(state: GameState, ctx: TickContext): void {
   resolveHeadOnClashes(state);
 
   for (const d of moving) {
-    if (!state.divisions[d.id] || !d.moveTo || d.attacking) continue;
-    if (d.moveDaysLeft > 0) continue;
-    const destId = d.moveTo;
-    const dest = state.states[destId];
-    const edge = findEdge(state, d.stateId, destId);
-    if (!edge) {
-      d.moveTo = null;
-      d.path = [];
-      continue;
+    // 近い州どうしは1日かからないので、余った分は次の区間に繰り越す（1日に何区間か進むこともある）
+    for (let hops = 0; hops < 8; hops++) {
+      if (!state.divisions[d.id] || !d.moveTo || d.attacking || d.moveDaysLeft > 1e-9) break;
+      const carry = d.moveDaysLeft;
+      arrive(state, ctx, d);
+      if (d.moveTo) d.moveDaysLeft += carry;
     }
-    if (isFriendly(state, d.owner, dest.owner)) {
-      d.stateId = destId;
-      d.moveTo = null;
-      d.moveDaysLeft = 0;
-      if (d.path.length) {
-        const next = d.path.shift()!;
-        const nextOwner = state.states[next].owner;
-        // 途中で敵地になった州へは自動で入らない。手動の移動で、道の最後が戦争中の敵の州のときだけ攻め込む
-        const attackEnd = !!d.pathAttack && d.path.length === 0 && atWar(state, d.owner, nextOwner);
-        if (isFriendly(state, d.owner, nextOwner) || attackEnd) startLeg(state, d, next);
-        else d.path = [];
-        if (d.path.length === 0) d.pathAttack = false;
-      }
-      continue;
+  }
+}
+
+/** 向かっていた州に着いた：味方の州なら入る／守る敵がいれば戦闘開始／いなければ占領 */
+function arrive(state: GameState, ctx: TickContext, d: Division): void {
+  const destId = d.moveTo!;
+  const dest = state.states[destId];
+  const edge = findEdge(state, d.stateId, destId);
+  if (!edge) {
+    d.moveTo = null;
+    d.path = [];
+    return;
+  }
+  if (isFriendly(state, d.owner, dest.owner)) {
+    d.stateId = destId;
+    d.moveTo = null;
+    d.moveDaysLeft = 0;
+    if (d.path.length) {
+      // 戦線の自動移動：途中で敵地になった州へは入らない
+      const next = d.path.shift()!;
+      if (isFriendly(state, d.owner, state.states[next].owner)) startLeg(state, d, next);
+      else d.path = [];
+    } else {
+      advanceGoal(state, d);
     }
-    if (!atWar(state, d.owner, dest.owner)) {
-      // 戦争が終わった・相手が変わった
-      d.moveTo = null;
-      d.path = [];
-      continue;
-    }
-    const defenders = Object.values(state.divisions).some((x) => x.stateId === destId && atWar(state, d.owner, x.owner));
+    return;
+  }
+  if (!atWar(state, d.owner, dest.owner)) {
+    // 戦争が終わった・相手が変わった
     d.moveTo = null;
     d.moveDaysLeft = 0;
     d.path = [];
-    if (defenders) {
-      d.attacking = destId;
-      d.attackBySea = edge.sea;
-    } else {
-      captureState(state, ctx, destId, d.owner);
-      d.stateId = destId;
-    }
+    return;
+  }
+  d.moveTo = null;
+  d.moveDaysLeft = 0;
+  d.path = [];
+  if (isDefended(state, destId, d.owner)) {
+    d.attacking = destId;
+    d.attackBySea = edge.sea;
+    // 海を渡っての上陸戦：決着がつくまで沖にいる（出発地の守りには加わらない）
+    if (edge.sea) d.afloat = true;
+  } else {
+    captureState(state, ctx, destId, d.owner);
+    d.stateId = destId;
+    d.haltedAt = null;
+    advanceGoal(state, d);
   }
 }
 
@@ -82,6 +95,7 @@ export function resolveHeadOnClashes(state: GameState): void {
   const byEdge = new Map<string, { a: string; b: string; ab: Mover[]; ba: Mover[] }>();
   const divisions = Object.values(state.divisions).sort((x, y) => (x.id < y.id ? -1 : 1));
   for (const d of divisions) {
+    if (d.afloat && !d.attacking) continue;
     const adv = advance(state, d);
     if (!adv) continue;
     const [a, b] = d.stateId < adv.to ? [d.stateId, adv.to] : [adv.to, d.stateId];
@@ -127,6 +141,8 @@ export function resolveHeadOnClashes(state: GameState): void {
       d.path = [];
       d.attacking = null;
       d.attackBySea = false;
+      d.goal = null; // 押し戻されたら、命令された進軍はそこで終わり
+      d.haltedAt = null;
     }
   }
 }

@@ -16,15 +16,20 @@ export type DivisionStats = {
   attack: number;
   defense: number;
   maxOrg: number;
-  moveDays: number; // 1州あたりの移動日数
+  /** 陸の速さ（地図の単位／日）。州の中心どうしの距離をこれで割ると移動日数になる */
+  speed: number;
+  moveDays: number; // 海上ルートの基準日数（× SEA_MOVE_MULT × ルートの長さ）
   cost: number; // 生産コスト
   manpower: number; // 必要な人的資源
 };
 
 export const DIVISION_STATS: Record<DivisionType, DivisionStats> = {
-  infantry: { name: '歩兵', attack: 10, defense: 15, maxOrg: 40, moveDays: 5, cost: 100, manpower: 10000 },
-  tank: { name: '戦車', attack: 25, defense: 10, maxOrg: 30, moveDays: 3, cost: 300, manpower: 5000 },
+  infantry: { name: '歩兵', attack: 10, defense: 15, maxOrg: 40, speed: 16, moveDays: 5, cost: 100, manpower: 10000 },
+  tank: { name: '戦車', attack: 25, defense: 10, maxOrg: 30, speed: 27, moveDays: 3, cost: 300, manpower: 5000 },
 };
+
+/** 地図の横幅（地図の単位。scripts/geo/places.ts の MAP_WIDTH と同じ）。東西の端はつながっている */
+export const MAP_WIDTH = 6800;
 
 export const FACTORY_COST = 500; // 民需工場・軍需工場の建設コスト
 
@@ -42,6 +47,16 @@ export const BALANCE = {
   SEA_ATTACK_FACTOR: 0.5,
   /** 海上ルートの移動日数倍率 */
   SEA_MOVE_MULT: 2,
+  /** 陸の1区間の最短日数（とても近い州どうしでもこれだけはかかる） */
+  MIN_LEG_DAYS: 0.5,
+  /** 道を探すとき、戦争中の敵の州はこの倍の日数がかかるものとして数える（なるべく味方の州を通る） */
+  HOSTILE_PATH_COST: 3,
+  /** 沖で待機している師団が1日に失う strength（いつまでも居座れない） */
+  AFLOAT_ATTRITION: 1.5,
+  /** 沖で待機している間の組織力回復の倍率 */
+  AFLOAT_ORG_FACTOR: 0.5,
+  /** 沖の師団は strength がこれを下回ると自動で帰還する */
+  AFLOAT_RETURN_STRENGTH: 35,
   /** 組織力0の防御側の防御力倍率 */
   ORGLESS_DEFENSE_FACTOR: 0.5,
   /** 戦闘していない日の組織力回復 */

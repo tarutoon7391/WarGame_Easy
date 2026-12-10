@@ -106,6 +106,15 @@ export function processEconomy(state: GameState, inCombat: Set<string>): void {
 function reinforce(state: GameState, inCombat: Set<string>): void {
   for (const d of Object.values(state.divisions)) {
     if (inCombat.has(d.id)) continue;
+    if (d.afloat) {
+      // 沖で待機中：立て直しは遅く、少しずつ消耗する（帰還中は消耗しない）
+      d.org = Math.min(maxOrg(d), d.org + BALANCE.ORG_RECOVERY * BALANCE.AFLOAT_ORG_FACTOR);
+      if (d.returnLeft <= 0) {
+        d.strength -= BALANCE.AFLOAT_ATTRITION;
+        if (d.strength <= 0) delete state.divisions[d.id];
+      }
+      continue;
+    }
     d.org = Math.min(maxOrg(d), d.org + BALANCE.ORG_RECOVERY);
     if (d.strength < 100 && isFriendly(state, d.owner, state.states[d.stateId].owner)) {
       const country = state.countries[d.owner];

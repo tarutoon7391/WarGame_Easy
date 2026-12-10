@@ -24,6 +24,8 @@ type Props = {
   me: CountryId;
   selectedState: string | null;
   selectedDivs: string[];
+  /** 沖にいる師団を選んでいるとき、その相手の州 */
+  offshore: string | null;
   setSelectedDivs: (ids: string[]) => void;
   onCommand: (cmd: Command) => void;
 };

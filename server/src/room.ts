@@ -7,6 +7,7 @@ import { GeneralStaff } from './ai/staff';
 import { processCommands } from './game/commands';
 import { newContext, type RejectedCommand, type TickContext } from './game/events';
 import { addNews } from './game/helpers';
+import { applyDevScenario } from './devScenario';
 import { createInitialState } from './game/state';
 import { runDay } from './game/tick';
 
@@ -36,6 +37,7 @@ export class Room {
   constructor(private readonly opts: RoomOptions) {
     this.id = opts.id;
     this.state = createInitialState({ roomId: opts.id, humanCountries: opts.humanCountries, seed: opts.seed });
+    if (process.env.WG_SCENARIO) applyDevScenario(this.state, process.env.WG_SCENARIO);
     this.staff = new GeneralStaff(() => this.state, opts.llm);
   }
 

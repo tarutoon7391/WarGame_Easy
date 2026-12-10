@@ -5,7 +5,7 @@ import { canAlly } from '../game/diplomacy';
 import { pickFactoryState } from '../game/commands';
 import { availableFocuses } from '../game/focus';
 import { borderMap } from '../game/fronts';
-import { distancesFrom, findPath } from '../game/graph';
+import { distancesFrom } from '../game/graph';
 import { atWar, enemiesOf, factoryTotals, isFriendly, maxOrg, sameFaction } from '../game/helpers';
 import { neighbors } from '../game/graph';
 import { PERSONALITIES } from './personalities';
@@ -29,6 +29,7 @@ export function buildAiIndex(state: GameState): AiIndex {
     const o = byOwner.get(d.owner);
     if (o) o.push(d);
     else byOwner.set(d.owner, [d]);
+    if (d.afloat) continue; // 沖にいる師団は、出発した州にはいない
     const s = byState.get(d.stateId);
     if (s) s.push(d);
     else byState.set(d.stateId, [d]);
@@ -206,7 +207,7 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
   const friendlyPass = (sid: string) => isFriendly(state, id, state.states[sid].owner);
   const capDist = distancesFrom(state, c.capital, 'infantry', friendlyPass);
   const candidates = divs
-    .filter((d) => !d.attacking)
+    .filter((d) => !d.attacking && !d.afloat)
     .sort(
       (a, b) =>
         (capDist.get(a.stateId) ?? Infinity) - (capDist.get(b.stateId) ?? Infinity) ||
@@ -215,25 +216,20 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
     );
   const garrison = new Set(candidates.slice(0, garrisonSize).map((d) => d.id));
   const unassign: string[] = [];
-  const hops = new Map<string, string[]>();
+  const stay: string[] = [];
+  const recall: string[] = [];
   for (const d of divs) {
     if (!garrison.has(d.id)) continue;
     if (d.stateId === c.capital) {
       if (d.front) unassign.push(d.id);
-      if (d.moveTo) {
-        if (!hops.has(c.capital)) hops.set(c.capital, []);
-        hops.get(c.capital)!.push(d.id); // その場にとどまる
-      }
-    } else if (d.front || !d.moveTo) {
-      const path = findPath(state, d.stateId, c.capital, d.type, friendlyPass);
-      if (path && path.length) {
-        if (!hops.has(path[0])) hops.set(path[0], []);
-        hops.get(path[0])!.push(d.id);
-      }
+      if (d.moveTo || d.goal) stay.push(d.id); // その場にとどまる
+    } else if (d.goal !== c.capital && capDist.has(d.stateId)) {
+      recall.push(d.id); // 首都へ向かわせる（途中の州は自動で通る）
     }
   }
   if (unassign.length) cmds.push({ type: 'assignFront', countryId: id, divisionIds: unassign, targetCountryId: id });
-  for (const [to, ids] of hops) cmds.push({ type: 'move', countryId: id, divisionIds: ids, toStateId: to });
+  if (stay.length) cmds.push({ type: 'move', countryId: id, divisionIds: stay, toStateId: c.capital });
+  if (recall.length) cmds.push({ type: 'move', countryId: id, divisionIds: recall, toStateId: c.capital });
 
   if (fronts.size === 0) return;
   const assignable = divs.filter((d) => !garrison.has(d.id));

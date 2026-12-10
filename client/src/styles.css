@@ -1340,6 +1340,66 @@ select {
 .title-menu .btn {
   width: 100%;
 }
+/* 題名の画面：主要7か国の色の帯（上に国旗、下に国の形）と、まん中の黒い板 */
+.start {
+  position: relative;
+}
+.title-bands {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.title-band {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6vh 0 5vh;
+}
+.title-band .flag {
+  width: min(108px, 64%);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border: 2px solid #12161c;
+  border-radius: 0;
+}
+.silhouette {
+  width: 82%;
+  max-width: 150px;
+  max-height: 14vh;
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.start-inner.title-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: min(620px, 92vw);
+  padding: 40px 24px;
+  gap: 22px;
+  background: #12161c;
+  border: 3px solid #f2f4f7;
+}
+.title-panel .title-menu {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: auto;
+}
+.title-panel .title-menu .btn {
+  width: auto;
+}
+@media (max-height: 560px) {
+  .silhouette {
+    display: none;
+  }
+  .start-inner.title-panel {
+    padding: 14px 20px;
+  }
+}
 .screen-head {
   text-align: center;
 }

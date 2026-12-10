@@ -42,6 +42,16 @@ export function GameScreen(props: Props) {
   const [dismissedEnd, setDismissedEnd] = useState<string | null>(null);
   // スマホ（指で操作する小さい画面）は横向き専用の画面にする
   const { phone, portrait } = usePhone();
+  // スマホ：2本指でページそのものが拡大されないようにする（iOS の Safari・ホーム画面に追加したとき）
+  useEffect(() => {
+    if (!phone) return;
+    const prevent = (e: Event) => e.preventDefault();
+    const names = ['gesturestart', 'gesturechange', 'gestureend'];
+    for (const n of names) document.addEventListener(n, prevent, { passive: false });
+    return () => {
+      for (const n of names) document.removeEventListener(n, prevent);
+    };
+  }, [phone]);
 
   // 消えた師団・別の州へ行った師団は選択から外す
   useEffect(() => {
@@ -178,7 +188,9 @@ export function GameScreen(props: Props) {
       {menu && (
         <div className="modal-back" onClick={() => setMenu(false)}>
           <div className="modal small" onClick={(e) => e.stopPropagation()}>
-            <div className="menu-title">メニュー</div>
+            <div className="menu-title">
+              メニュー<span className="menu-build">更新 {__BUILD__}</span>
+            </div>
             <div className="menu-list">
               <button className="btn" onClick={() => setMenu(false)}>
                 ゲームに戻る

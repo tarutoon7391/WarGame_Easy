@@ -2154,3 +2154,15 @@ html,
 body {
   overscroll-behavior: none;
 }
+
+.menu-build {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+/* iOS：長押しのメニューや文字の選択が出ないようにする */
+.game.phone {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}

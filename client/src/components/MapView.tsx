@@ -295,6 +295,9 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     const [p, q] = [...pointers.current.values()];
     return Math.hypot(p.x - q.x, p.y - q.y);
   };
+  // 「地図から出た」（pointerleave）ではドラッグを終わらせない。iOS の Safari は、指を動かし始めて
+  // 地図全体で指を受け取るように切り替えた瞬間にこの合図を出すので、ドラッグがすぐ止まってしまう。
+  // 指を離した・取り消された（pointerup / pointercancel）ときだけ終わらせる
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // 最初の指なら前の記録を消す（離した合図を取りこぼしても、指1本をピンチと間違えないように）
@@ -339,6 +342,11 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     }
     const d = drag.current;
     if (!d) return;
+    // マウス：地図の外でボタンを離して戻ってきたときは、ドラッグを終わらせる
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      onPointerUp(e);
+      return;
+    }
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
@@ -458,7 +466,6 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerLeave={onPointerUp}
         onPointerCancel={onPointerUp}
       >
         <defs>

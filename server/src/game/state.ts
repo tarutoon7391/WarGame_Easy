@@ -22,6 +22,8 @@ export function createInitialState(opts: {
   seed?: number;
   /** IF世界線を使う（AIの主要国が史実と違う道を選ぶことがある） */
   ifRoutes?: boolean;
+  /** 道をくじで決めずに指定する国（国 → 道のID か 'historical'） */
+  fixedRoutes?: Record<CountryId, string>;
 }): GameState {
   const data = loadGameData();
   const states: Record<string, State> = {};
@@ -91,7 +93,7 @@ export function createInitialState(opts: {
     history: [],
   };
   state.supplyBases = computeSupplyBases(state);
-  rollRoutes(state);
+  rollRoutes(state, opts.fixedRoutes);
 
   for (const c of data.countries) {
     for (const d of c.divisions) {

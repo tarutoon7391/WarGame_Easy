@@ -1464,6 +1464,32 @@ select {
 .start-bottom .start-actions {
   flex: none;
 }
+/* 「自分で決める」：国ごとの道（国のカードと同じ並び） */
+.route-picks {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.route-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+.route-pick-name {
+  font-size: 11px;
+  color: var(--muted);
+}
+.route-pick select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+}
+.route-pick.mine select {
+  opacity: 0.5;
+}
 /* IF世界線／史実モードの切り替え（開始前の画面） */
 .wl-toggle {
   display: flex;
@@ -2548,6 +2574,13 @@ input:focus {
   }
   .screen-head h2 {
     font-size: 20px;
+  }
+  /* 国のカードの真下に並ぶので、国名は省く */
+  .route-pick-name {
+    display: none;
+  }
+  .start-inner:has(.route-picks) {
+    gap: 8px;
   }
 }
 

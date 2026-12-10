@@ -261,6 +261,9 @@ export type StaticData = {
   speedOptions: number[];
 };
 
+/** IF世界線の道（名前の一覧。開始前に「自分で決める」ときに使う） */
+export type RouteInfo = { id: string; country: CountryId; name: string; summary: string };
+
 export type CountryMeta = {
   id: CountryId;
   name: string;
@@ -296,7 +299,7 @@ export type MatchView = {
 
 // ---- Socket.io イベント ----
 export type ServerToClient = {
-  welcome: (data: { countries: CountryMeta[]; llmMode: 'llm' | 'mock' }) => void;
+  welcome: (data: { countries: CountryMeta[]; llmMode: 'llm' | 'mock'; routes: RouteInfo[] }) => void;
   /** ルームに入った（作った・参加した・戻った）。token は再接続用にブラウザへ保存する */
   session: (data: { code: string; token: string; playerId: string }) => void;
   /** ルームの参加者・国の割り当て・接続状態が変わった */
@@ -313,7 +316,7 @@ export type ServerToClient = {
 
 export type ClientToServer = {
   /** 1人で遊ぶ：自分だけのルームを作ってすぐ始める */
-  startGame: (data: { countryId: CountryId; name?: string; ifRoutes?: boolean }) => void;
+  startGame: (data: { countryId: CountryId; name?: string; ifRoutes?: boolean; routes?: Record<CountryId, string> }) => void;
   createMatch: (data: { name: string }) => void;
   joinMatch: (data: { code: string; name: string }) => void;
   /** null で選択を外す */

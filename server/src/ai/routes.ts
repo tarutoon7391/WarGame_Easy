@@ -403,11 +403,34 @@ export function routeById(id: string): Route | undefined {
   return BY_ID.get(id);
 }
 
-/** ゲーム開始時：主要国ごとに道をくじで決める（ゲームの乱数を使うので、同じ種なら同じ世界線） */
-export function rollRoutes(state: GameState): void {
+/** 開始前の画面に見せる道の一覧 */
+export function routeList(): { id: string; country: CountryId; name: string; summary: string }[] {
+  return ROUTES.map((r) => ({ id: r.id, country: r.country, name: r.name, summary: r.directive }));
+}
+
+/** 「自分で決める」で送られてきた指定のうち、正しいものだけを残す（'historical' かその国の道） */
+export function sanitizeFixedRoutes(raw: unknown): Record<CountryId, string> {
+  const out: Record<CountryId, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of MAJOR_IDS) {
+    const v = (raw as Record<string, unknown>)[id];
+    if (v === HISTORICAL || (typeof v === 'string' && BY_ID.get(v)?.country === id)) out[id] = v;
+  }
+  return out;
+}
+
+/**
+ * ゲーム開始時：主要国ごとに道をくじで決める（ゲームの乱数を使うので、同じ種なら同じ世界線）。
+ * fixed で指定された国は、くじを引かずにその道にする
+ */
+export function rollRoutes(state: GameState, fixed: Record<CountryId, string> = {}): void {
   for (const id of MAJOR_IDS) {
     state.routes[id] = HISTORICAL;
     if (!state.ifRoutes) continue;
+    if (fixed[id]) {
+      state.routes[id] = fixed[id];
+      continue;
+    }
     const options = ROUTES.filter((r) => r.country === id);
     const total = HISTORICAL_WEIGHT[id] + options.reduce((s, r) => s + r.weight, 0);
     let roll = random(state) * total - HISTORICAL_WEIGHT[id];

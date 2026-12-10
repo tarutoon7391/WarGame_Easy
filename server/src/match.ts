@@ -44,6 +44,8 @@ export class Match {
   room: Room | null = null;
   /** IF世界線を使うか（ホストがロビーで決める。最初はON） */
   ifRoutes = true;
+  /** 1人用の「自分で決める」で指定された道（国 → 道のID か 'historical'） */
+  fixedRoutes: Record<CountryId, string> = {};
   readonly createdAt = Date.now();
 
   constructor(code: string) {

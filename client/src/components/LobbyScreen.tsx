@@ -101,7 +101,7 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
         })}
       </div>
 
-      <WorldlineToggle value={match.ifRoutes} onChange={isHost ? onOption : undefined} disabled={!isHost} />
+      <WorldlineToggle mode={match.ifRoutes ? 'if' : 'history'} onChange={isHost ? (m) => onOption(m === 'if') : undefined} disabled={!isHost} />
       <div className="lobby-status">{status}</div>
 
       <div className="start-actions">

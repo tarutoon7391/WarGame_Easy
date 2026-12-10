@@ -32,6 +32,24 @@ export function Breaking({ view, me }: { view: GameView; me: CountryId }) {
     if (big.length) setQueue((q) => [...q, ...big].slice(-4));
   }, [view.news, view, me]);
 
+  // 警告：戦争中（または宣戦を通告された）なのに、首都に自国の師団が1つもいない。取られるとその場で降伏なので、なった時に1度知らせる
+  const mine = view.countries[me];
+  const threatened = view.wars.some((w) => w.a === me || w.b === me) || view.declarations.some((d) => d.to === me);
+  const capitalEmpty =
+    threatened && !mine.capitulated && !view.gameOver && !Object.values(view.divisions).some((d) => d.owner === me && d.stateId === mine.capital && !d.afloat);
+  const warned = useRef(false);
+  useEffect(() => {
+    if (!capitalEmpty) {
+      warned.current = false;
+      return;
+    }
+    if (warned.current) return;
+    warned.current = true;
+    const text = `首都${view.states[mine.capital].name}に守備隊がいません。取られると降伏です。`;
+    setQueue((q) => [{ id: -Date.now(), day: view.day, kind: 'info', text, countries: [me] } as NewsItem, ...q].slice(0, 4));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [capitalEmpty]);
+
   const current = queue[0];
   useEffect(() => {
     if (!current) return;
@@ -40,7 +58,7 @@ export function Breaking({ view, me }: { view: GameView; me: CountryId }) {
   }, [current]);
 
   if (!current) return null;
-  const label = current.kind === 'worldline' ? '世界線' : current.kind === 'game' ? '終戦' : '速報';
+  const label = current.kind === 'worldline' ? '世界線' : current.kind === 'game' ? '終戦' : current.kind === 'info' ? '警告' : '速報';
   return (
     <div className={`breaking k-${current.kind}`} key={current.id} onClick={() => setQueue((q) => q.slice(1))}>
       <span className="breaking-label">{label}</span>

@@ -9,6 +9,7 @@ import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } 
 import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
 import { loadGameData } from './data';
 import { isMajorId } from './game/helpers';
+import { routeList, sanitizeFixedRoutes } from './ai/routes';
 import { buildStaticData, buildView } from './game/view';
 import { Match, newCode, normalizeCode, type Player } from './match';
 import { Room } from './room';
@@ -105,6 +106,7 @@ function makeRoom(match: Match, humanCountries: CountryId[]): Room {
     id: match.code,
     humanCountries,
     ifRoutes: match.ifRoutes,
+    fixedRoutes: match.fixedRoutes,
     llm: llmStats.disabled ? null : llm,
     msPerDayOverride: process.env.MS_PER_DAY ? Number(process.env.MS_PER_DAY) : undefined,
     onUpdate: broadcastState,
@@ -221,7 +223,7 @@ setInterval(() => {
 }, 15 * 1000).unref();
 
 io.on('connection', (socket: GameSocket) => {
-  socket.emit('welcome', { countries: countryMeta(), llmMode: llm && !llmStats.disabled ? 'llm' : 'mock' });
+  socket.emit('welcome', { countries: countryMeta(), llmMode: llm && !llmStats.disabled ? 'llm' : 'mock', routes: routeList() });
 
   // 1人で遊ぶ：自分だけのルームを作ってすぐ始める
   socket.on('startGame', (data) => {
@@ -232,6 +234,7 @@ io.on('connection', (socket: GameSocket) => {
     if (typeof player === 'string') return notice(socket, player);
     match.pick(player.id, data.countryId);
     match.ifRoutes = data.ifRoutes !== false;
+    match.fixedRoutes = match.ifRoutes ? sanitizeFixedRoutes(data.routes) : {};
     match.start(player.id, (humans) => makeRoom(match, humans));
     attach(socket, match, player);
   });

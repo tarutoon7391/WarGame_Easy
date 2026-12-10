@@ -17,6 +17,8 @@ export type RoomOptions = {
   seed?: number;
   /** IF世界線を使う */
   ifRoutes?: boolean;
+  /** 道をくじで決めずに指定する国 */
+  fixedRoutes?: Record<CountryId, string>;
   llm: LlmConfig | null;
   /** テスト用：1日のミリ秒を固定する */
   msPerDayOverride?: number;
@@ -38,7 +40,7 @@ export class Room {
 
   constructor(private readonly opts: RoomOptions) {
     this.id = opts.id;
-    this.state = createInitialState({ roomId: opts.id, humanCountries: opts.humanCountries, seed: opts.seed, ifRoutes: opts.ifRoutes });
+    this.state = createInitialState({ roomId: opts.id, humanCountries: opts.humanCountries, seed: opts.seed, ifRoutes: opts.ifRoutes, fixedRoutes: opts.fixedRoutes });
     if (process.env.WG_SCENARIO) applyDevScenario(this.state, process.env.WG_SCENARIO);
     this.staff = new GeneralStaff(() => this.state, opts.llm);
   }

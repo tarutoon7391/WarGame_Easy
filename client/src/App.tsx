@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Command, CountryId, CountryMeta, GameView, MatchView, StaticData } from '../../shared/types';
+import type { Command, CountryId, CountryMeta, GameView, MatchView, RouteInfo, StaticData } from '../../shared/types';
 import { GameScreen } from './components/GameScreen';
 import { HelpDialog } from './components/HelpDialog';
 import { LobbyScreen } from './components/LobbyScreen';
@@ -28,6 +28,7 @@ export function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [countries, setCountries] = useState<CountryMeta[]>([]);
   const [llmMode, setLlmMode] = useState<'llm' | 'mock'>('mock');
+  const [routeList, setRouteList] = useState<RouteInfo[]>([]);
   const [initialCode] = useState(codeFromUrl);
   const [menu, setMenu] = useState<Menu>(initialCode ? 'online' : 'title');
   const [help, setHelp] = useState(false);
@@ -79,6 +80,7 @@ export function App() {
     socket.on('welcome', (data) => {
       setCountries(data.countries);
       setLlmMode(data.llmMode);
+      setRouteList(data.routes ?? []);
     });
     socket.on('session', (data) => {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ code: data.code, token: data.token }));
@@ -114,10 +116,10 @@ export function App() {
     };
   }, [pushToast, resetToTitle]);
 
-  const startSolo = (countryId: CountryId, ifRoutes: boolean) => {
+  const startSolo = (countryId: CountryId, ifRoutes: boolean, routes?: Record<CountryId, string>) => {
     setBusy(true);
     setView(null);
-    socket.emit('startGame', { countryId, name, ifRoutes });
+    socket.emit('startGame', { countryId, name, ifRoutes, routes });
   };
 
   const leave = (back: Menu = 'title') => {
@@ -188,7 +190,7 @@ export function App() {
           />
         )}
         {menu === 'solo' && (
-          <SoloScreen countries={countries} connected={connected} busy={busy} onStart={startSolo} onBack={() => setMenu('title')} />
+          <SoloScreen countries={countries} routes={routeList} connected={connected} busy={busy} onStart={startSolo} onBack={() => setMenu('title')} />
         )}
         {menu === 'online' && (
           <OnlineScreen

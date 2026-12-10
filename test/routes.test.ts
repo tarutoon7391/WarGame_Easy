@@ -126,3 +126,19 @@ test('IF世界線で最後まで動く（ロビーの設定がゲームに伝わ
   room.runDays(400);
   assert.ok(room.state.day >= 400 || room.state.gameOver);
 });
+
+test('道を自分で決める：指定した国はくじを引かず、その道になる。おかしな指定は捨てる', async () => {
+  const { sanitizeFixedRoutes } = await import('../server/src/ai/routes');
+  const fixed = sanitizeFixedRoutes({ GER: 'ger_soviet_pact', JAP: 'jap_south', ENG: 'historical', FRA: 'ger_west_first', ITA: 42, XXX: 'x' });
+  assert.deepEqual(fixed, { GER: 'ger_soviet_pact', JAP: 'jap_south', ENG: 'historical' }, '他国の道・変な値は捨てる');
+  assert.deepEqual(sanitizeFixedRoutes(null), {});
+  for (let seed = 1; seed <= 5; seed++) {
+    const state = createInitialState({ roomId: 't', humanCountries: ['USA'], seed, ifRoutes: true, fixedRoutes: fixed });
+    assert.equal(state.routes.GER, 'ger_soviet_pact');
+    assert.equal(state.routes.JAP, 'jap_south');
+    assert.equal(state.routes.ENG, HISTORICAL);
+  }
+  // 史実モードでは指定があっても全員が史実
+  const plain = createInitialState({ roomId: 't', humanCountries: [], seed: 1, ifRoutes: false, fixedRoutes: fixed });
+  assert.equal(plain.routes.GER, HISTORICAL);
+});

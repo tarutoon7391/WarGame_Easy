@@ -24,6 +24,8 @@ const H = GEO.height;
 /** この横幅で表示しているとき、印や文字が基準の大きさになる */
 const BASE_VIEW_W = 1250;
 const MIN_VIEW_W = 280;
+/** 師団のいる州をこの時間押してから引っぱると、選んでいなくても移動命令になる */
+const LONG_PRESS_MS = 250;
 
 type Props = {
   view: GameView;
@@ -32,6 +34,10 @@ type Props = {
   selectedState: string | null;
   moveTargets: Set<string>;
   onStateClick: (id: string) => void;
+  /** その州から引っぱって移動命令を出せるか（自国の師団がいる州） */
+  canDragFrom?: (id: string) => boolean;
+  /** 州 from を押したまま州 to まで引っぱって離した */
+  onDragOrder?: (from: string, to: string) => void;
   onBackgroundClick: () => void;
 };
 
@@ -201,7 +207,7 @@ const CountryLabelLayer = memo(function CountryLabelLayer({ labels, view, ui }: 
   );
 });
 
-export function MapView({ view, edges, me, selectedState, moveTargets, onStateClick, onBackgroundClick }: Props) {
+export function MapView({ view, edges, me, selectedState, moveTargets, onStateClick, onBackgroundClick, canDragFrom, onDragOrder }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [aspect, setAspect] = useState(0.52);
@@ -214,6 +220,26 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   // 指2本での拡大縮小（ピンチ）用：今触れている指の位置と、前回の指の間隔
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
+  // 引っぱって移動命令：押し始めた州と時刻、引っぱっている最中の出発州と今指している州
+  const down = useRef<{ state: string | null; t: number }>({ state: null, t: 0 });
+  const order = useRef<{ from: string; over: string | null } | null>(null);
+  const arrowRef = useRef<SVGLineElement>(null);
+  const overRef = useRef<SVGPathElement>(null);
+  const stateAt = (el: Element | null) => el?.closest('[data-state]')?.getAttribute('data-state') ?? null;
+  /** 画面のその位置にある州。上に重なっているパネルや表示は無視する（引っぱっている最中用） */
+  const stateUnder = (x: number, y: number) => {
+    for (const el of document.elementsFromPoint(x, y)) {
+      const id = stateAt(el);
+      if (id) return id;
+    }
+    return null;
+  };
+  const endOrder = () => {
+    order.current = null;
+    document.documentElement.classList.remove('order-drag');
+    arrowRef.current?.setAttribute('display', 'none');
+    overRef.current?.setAttribute('display', 'none');
+  };
   // 指やマウスで動かしている間の表示範囲。動かすたびに画面全体を描き直すとスマホでは重いので、
   // 動かしている間は SVG の viewBox だけを直接書き換え、指を離したときに state に入れる
   const live = useRef<ViewBox | null>(null);
@@ -307,6 +333,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       // 2本目の指が触れたらピンチ開始（ドラッグはやめる）
       pinch.current = pinchDist();
       drag.current = null;
+      endOrder();
       for (const id of pointers.current.keys()) {
         try {
           svgRef.current?.setPointerCapture(id);
@@ -317,6 +344,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       return;
     }
     if (pointers.current.size > 2) return;
+    down.current = { state: stateAt(e.target as Element), t: performance.now() };
     drag.current = { x: e.clientX, y: e.clientY, vb: live.current ?? vb, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -353,6 +381,37 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     if (!d.moved) {
       d.moved = true;
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      // 選んでいる州から、または師団のいる州を少し長押ししてから引っぱると、地図ではなく移動命令になる
+      const st = down.current.state;
+      const held = performance.now() - down.current.t >= LONG_PRESS_MS;
+      if (st && onDragOrder && canDragFrom?.(st) && (st === selectedState || held)) {
+        order.current = { from: st, over: null };
+        // 引っぱっている間は、地図に重なっている表示を薄くする
+        document.documentElement.classList.add('order-drag');
+      }
+    }
+    const o = order.current;
+    if (o) {
+      const from = GEO.states[o.from];
+      const p = toSvg(e.clientX, e.clientY);
+      const over = stateUnder(e.clientX, e.clientY);
+      o.over = over && over !== o.from ? over : null;
+      const arrow = arrowRef.current;
+      if (arrow) {
+        arrow.setAttribute('x1', String(from.x));
+        arrow.setAttribute('y1', String(from.y));
+        arrow.setAttribute('x2', String(p.x));
+        arrow.setAttribute('y2', String(p.y));
+        arrow.removeAttribute('display');
+      }
+      const hi = overRef.current;
+      if (hi) {
+        if (o.over) {
+          hi.setAttribute('d', GEO.states[o.over].d);
+          hi.removeAttribute('display');
+        } else hi.setAttribute('display', 'none');
+      }
+      return;
     }
     const ctm = svgRef.current?.getScreenCTM();
     const scale = ctm ? ctm.a : 1;
@@ -366,6 +425,16 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       suppressClick.current = true;
       drag.current = null;
       commitLive();
+      return;
+    }
+    const o = order.current;
+    if (o) {
+      // 引っぱって離した：行き先の州の上なら移動命令（取り消されたときは出さない）
+      const to = e.type === 'pointerup' ? o.over : null;
+      endOrder();
+      suppressClick.current = true;
+      drag.current = null;
+      if (to) onDragOrder?.(o.from, to);
       return;
     }
     suppressClick.current = !!drag.current?.moved;
@@ -488,7 +557,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
           {Object.values(states).map((s) => {
             const g = GEO.states[s.id];
             return (
-              <g key={s.id} onClick={clickGuard(() => onStateClick(s.id))}>
+              <g key={s.id} data-state={s.id} onClick={clickGuard(() => onStateClick(s.id))}>
                 <path d={g.d} fill={view.countries[s.owner].color} className="territory">
                   <title>{stateTip(s.id)}</title>
                 </path>
@@ -599,6 +668,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
               <g
                 key={s.id}
                 className={`city ${selectedState === s.id ? 'selected' : ''}`}
+                data-state={s.id}
                 transform={`translate(${g.x},${g.y}) scale(${markScale})`}
                 onClick={clickGuard(() => onStateClick(s.id))}
               >
@@ -632,6 +702,9 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
             );
           })}
         </g>
+        {/* 引っぱって移動命令を出している最中の矢印と行き先（動かすたびに直接書き換える） */}
+        <path ref={overRef} className="drag-over" display="none" />
+        <line ref={arrowRef} className="drag-arrow" markerEnd="url(#arrow)" display="none" />
       </svg>
       <div className="map-zoom">
         <button className="btn icon" onClick={() => zoomAt(1 / 1.35, vb.x + vb.w / 2, vb.y + vbH / 2)} title="拡大">

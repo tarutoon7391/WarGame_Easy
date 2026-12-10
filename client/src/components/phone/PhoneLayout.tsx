@@ -1,9 +1,9 @@
 // スマホ横画面のゲーム画面：地図を全面に敷き、上の細いバー・右端の縦タブ・左下の1行表示だけを重ねる
 import { useState } from 'react';
-import { DIVISION_STATS } from '../../../../shared/constants';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, Edge, GameView, StaticData } from '../../../../shared/types';
 import { divisionsIn, divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../../lib/game';
+import { DivCount } from '../DivCount';
 import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from './PhonePanels';
 import { Icon, type IconName } from '../Icon';
@@ -24,6 +24,9 @@ type Props = {
   pending: number;
   selectedState: string | null;
   selectedDivs: string[];
+  setSelectedDivs: (ids: string[]) => void;
+  canDragFrom: (id: string) => boolean;
+  onDragOrder: (from: string, to: string) => void;
   moveTargets: Set<string>;
   onStateClick: (id: string) => void;
   onBackgroundClick: () => void;
@@ -51,7 +54,6 @@ export function PhoneLayout(props: Props) {
   const s = selectedState ? view.states[selectedState] : null;
   const here = s ? divisionsIn(view, s.id) : [];
   const mine = here.filter((d) => d.owner === me);
-  const mineInf = mine.filter((d) => d.type === 'infantry').length;
 
   return (
     <>
@@ -63,6 +65,8 @@ export function PhoneLayout(props: Props) {
           selectedState={selectedState}
           moveTargets={props.moveTargets}
           onStateClick={props.onStateClick}
+          canDragFrom={props.canDragFrom}
+          onDragOrder={props.onDragOrder}
           onBackgroundClick={() => {
             setNewsOpen(false);
             props.onBackgroundClick();
@@ -112,21 +116,14 @@ export function PhoneLayout(props: Props) {
           </div>
         )}
         {s && !newsOpen && (
-          <div className="ph-chip sel">
+          <div className={`ph-chip sel ${mine.length > 0 ? 'count' : ''}`}>
             <b>
               {s.isCapital && '★'}
               {s.name}
             </b>
             <span className="swatch sm" style={{ background: view.countries[s.owner].color }} />
             {mine.length > 0 ? (
-              <>
-                <span>
-                  {DIVISION_STATS.infantry.name}
-                  {mineInf}
-                  {mine.length > mineInf && `・${DIVISION_STATS.tank.name}${mine.length - mineInf}`}
-                </span>
-                <span className="ph-accent">{selectedDivs.length > 0 ? '隣の州をタップで移動' : '移動中'}</span>
-              </>
+              <DivCount mine={mine} selected={selectedDivs} onChange={props.setSelectedDivs} />
             ) : (
               <span className="muted">
                 {view.countries[s.owner].name}・工場{s.civFactories + s.milFactories}・勝利点{s.victoryPoints}

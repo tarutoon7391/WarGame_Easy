@@ -34,9 +34,12 @@ export function processMovement(state: GameState, ctx: TickContext): void {
       d.moveDaysLeft = 0;
       if (d.path.length) {
         const next = d.path.shift()!;
-        // 途中で敵地になった州へは自動で入らない
-        if (isFriendly(state, d.owner, state.states[next].owner)) startLeg(state, d, next);
+        const nextOwner = state.states[next].owner;
+        // 途中で敵地になった州へは自動で入らない。手動の移動で、道の最後が戦争中の敵の州のときだけ攻め込む
+        const attackEnd = !!d.pathAttack && d.path.length === 0 && atWar(state, d.owner, nextOwner);
+        if (isFriendly(state, d.owner, nextOwner) || attackEnd) startLeg(state, d, next);
         else d.path = [];
+        if (d.path.length === 0) d.pathAttack = false;
       }
       continue;
     }

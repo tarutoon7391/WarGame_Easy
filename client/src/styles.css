@@ -2261,3 +2261,108 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* ---------- 引っぱって移動命令 ---------- */
+.drag-arrow {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.drag-over {
+  fill: rgba(217, 164, 65, 0.28);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* ---------- 送る師団の数（−／＋・全部・半分）---------- */
+.dc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.dc-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dc-name {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 2px;
+}
+.dc-num {
+  min-width: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dc-step,
+.dc-preset {
+  height: 26px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  background: var(--panel2);
+  cursor: pointer;
+}
+.dc-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dc-preset.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* スマホ：押しやすい大きさにして、選んだ州の1行に並べる */
+.ph-chip.count {
+  min-height: 48px;
+  padding: 0 4px 0 12px;
+}
+.ph-chip .dc {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.ph-chip .dc-step,
+.ph-chip .dc-preset {
+  height: 40px;
+  min-width: 40px;
+  font-weight: 700;
+}
+.ph-chip .dc-preset {
+  min-width: 48px;
+  padding: 0 6px;
+}
+
+/* 引っぱって命令している間は、地図に重なる表示を薄くして行き先を見えるようにする */
+.ph-bottom,
+.ph-drawer,
+.map-zoom,
+.map-legend {
+  transition: opacity 0.12s;
+}
+.order-drag .ph-bottom,
+.order-drag .ph-drawer,
+.order-drag .map-zoom,
+.order-drag .map-legend {
+  opacity: 0.2;
+}
+/* 数の表示を少し詰める */
+.ph-chip .dc {
+  gap: 6px;
+}
+.ph-chip .dc-type {
+  gap: 2px;
+}
+.ph-chip .dc-step {
+  min-width: 36px;
+  padding: 0;
+}
+.ph-chip .dc-num {
+  min-width: 30px;
+}

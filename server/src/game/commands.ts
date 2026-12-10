@@ -4,7 +4,7 @@ import type { Command, CountryId, Division, GameState } from '../../../shared/ty
 import { getFocus } from '../data';
 import { beginDeclaration, canAlly, formAlliance, proposeAlliance } from './diplomacy';
 import type { TickContext } from './events';
-import { findEdge, legDays } from './graph';
+import { findEdge, findPath, legDays } from './graph';
 import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
 
 /** 命令キューをまとめて処理する（tick の最初に呼ぶ） */
@@ -127,14 +127,28 @@ function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): s
       continue;
     }
     const edge = findEdge(state, d.stateId, cmd.toStateId);
-    if (!edge) continue; // 隣接していない師団は動かさない
+    if (edge) {
+      stopDivision(d);
+      d.moveTo = cmd.toStateId;
+      d.moveDaysTotal = legDays(d.type, edge);
+      d.moveDaysLeft = d.moveDaysTotal;
+      moved++;
+      continue;
+    }
+    // 隣でない州へは、味方の州だけを通る道で向かう（行き先だけは戦争中の敵の州でもよい）
+    const path = findPath(state, d.stateId, cmd.toStateId, d.type, (sid) => sid === cmd.toStateId || isFriendly(state, cmd.countryId, state.states[sid].owner));
+    if (!path || path.length === 0) continue;
+    const first = findEdge(state, d.stateId, path[0]);
+    if (!first) continue;
     stopDivision(d);
-    d.moveTo = cmd.toStateId;
-    d.moveDaysTotal = legDays(d.type, edge);
+    d.moveTo = path[0];
+    d.moveDaysTotal = legDays(d.type, first);
     d.moveDaysLeft = d.moveDaysTotal;
+    d.path = path.slice(1);
+    d.pathAttack = !friendly;
     moved++;
   }
-  return moved > 0 ? null : '隣接していない州には移動できません';
+  return moved > 0 ? null : 'その州へ行ける道がありません';
 }
 
 export function stopDivision(d: Division): void {
@@ -144,6 +158,7 @@ export function stopDivision(d: Division): void {
   d.moveDaysTotal = 0;
   d.attacking = null;
   d.attackBySea = false;
+  d.pathAttack = false;
 }
 
 function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assignFront' }>): string | null {

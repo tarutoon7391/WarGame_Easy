@@ -78,3 +78,45 @@ test('生産キューに入れた師団は首都に出る', () => {
   assert.ok(divs.length >= 1, '師団が生まれていない');
   assert.ok(divs.every((d) => d.stateId === state.countries.GER.capital));
 });
+
+test('隣でない味方の州へは、味方の州を通る道で向かう', () => {
+  const state = quietState();
+  clearDivisions(state);
+  // ベルリンから2つ以上離れた自国の州を探す
+  const far = Object.values(state.states).find((s) => s.owner === 'GER' && s.id !== 'ber' && !findEdge(state, 'ber', s.id))!;
+  assert.ok(far, '離れた自国の州があるはず');
+  const [id] = spawn(state, 'GER', 'infantry', 'ber');
+  const reason = applyCommand(state, newContext(), { type: 'move', countryId: 'GER', divisionIds: [id], toStateId: far.id });
+  assert.equal(reason, null);
+  const d = state.divisions[id];
+  assert.ok(d.moveTo && d.moveTo !== far.id, '最初は途中の州へ向かう');
+  assert.equal(d.path[d.path.length - 1], far.id);
+  advance(state, 60);
+  assert.equal(state.divisions[id].stateId, far.id);
+  assert.equal(state.divisions[id].moveTo, null);
+});
+
+test('道がつながっていない州へは動けない', () => {
+  const state = quietState();
+  clearDivisions(state);
+  const [id] = spawn(state, 'GER', 'infantry', 'ber');
+  // 味方の州だけではたどり着けない、戦争していない国の向こうは拒否される
+  const reason = applyCommand(state, newContext(), { type: 'move', countryId: 'GER', divisionIds: [id], toStateId: 'mos' });
+  assert.ok(reason, '拒否されるべき');
+});
+
+test('離れた敵の州へ命令すると、味方の州を通って最後に攻め込む', () => {
+  const state = quietState();
+  clearDivisions(state);
+  state.wars.push({ a: 'GER', b: 'FRA', since: 0 });
+  const { to } = landBorder(state, 'GER', 'FRA');
+  assert.equal(findEdge(state, 'ber', to), undefined, 'ベルリンの隣ではない州で試す');
+  const [id] = spawn(state, 'GER', 'infantry', 'ber');
+  const reason = applyCommand(state, newContext(), { type: 'move', countryId: 'GER', divisionIds: [id], toStateId: to });
+  assert.equal(reason, null);
+  assert.equal(state.divisions[id].pathAttack, true);
+  advance(state, 80);
+  // 守る師団がいないので、着いたら占領している
+  assert.equal(state.states[to].owner, 'GER');
+  assert.equal(state.divisions[id].stateId, to);
+});

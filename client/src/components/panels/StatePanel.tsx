@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
 import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, orgRatio } from '../../lib/game';
+import { DivCount } from '../DivCount';
 import { Icon } from '../Icon';
 import { Bar, Chip, Section, UnitCount } from '../ui';
 
@@ -22,7 +23,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
     return (
       <div className="empty-hint">
         <p>地図の州をクリックすると、ここに情報が出ます。</p>
-        <p>自国の師団がいる州を選んでから隣の州をクリックすると、移動・攻撃します。</p>
+        <p>自国の師団がいる州を選んでから隣の州をクリックすると、移動・攻撃します。選んだ州から行き先まで引っぱっても命令できます（遠くの州でもよい）。</p>
         <p>国境への割り当てと攻勢は「軍」タブから。</p>
       </div>
     );
@@ -121,6 +122,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
           <div className="muted small">この州に自国の師団はいません。</div>
         ) : (
           <>
+            <DivCount mine={mine} selected={selectedDivs} onChange={setSelectedDivs} />
             <div className="div-list">
               {mine.map((d) => (
                 <label key={d.id} className={`div-row ${selectedSet.has(d.id) ? 'on' : ''}`}>
@@ -134,7 +136,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
                 </label>
               ))}
             </div>
-            <div className="hint">選択中 {selectedDivs.length} 師団 → 隣の州をクリックで移動・攻撃</div>
+            <div className="hint">選択中 {selectedDivs.length} 師団 → 隣の州をクリック、またはこの州から行き先まで引っぱる（遠くの州でもよい）</div>
             <div className="row-buttons">
               <select value={frontTarget} onChange={(e) => setFrontTarget(e.target.value as CountryId)}>
                 <option value="">国境を選ぶ…</option>

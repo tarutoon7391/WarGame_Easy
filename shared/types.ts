@@ -51,6 +51,8 @@ export type Division = {
   strength: number; // 0〜100
   org: number; // 組織力
   path: string[]; // この先に通る州（次の行き先は moveTo）
+  /** 手動の移動で、道の最後が敵の州（着いたら攻め込む）。戦線の自動移動では使わない */
+  pathAttack?: boolean;
   moveTo: string | null; // 今向かっている隣の州
   moveDaysLeft: number;
   moveDaysTotal: number;

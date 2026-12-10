@@ -110,6 +110,25 @@ export function GameScreen(props: Props) {
     setTab('state');
   };
 
+  // 州を押したまま行き先まで引っぱったとき：選んでいる州なら選択中の師団、そうでなければその州の全師団を送る
+  const myDivsIn = (id: string) => Object.values(view.divisions).filter((d) => d.stateId === id && d.owner === me);
+  const canDragFrom = (id: string) => myDivsIn(id).length > 0;
+  const onDragOrder = (from: string, to: string) => {
+    const ids = from === selectedState ? selectedDivs : myDivsIn(from).map((d) => d.id);
+    if (ids.length === 0) {
+      pushToast('送る師団が選ばれていません');
+      return;
+    }
+    const owner = view.states[to].owner;
+    const hostile = atWar(view, me, owner);
+    if (!hostile && !isFriendly(view, me, owner)) {
+      pushToast('戦争中でない国の州には入れません');
+      return;
+    }
+    onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: to });
+    pushToast(`${ids.length}師団に「${view.states[to].name}」への${hostile ? '攻撃' : '移動'}を命令`, 'info');
+  };
+
   const myCountry = view.countries[me];
   const endKind = view.gameOver ? 'over' : myCountry.capitulated ? 'capitulated' : null;
   const showEnd = endKind !== null && dismissedEnd !== endKind;
@@ -131,6 +150,9 @@ export function GameScreen(props: Props) {
             setSelectedState(null);
             setSelectedDivs([]);
           }}
+          setSelectedDivs={setSelectedDivs}
+          canDragFrom={canDragFrom}
+          onDragOrder={onDragOrder}
           onCommand={onCommand}
           onSpeed={onSpeed}
           onPause={onPause}
@@ -158,6 +180,8 @@ export function GameScreen(props: Props) {
               selectedState={selectedState}
               moveTargets={moveTargets}
               onStateClick={onStateClick}
+              canDragFrom={canDragFrom}
+              onDragOrder={onDragOrder}
               onBackgroundClick={() => {
                 setSelectedState(null);
                 setSelectedDivs([]);

@@ -153,6 +153,7 @@ function distribute(
 /** 味方の州だけを通って目的の州へ向かわせる */
 export function routeTo(state: GameState, d: Division, to: string | null): void {
   if (!to || d.attacking) return;
+  d.pathAttack = false; // 戦線の自動移動は敵の州へ入らない
   // 敵の州へ攻め込む途中なら邪魔しない
   if (d.moveTo && !isFriendly(state, d.owner, state.states[d.moveTo].owner)) return;
   if (d.stateId === to) {

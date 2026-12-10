@@ -399,6 +399,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   // 動かしている間は SVG の viewBox だけを直接書き換え、指を離したときに state に入れる
   const live = useRef<ViewBox | null>(null);
   const frame = useRef(0);
+  const liveW = useRef(0);
   const showLive = (next: ViewBox) => {
     live.current = next;
     if (frame.current) return;
@@ -407,10 +408,15 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       const v = live.current;
       if (!v || !svgRef.current) return;
       svgRef.current.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.w * aspect}`);
-      // 印の大きさは CSS の変数ひとつで決まる（州ごとに描き直さなくてよい）
-      svgRef.current.style.setProperty('--ms', String(markScaleFor(v.w)));
-      // 引いたら小さな町の名前や印を隠す。これも CSS のクラスひとつで切り替える
-      svgRef.current.setAttribute('class', `map lod-${lodFor(v.w)}`);
+      // 横幅が変わったとき（拡大縮小）だけ、印の大きさと省き方を切り替える。
+      // どちらも CSS の変数・クラスひとつで決まるので、州ごとに描き直さなくてよい。
+      // 移動だけのときは触らない（同じ値でも書き込むと、ブラウザが全部の印を計算し直すことがある）
+      if (v.w !== liveW.current) {
+        liveW.current = v.w;
+        svgRef.current.style.setProperty('--ms', String(markScaleFor(v.w)));
+        const cls = `map lod-${lodFor(v.w)}`;
+        if (svgRef.current.getAttribute('class') !== cls) svgRef.current.setAttribute('class', cls);
+      }
     });
   };
   const commitLive = () => {

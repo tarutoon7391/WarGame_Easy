@@ -173,6 +173,37 @@ select {
   width: 54px;
   height: 36px;
 }
+/* 資源・兵科・タブのアイコン（Icon.tsx）。大きさはまわりの文字に合わせる */
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: -0.28em;
+}
+.unit-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.unit-count .icon + .icon {
+  margin-left: 6px;
+}
+.tab .icon {
+  margin-right: 5px;
+}
+.ph-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ph-tab .icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto 2px;
+}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -385,9 +416,13 @@ select {
 }
 .stat {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  gap: 5px;
   line-height: 1.15;
+}
+.stat .icon {
+  width: 20px;
+  height: 20px;
 }
 .stat-label {
   font-size: 10px;

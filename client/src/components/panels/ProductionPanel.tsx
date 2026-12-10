@@ -1,6 +1,7 @@
 import { DIVISION_STATS, FACTORY_COST } from '../../../../shared/constants';
 import type { BuildItem, Command, CountryId, GameView } from '../../../../shared/types';
 import { dailyManpower, factoryTotals, formatManpower } from '../../lib/game';
+import { Icon } from '../Icon';
 import { Bar, Section } from '../ui';
 
 type Props = {
@@ -41,7 +42,9 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
       <Section title="師団の生産（軍需工場）">
         <div className="build-grid">
           <button className="btn" onClick={() => build('infantry')}>
-            ＋歩兵
+            <span>
+              <Icon name="infantry" decorative /> ＋歩兵
+            </span>
             <small>
               {DIVISION_STATS.infantry.cost}・{formatManpower(DIVISION_STATS.infantry.manpower)}人
             </small>
@@ -50,7 +53,9 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
             ＋歩兵×5
           </button>
           <button className="btn" onClick={() => build('tank')}>
-            ＋戦車
+            <span>
+              <Icon name="tank" decorative /> ＋戦車
+            </span>
             <small>
               {DIVISION_STATS.tank.cost}・{formatManpower(DIVISION_STATS.tank.manpower)}人
             </small>

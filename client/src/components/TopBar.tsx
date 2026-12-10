@@ -4,6 +4,7 @@ import { LlmBadge } from './LlmBadge';
 import { PlayersBadge } from './PlayersBadge';
 import { divisionsOf, factoryTotals, formatManpower, victoryPoints } from '../lib/game';
 import { Flag } from './Flag';
+import { Icon, type IconName } from './Icon';
 
 type Props = {
   view: GameView;
@@ -53,11 +54,11 @@ export function TopBar({ view, me, speeds, llmMode, pending, canControl, hostNam
         ))}
       </div>
       <div className="tb-stats">
-        <Stat label="民需" value={f.civ} />
-        <Stat label="軍需" value={f.mil} />
-        <Stat label="人的資源" value={formatManpower(c.manpowerPool)} />
-        <Stat label="師団" value={divs.length} />
-        <Stat label="勝利点" value={victoryPoints(view, me)} />
+        <Stat icon="civ" label="民需工場" value={f.civ} />
+        <Stat icon="mil" label="軍需工場" value={f.mil} />
+        <Stat icon="manpower" label="人的資源" value={formatManpower(c.manpowerPool)} />
+        <Stat icon="division" label="師団" value={divs.length} />
+        <Stat icon="vp" label="勝利点" value={victoryPoints(view, me)} />
       </div>
       <div className="tb-right">
         <PlayersBadge view={view} />
@@ -70,10 +71,10 @@ export function TopBar({ view, me, speeds, llmMode, pending, canControl, hostNam
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number }) {
+function Stat({ icon, label, value }: { icon: IconName; label: string; value: string | number }) {
   return (
-    <div className="stat">
-      <span className="stat-label">{label}</span>
+    <div className="stat" title={label} aria-label={`${label} ${value}`}>
+      <Icon name={icon} decorative />
       <span className="stat-value">{value}</span>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { CountryMeta } from '../../../../shared/types';
 import { Flag } from '../Flag';
+import { Icon } from '../Icon';
 
 type Props = {
   country: CountryMeta;
@@ -23,7 +24,7 @@ export function CountryCard({ country: c, selected, disabled, owner, onClick, on
       <span className="cc-name">{c.name}</span>
       <span className="cc-summary">{c.summary}</span>
       <span className="cc-stats">
-        民需 {c.civFactories}　軍需 {c.milFactories}　師団 {c.divisions}
+        <Icon name="civ" /> {c.civFactories}　<Icon name="mil" /> {c.milFactories}　<Icon name="division" /> {c.divisions}
       </span>
       {owner !== undefined && <span className="cc-owner">{owner}</span>}
     </button>

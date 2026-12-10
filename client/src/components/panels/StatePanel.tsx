@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
 import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, orgRatio } from '../../lib/game';
-import { Bar, Chip, Section } from '../ui';
+import { Icon } from '../Icon';
+import { Bar, Chip, Section, UnitCount } from '../ui';
 
 type Props = {
   view: GameView;
@@ -77,10 +78,10 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
       {s.owner === me && (
         <div className="row-buttons">
           <button className="btn" disabled={free <= 0} onClick={() => onCommand({ type: 'build', countryId: me, item: 'civFactory', stateId: s.id })}>
-            ＋民需工場
+            <Icon name="civ" decorative /> ＋民需工場
           </button>
           <button className="btn" disabled={free <= 0} onClick={() => onCommand({ type: 'build', countryId: me, item: 'milFactory', stateId: s.id })}>
-            ＋軍需工場
+            <Icon name="mil" decorative /> ＋軍需工場
           </button>
           <span className="muted small">空き枠 {Math.max(0, free)}</span>
         </div>
@@ -167,9 +168,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
           {others.map(({ c, ds }) => (
             <div key={c} className="other-row">
               <Chip view={view} id={c} />
-              <span>
-                歩兵{ds.filter((d) => d.type === 'infantry').length}・戦車{ds.filter((d) => d.type === 'tank').length}
-              </span>
+              <UnitCount infantry={ds.filter((d) => d.type === 'infantry').length} tank={ds.filter((d) => d.type === 'tank').length} />
               <span className="muted small">
                 戦力{Math.round(ds.reduce((a, d) => a + d.strength, 0) / ds.length)}％
               </span>

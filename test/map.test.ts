@@ -15,9 +15,9 @@ const TARGET_FACTORIES: Record<string, { civ: number; mil: number }> = {
   USA: { civ: 42, mil: 6 },
 };
 
-test('世界の州は500〜700個で、IDの重複がない', () => {
+test('世界の州は700〜1000個で、IDの重複がない', () => {
   const { states } = loadGameData();
-  assert.ok(states.length >= 500 && states.length <= 700, `州の数 ${states.length}`);
+  assert.ok(states.length >= 700 && states.length <= 1000, `州の数 ${states.length}`);
   assert.equal(new Set(states.map((s) => s.id)).size, states.length);
 });
 

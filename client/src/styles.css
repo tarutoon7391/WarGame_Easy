@@ -2641,9 +2641,32 @@ body {
   margin-right: 2px;
 }
 .dc-num {
-  min-width: 34px;
-  text-align: center;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
   font-variant-numeric: tabular-nums;
+}
+/* 送る数を打ち込む欄 */
+.dc-input {
+  width: 38px;
+  height: 26px;
+  padding: 0 2px;
+  text-align: center;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--bg, #0e141b);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+}
+.dc-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.dc-total {
+  color: var(--muted);
+  font-size: 12px;
 }
 .dc-step,
 .dc-preset {
@@ -2709,6 +2732,16 @@ body {
 }
 .ph-chip .dc-num {
   min-width: 30px;
+}
+/* スマホ：打ち込む欄は指で押しやすく。iOS が勝手に拡大しないよう文字は16px */
+.ph-chip .dc-input {
+  width: 44px;
+  height: 40px;
+  font-size: 16px;
+}
+/* スマホは1行に収めるため、合計の欄は出さない（兵科ごとの欄で打てる） */
+.ph-chip .dc-sum {
+  display: none;
 }
 
 /* ---------- 命令された行き先・立て直し中・沖の師団 ---------- */

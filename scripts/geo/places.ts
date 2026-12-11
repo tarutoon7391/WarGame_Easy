@@ -1251,6 +1251,7 @@ export const LAND_LINKS: [string, string, string][] = [
   ['mal', 'isin', 'ジョホール水道'],
   ['ist', 'tbrs', 'ボスポラス海峡'],
   ['vla', 'kchj', '豆満江'],
+  ['dmak', 'dhol', 'セラム海'],
 ];
 
 /** 地図データでは陸地になっている運河・狭い海峡（海の道を探すときだけ海として扱う） */

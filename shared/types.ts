@@ -142,6 +142,8 @@ export type Country = {
   name: string;
   /** true = 主要国（プレイできる・勝敗に数える）。false = 小国（守るだけ・降伏すると併合される） */
   major: boolean;
+  /** 総動員・首都移転・祖国防衛（防御上乗せ）がある国。小国はすべて、主要国では中華民国 */
+  resilient: boolean;
   color: string;
   textColor: string;
   controller: Controller;

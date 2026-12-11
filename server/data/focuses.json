@@ -119,6 +119,22 @@
     {"id": "usa_hemisphere", "country": "USA", "name": "西半球防衛", "description": "アメリカ大陸を守る。防御+5%、人的資源+15%", "x": 0, "y": 5, "requires": ["usa_coast"], "effects": {"defensePct": 0.05, "manpowerPct": 0.15}},
     {"id": "usa_armored", "country": "USA", "name": "機甲部隊", "description": "戦車師団を作る。軍需工場+2、攻撃+5%", "x": 1, "y": 5, "requires": ["usa_amphib"], "effects": {"attackPct": 0.05, "milFactories": 2}},
     {"id": "usa_shipyard", "country": "USA", "name": "戦時造船", "description": "船と港を一気に増やす。建設力+10%", "x": 2, "y": 5, "requires": ["usa_detroit"], "effects": {"constructionPct": 0.1}},
-    {"id": "usa_victory", "country": "USA", "name": "勝利計画", "description": "総力戦の生産目標。生産力+10%", "x": 1, "y": 6, "requires": ["usa_armored"], "effects": {"productionPct": 0.1}}
+    {"id": "usa_victory", "country": "USA", "name": "勝利計画", "description": "総力戦の生産目標。生産力+10%", "x": 1, "y": 6, "requires": ["usa_armored"], "effects": {"productionPct": 0.1}},
+    {"id": "chi_national_army", "country": "CHI", "name": "国民革命軍の再編", "description": "ドイツ式の師団を作る。軍需工場+1、防御+5%", "x": 0, "y": 0, "requires": [], "effects": {"defensePct": 0.05, "milFactories": 1}},
+    {"id": "chi_industry", "country": "CHI", "name": "工業建設", "description": "沿岸の都市に工場を建てる。民需工場+3、工場枠+3", "x": 2, "y": 0, "requires": [], "effects": {"civFactories": 3, "factorySlots": 3}},
+    {"id": "chi_german_advisors", "country": "CHI", "name": "ドイツ軍事顧問団", "description": "ゼークトらの指導で軍を近代化する。攻撃+5%、防御+5%", "x": 0, "y": 1, "requires": ["chi_national_army"], "effects": {"attackPct": 0.05, "defensePct": 0.05}},
+    {"id": "chi_fortify", "country": "CHI", "name": "ゼークト・ライン", "description": "上海と南京の前に陣地を築く。防御+10%", "x": 1, "y": 1, "requires": ["chi_national_army"], "effects": {"defensePct": 0.1}},
+    {"id": "chi_conscription", "country": "CHI", "name": "兵役法", "description": "全国から兵を集める。人的資源をすぐに10万", "x": 2, "y": 1, "requires": ["chi_industry"], "effects": {"manpowerFlat": 100000}},
+    {"id": "chi_burma_road", "country": "CHI", "name": "ビルマ公路", "description": "南の外から物資を運び込む道。民需工場+2、建設力+10%", "x": 3, "y": 1, "requires": ["chi_industry"], "effects": {"civFactories": 2, "constructionPct": 0.1}},
+    {"id": "chi_scorched", "country": "CHI", "name": "焦土作戦", "description": "引くときは何も残さない。防御+10%", "x": 0, "y": 2, "requires": ["chi_fortify"], "effects": {"defensePct": 0.1}},
+    {"id": "chi_chongqing", "country": "CHI", "name": "重慶の要塞化", "description": "奥地の新しい首都を固める。民需工場+2、工場枠+3", "x": 1, "y": 2, "requires": ["chi_fortify"], "effects": {"factorySlots": 3, "civFactories": 2}},
+    {"id": "chi_arsenal", "country": "CHI", "name": "兵工廠の移設", "description": "工場を奥地へ移す。軍需工場+3", "x": 2, "y": 2, "requires": ["chi_conscription"], "effects": {"milFactories": 3}},
+    {"id": "chi_guerrilla", "country": "CHI", "name": "遊撃戦", "description": "敵の後ろで戦う部隊。攻撃+5%、人的資源+15%", "x": 3, "y": 2, "requires": ["chi_burma_road"], "effects": {"attackPct": 0.05, "manpowerPct": 0.15}},
+    {"id": "chi_soviet_aid", "country": "CHI", "name": "ソ連の援助", "description": "中ソ不可侵条約で武器を受け取る。軍需工場+2、攻撃+5%", "x": 0, "y": 3, "requires": ["chi_scorched"], "exclusive": ["chi_us_aid"], "effects": {"milFactories": 2, "attackPct": 0.05}},
+    {"id": "chi_us_aid", "country": "CHI", "name": "アメリカの援助", "description": "武器貸与と義勇航空隊。軍需工場+2、生産力+10%", "x": 1, "y": 3, "requires": ["chi_chongqing"], "exclusive": ["chi_soviet_aid"], "effects": {"milFactories": 2, "productionPct": 0.1}},
+    {"id": "chi_rail", "country": "CHI", "name": "奥地の鉄道建設", "description": "西南の鉄道を延ばす。工場枠+2、建設力+10%", "x": 2, "y": 3, "requires": ["chi_arsenal"], "effects": {"constructionPct": 0.1, "factorySlots": 2}},
+    {"id": "chi_reform", "country": "CHI", "name": "幣制改革", "description": "通貨をまとめて経済を立て直す。民需工場+3", "x": 3, "y": 3, "requires": ["chi_guerrilla"], "effects": {"civFactories": 3}},
+    {"id": "chi_counter", "country": "CHI", "name": "反攻作戦", "description": "奪われた土地を取り返す。攻撃+10%、日本への宣戦準備-10日", "x": 1, "y": 4, "requires": [], "requiresAny": ["chi_soviet_aid", "chi_us_aid"], "effects": {"attackPct": 0.1, "warPrep": [{"target": "JAP", "days": -10}]}},
+    {"id": "chi_total", "country": "CHI", "name": "総力抗戦", "description": "国のすべてで戦い抜く。軍需工場+3、生産力+10%", "x": 2, "y": 4, "requires": ["chi_rail"], "effects": {"milFactories": 3, "productionPct": 0.1}}
   ]
 }

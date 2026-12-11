@@ -41,6 +41,7 @@ export function createInitialState(opts: {
       id: c.id,
       name: c.name,
       major: !c.minor,
+      resilient: !!c.minor || !!c.resilient,
       color: c.color,
       textColor: c.textColor,
       controller: !c.minor && opts.humanCountries.includes(c.id) ? 'human' : 'ai',
@@ -53,7 +54,7 @@ export function createInitialState(opts: {
       modifiers: {
         attack: 0,
         // 小国は祖国防衛で守りに強い（攻め落とされにくく、攻めた側は時間がかかる）
-        defense: c.minor ? BALANCE.MINOR_DEFENSE_BONUS : 0,
+        defense: c.minor ? BALANCE.MINOR_DEFENSE_BONUS : c.resilient ? BALANCE.RESILIENT_MAJOR_DEFENSE_BONUS : 0,
         manpower: 0,
         production: 0,
         construction: 0,

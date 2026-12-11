@@ -308,7 +308,7 @@ select {
 }
 .country-cards {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 8px;
   width: 100%;
 }
@@ -1478,7 +1478,7 @@ select {
 /* 「自分で決める」：国ごとの道（国のカードと同じ並び） */
 .route-picks {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 8px;
   width: 100%;
 }
@@ -1688,7 +1688,7 @@ select {
 .title-menu .btn {
   width: 100%;
 }
-/* 題名の画面：主要7か国の色の帯（上に国旗、下に国の形）と、まん中の黒い板 */
+/* 題名の画面：主要8か国の色の帯（上に国旗、下に国の形）と、まん中の黒い板 */
 .start {
   position: relative;
 }
@@ -1696,7 +1696,7 @@ select {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 .title-band {
   min-width: 0;

@@ -160,3 +160,21 @@ test('小国を攻めても、ほかの大国は小国のために参戦しな�
   }
   room.dispose();
 });
+
+test('中華民国は主要国だが、小国と同じく総動員・祖国防衛・首都移転がある', () => {
+  const state = quietState();
+  const chi = state.countries.CHI;
+  assert.ok(chi.major && chi.resilient);
+  assert.ok(chi.modifiers.defense >= BALANCE.RESILIENT_MAJOR_DEFENSE_BONUS - 1e-9, '祖国防衛の防御上乗せがない');
+  assert.ok(!state.countries.JAP.resilient && state.countries.POL.resilient);
+  const before = Object.values(state.divisions).filter((d) => d.owner === 'CHI').length;
+  const ctx = newContext();
+  startWar(state, ctx, 'JAP', 'CHI');
+  const after = Object.values(state.divisions).filter((d) => d.owner === 'CHI').length;
+  assert.equal(after - before, BALANCE.RESILIENT_MAJOR_MOBILIZE_MAX, '総動員の数');
+  // 南京を取られても、首都を移して戦い続ける
+  captureState(state, ctx, 'nkg', 'JAP');
+  checkCapitulations(state, ctx);
+  assert.ok(!chi.capitulated);
+  assert.notEqual(chi.capital, 'nkg');
+});

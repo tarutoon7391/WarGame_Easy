@@ -13,6 +13,7 @@ const TARGET_FACTORIES: Record<string, { civ: number; mil: number }> = {
   ITA: { civ: 15, mil: 8 },
   JAP: { civ: 15, mil: 10 },
   USA: { civ: 42, mil: 6 },
+  CHI: { civ: 10, mil: 3 },
 };
 
 test('世界の州は700〜1000個で、IDの重複がない', () => {
@@ -57,7 +58,7 @@ test('アメリカ大陸・アフリカ・オセアニアにも陸路と海路�
   for (const id of ['was', 'rio', 'bue', 'cpt', 'cai', 'syd', 'del', 'nkg']) assert.ok(ids.has(id), `${id} がない`);
 });
 
-test('主要国は7か国、それ以外はすべて小国で、どの国も首都が1つ', () => {
+test('主要国は8か国、それ以外はすべて小国で、どの国も首都が1つ', () => {
   const state = quietState();
   const all = Object.values(state.countries);
   assert.deepEqual(

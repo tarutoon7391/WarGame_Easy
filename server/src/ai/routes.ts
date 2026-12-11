@@ -53,6 +53,7 @@ export const HISTORICAL_WEIGHT: Record<CountryId, number> = {
   ITA: 50,
   JAP: 40,
   USA: 60,
+  CHI: 55,
 };
 
 export const ROUTES: Route[] = [
@@ -401,6 +402,37 @@ export const ROUTES: Route[] = [
       focusOrder: ['usa_neutrality', 'usa_navy', 'usa_pacific', 'usa_newdeal', 'usa_draft', 'usa_arsenal', 'usa_industry'],
       warPlans: [{ target: 'JAP', earliest: '1938-09-01', minRatio: 0.9 }],
       aggression: 0.55,
+    },
+  },
+  // ---- 中華民国 ----
+  {
+    id: 'chi_united_front',
+    country: 'CHI',
+    name: '国共合作',
+    headline: '国民党と共産党が手を結んだ。中国は一つになって日本と戦う構えだ。',
+    directive: '内戦をやめて国をまとめる。ソ連と同盟し、守りを固めてから日本に反攻する。',
+    weight: 25,
+    revealAt: '1937-01-01',
+    patch: {
+      preferredAllies: [{ country: 'SOV', from: '1937-08-01' }],
+      friendly: ['SOV', 'USA', 'ENG'],
+      aggression: 0.55,
+      warPlans: [{ target: 'JAP', earliest: '1938-01-01', minRatio: 1.1 }],
+    },
+    also: { SOV: { addFriendly: ['CHI'] } },
+  },
+  {
+    id: 'chi_preemptive',
+    country: 'CHI',
+    name: '先制の北伐',
+    headline: '中国は満州を取り返すため、日本より先に兵を北へ動かし始めた。',
+    directive: '日本が準備を終える前に、満州へ攻め込む。',
+    weight: 20,
+    revealAt: '1936-10-01',
+    patch: {
+      focusOrder: ['chi_national_army', 'chi_german_advisors', 'chi_conscription', 'chi_industry', 'chi_arsenal', 'chi_guerrilla'],
+      aggression: 0.75,
+      warPlans: [{ target: 'JAP', earliest: '1937-01-01', minRatio: 0.9 }],
     },
   },
 ];

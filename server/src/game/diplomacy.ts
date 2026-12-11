@@ -33,7 +33,7 @@ export function beginDeclaration(state: GameState, ctx: TickContext, from: Count
   }
   state.declarations.push({ from, to, daysLeft: days, total: days });
   // 主要国に宣戦を通告された小国は、開戦を待たずに総動員して国境を固める
-  if (!state.countries[to].major && state.countries[from].major) mobilizeMinor(state, to, from);
+  if (state.countries[to].resilient && state.countries[from].major) mobilizeMinor(state, to, from);
   addNews(
     state,
     'declaration',
@@ -64,7 +64,7 @@ function addWar(state: GameState, ctx: TickContext, a: CountryId, b: CountryId):
   if (a === b || atWar(state, a, b)) return false;
   if (state.countries[a].capitulated || state.countries[b].capitulated) return false;
   // 主要国に攻められた小国は総動員する（まだなら）
-  const mobilize = [a, b].filter((x) => !state.countries[x].major && state.countries[x === a ? b : a].major);
+  const mobilize = [a, b].filter((x) => state.countries[x].resilient && state.countries[x === a ? b : a].major);
   state.wars.push({ a, b, since: state.day });
   ctx.events.push({ kind: 'warStarted', country: a, enemy: b });
   ctx.events.push({ kind: 'warStarted', country: b, enemy: a });
@@ -95,7 +95,7 @@ export function mobilizeMinor(state: GameState, c: CountryId, enemy?: CountryId)
     states += 1;
   }
   const n = Math.min(
-    BALANCE.MINOR_MOBILIZE_MAX,
+    country.major ? BALANCE.RESILIENT_MAJOR_MOBILIZE_MAX : BALANCE.MINOR_MOBILIZE_MAX,
     Math.ceil(daily / BALANCE.MINOR_MOBILIZE_PER) + Math.ceil(states / BALANCE.MINOR_MOBILIZE_PER_STATES),
   );
   if (n <= 0) return 0;
@@ -268,7 +268,7 @@ export function checkCapitulations(state: GameState, ctx: TickContext): void {
   for (const c of activeCountries(state)) {
     const capital = state.states[c.capital];
     if (capital.owner !== c.id && atWar(state, c.id, capital.owner)) {
-      if (!c.major && relocateCapital(state, c.id)) continue;
+      if (c.resilient && relocateCapital(state, c.id)) continue;
       capitulate(state, ctx, c.id);
     }
   }

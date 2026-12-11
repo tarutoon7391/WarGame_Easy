@@ -91,6 +91,8 @@ export const BALANCE = {
   FOCUS_DAYS: 35,
   /** 同盟提案の有効日数 */
   ALLIANCE_PROPOSAL_EXPIRE_DAYS: 30,
+  /** 同盟の解除を通告してから、実際に抜けるまでの日数（その間は同盟国の領土を通れる） */
+  ALLIANCE_EXIT_DAYS: 20,
   /** 占領地（中核でない州）からの人的資源の割合 */
   OCCUPIED_MANPOWER_FACTOR: 0.3,
   /** 降伏した国から得た州（併合地・植民地）からの人的資源の割合 */

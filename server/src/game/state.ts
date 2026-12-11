@@ -84,6 +84,7 @@ export function createInitialState(opts: {
     divisions: {},
     wars: [],
     declarations: [],
+    allianceExits: [],
     proposals: [],
     factions: [],
     battles: [],

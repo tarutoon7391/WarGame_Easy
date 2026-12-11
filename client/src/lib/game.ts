@@ -6,6 +6,11 @@ export function atWar(v: GameView, a: CountryId, b: CountryId): boolean {
   return a !== b && v.wars.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
 }
 
+/** 同盟の解除を通告中なら、残りの日数 */
+export function exitDays(v: GameView, c: CountryId): number | null {
+  return (v.allianceExits ?? []).find((e) => e.country === c)?.daysLeft ?? null;
+}
+
 export function sameFaction(v: GameView, a: CountryId, b: CountryId): boolean {
   if (a === b) return true;
   const f = v.countries[a].faction;

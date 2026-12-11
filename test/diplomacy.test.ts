@@ -5,7 +5,7 @@ import { applyCommand } from '../server/src/game/commands';
 import { captureState, capitulate, checkCapitulations, formAlliance, startWar } from '../server/src/game/diplomacy';
 import { newContext } from '../server/src/game/events';
 import { atWar } from '../server/src/game/helpers';
-import { advance, quietState } from './helpers';
+import { advance, quietState, spawn } from './helpers';
 
 test('宣戦布告は準備日数のあとに開戦する', () => {
   const state = quietState();
@@ -91,22 +91,67 @@ test('ほかの主要国がすべて降伏するとその時点で勝利（小�
   assert.equal(state.gameOver!.winner, 'GER');
 });
 
-test('同盟を破棄すると同盟がなくなり、元の同盟国に宣戦できる', () => {
+test('同盟の解除を通告すると、20日間は同盟のままで、そのあと抜ける', () => {
   const state = quietState();
   const ctx = newContext();
   formAlliance(state, ctx, 'GER', 'ITA');
   assert.ok(applyCommand(state, ctx, { type: 'declareWar', countryId: 'GER', targetCountryId: 'ITA' }), '同盟国には宣戦できない');
-  // 破棄と宣戦を同じ日に続けて出す
+  advance(state, 1, [{ type: 'leaveAlliance', countryId: 'GER' }]);
+  // 通告した日から数えて、まだ同盟国
+  assert.equal(state.allianceExits.length, 1);
+  assert.ok(state.countries.GER.faction && state.countries.GER.faction === state.countries.ITA.faction);
+  assert.ok(state.news.some((n) => n.text.includes('離脱を通告')));
+  // 二重の通告はできない
+  assert.ok(applyCommand(state, newContext(), { type: 'leaveAlliance', countryId: 'GER' }));
+  advance(state, BALANCE.ALLIANCE_EXIT_DAYS - 2);
+  assert.ok(state.countries.GER.faction, '期限の前日までは同盟');
+  advance(state, 2);
+  assert.equal(state.factions.length, 0);
+  assert.equal(state.countries.GER.faction, null);
+  assert.equal(state.countries.ITA.faction, null);
+  assert.equal(state.allianceExits.length, 0);
+});
+
+test('解除の通告中は、同盟国の領土を通れる。期限が来ると自国の州へ戻される', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'ITA');
+  const itaState = Object.values(state.states).find((s) => s.owner === 'ITA' && s.isCapital)!;
+  const [divId] = spawn(state, 'GER', 'infantry', itaState.id);
+  advance(state, 1, [{ type: 'leaveAlliance', countryId: 'ITA' }]);
+  advance(state, 5);
+  assert.equal(state.divisions[divId].stateId, itaState.id, '通告中はイタリアにいられる');
+  advance(state, BALANCE.ALLIANCE_EXIT_DAYS);
+  const d = state.divisions[divId];
+  assert.ok(d, '師団は消えずに戻る');
+  assert.notEqual(state.states[d.stateId].owner, 'ITA', '同盟が切れたらイタリアの州にはいない');
+});
+
+test('解除と宣戦を同じ日に通告すると、同盟が切れる日に開戦する', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'ITA');
   advance(state, 1, [
     { type: 'leaveAlliance', countryId: 'GER' },
     { type: 'declareWar', countryId: 'GER', targetCountryId: 'ITA' },
   ]);
-  assert.equal(state.factions.length, 0);
-  assert.equal(state.countries.GER.faction, null);
-  assert.equal(state.countries.ITA.faction, null);
   assert.equal(state.declarations.filter((d) => d.from === 'GER' && d.to === 'ITA').length, 1);
-  advance(state, BALANCE.WAR_PREP_DAYS + 1);
+  advance(state, Math.max(BALANCE.WAR_PREP_DAYS, BALANCE.ALLIANCE_EXIT_DAYS) - 2);
+  assert.ok(!atWar(state, 'GER', 'ITA'));
+  advance(state, 3);
+  assert.equal(state.countries.GER.faction, null);
   assert.ok(atWar(state, 'GER', 'ITA'));
+});
+
+test('解除の通告は取り消せる（同盟は続く）', () => {
+  const state = quietState();
+  const ctx = newContext();
+  formAlliance(state, ctx, 'GER', 'ITA');
+  advance(state, 1, [{ type: 'leaveAlliance', countryId: 'GER' }]);
+  assert.ok(applyCommand(state, newContext(), { type: 'cancelLeaveAlliance', countryId: 'ITA' }), '通告していない国は取り消せない');
+  advance(state, 3, [{ type: 'cancelLeaveAlliance', countryId: 'GER' }]);
+  advance(state, BALANCE.ALLIANCE_EXIT_DAYS + 5);
+  assert.ok(state.countries.GER.faction && state.countries.GER.faction === state.countries.ITA.faction);
 });
 
 test('3か国の同盟から1国が抜けても、残りの2国の同盟は続く', () => {
@@ -115,6 +160,7 @@ test('3か国の同盟から1国が抜けても、残りの2国の同盟は続�
   formAlliance(state, ctx, 'GER', 'ITA');
   formAlliance(state, ctx, 'GER', 'JAP');
   assert.equal(applyCommand(state, ctx, { type: 'leaveAlliance', countryId: 'ITA' }), null);
+  advance(state, BALANCE.ALLIANCE_EXIT_DAYS + 1);
   assert.equal(state.countries.ITA.faction, null);
   assert.equal(state.factions.length, 1);
   assert.deepEqual([...state.factions[0].members].sort(), ['GER', 'JAP']);

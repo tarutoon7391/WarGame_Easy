@@ -13,6 +13,7 @@ import {
   neighborCountries,
   sameFaction,
   seaAttackPct,
+  exitDays,
 } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
@@ -245,7 +246,13 @@ export function PhoneDiplomacy({
   const relation = (c: CountryId): { text: string; cls: string } => {
     if (view.countries[c].capitulated) return { text: '降伏', cls: '' };
     if (atWar(view, me, c)) return { text: '戦争中', cls: 'danger' };
-    if (sameFaction(view, me, c)) return { text: '同盟', cls: 'ok' };
+    if (sameFaction(view, me, c)) {
+      const mine = exitDays(view, me);
+      if (mine !== null) return { text: `解除まで${mine}日`, cls: 'warn' };
+      const theirs = exitDays(view, c);
+      if (theirs !== null) return { text: `離脱通告・${theirs}日`, cls: 'warn' };
+      return { text: '同盟', cls: 'ok' };
+    }
     if (incoming.has(c)) return { text: '同盟の提案あり', cls: 'accent' };
     const out = view.declarations.find((d) => d.from === me && d.to === c);
     if (out) return { text: `開戦まで${out.daysLeft}日`, cls: 'warn' };
@@ -267,6 +274,7 @@ export function PhoneDiplomacy({
         const rel = relation(c);
         const war = atWar(view, me, c);
         const ally = sameFaction(view, me, c);
+        const leaving = ally && (exitDays(view, me) !== null || exitDays(view, c) !== null);
         const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
         const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
         const canAct = !cc.capitulated && !myCapitulated;
@@ -305,7 +313,24 @@ export function PhoneDiplomacy({
                 </button>
               </>
             )}
-            {canAct && ally && confirmLeave === c && (
+            {canAct && ally && leaving && (
+              <>
+                {exitDays(view, me) !== null && (
+                  <button className="ph-btn wide" onClick={() => onCommand({ type: 'cancelLeaveAlliance', countryId: me })}>
+                    通告取消
+                  </button>
+                )}
+                {!isDeclared && (
+                  <button
+                    className="ph-btn wide danger"
+                    onClick={() => onCommand({ type: 'declareWar', countryId: me, targetCountryId: c })}
+                  >
+                    宣戦する
+                  </button>
+                )}
+              </>
+            )}
+            {canAct && ally && !leaving && confirmLeave === c && (
               <>
                 <button
                   className="ph-btn wide danger-outline"
@@ -314,27 +339,27 @@ export function PhoneDiplomacy({
                     setConfirmLeave(null);
                   }}
                 >
-                  破棄
+                  解除通告
                 </button>
                 <button
                   className="ph-btn wide danger"
                   onClick={() => {
-                    // 同じ日のうちに、同盟を抜けてから宣戦する（命令は送った順に実行される）
+                    // 解除と宣戦を同じ日に通告する（同盟が切れる日に開戦する）
                     onCommand({ type: 'leaveAlliance', countryId: me });
                     onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
                     setConfirmLeave(null);
                   }}
                 >
-                  破棄＋宣戦
+                  解除＋宣戦
                 </button>
                 <button className="ph-btn" onClick={() => setConfirmLeave(null)}>
                   やめる
                 </button>
               </>
             )}
-            {canAct && ally && confirmLeave !== c && (
+            {canAct && ally && !leaving && confirmLeave !== c && (
               <button className="ph-btn wide danger-outline" onClick={() => setConfirmLeave(c)}>
-                同盟破棄
+                同盟解除
               </button>
             )}
             {canAct && !ally && !incoming.has(c) && confirmWar !== c && (

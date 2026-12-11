@@ -25,7 +25,12 @@ export function warPrepDays(state: GameState, from: CountryId, to: CountryId): n
 
 /** 宣戦布告を通告する（準備日数のあと開戦） */
 export function beginDeclaration(state: GameState, ctx: TickContext, from: CountryId, to: CountryId): void {
-  const days = warPrepDays(state, from, to);
+  let days = warPrepDays(state, from, to);
+  // 同盟の解除を通告中の相手：同盟が切れてから開戦する
+  if (sameFaction(state, from, to)) {
+    const left = Math.max(exitOf(state, from)?.daysLeft ?? 0, exitOf(state, to)?.daysLeft ?? 0);
+    days = Math.max(days, left, 1);
+  }
   if (days <= 0) {
     addNews(state, 'war', `${countryName(state, from)}が${countryName(state, to)}に宣戦布告した。`, [from, to]);
     startWar(state, ctx, from, to);
@@ -149,6 +154,68 @@ export function expireProposals(state: GameState): void {
 }
 
 /** 2国（とその陣営）が同じ陣営になれるか */
+/** 同盟の解除を通告中なら、その通告（自国が出したもの） */
+export function exitOf(state: GameState, c: CountryId) {
+  return (state.allianceExits ?? []).find((e) => e.country === c);
+}
+
+/**
+ * 同盟の解除を通告する。すぐには抜けず、ALLIANCE_EXIT_DAYS 日たつと抜ける。
+ * それまでは同盟国のまま（互いの領土を通れる）。通告は同盟国に届く
+ */
+export function noticeLeaveAlliance(state: GameState, ctx: TickContext, c: CountryId): string | null {
+  const country = state.countries[c];
+  const faction = state.factions.find((f) => f.id === country.faction);
+  if (!faction) return '同盟を結んでいません';
+  if (exitOf(state, c)) return 'すでに同盟の解除を通告しています';
+  const days = BALANCE.ALLIANCE_EXIT_DAYS;
+  state.allianceExits ??= [];
+  state.allianceExits.push({ country: c, daysLeft: days, total: days });
+  const others = faction.members.filter((m) => m !== c);
+  // 抜ける国とやりとり中の同盟提案は取り消す
+  state.proposals = state.proposals.filter((p) => p.from !== c && p.to !== c);
+  addNews(
+    state,
+    'alliance',
+    `${country.name}が${faction.name}からの離脱を通告した（解除まで${days}日）。`,
+    [c, ...others],
+  );
+  for (const m of others) ctx.events.push({ kind: 'allianceExitNotice', country: m, from: c });
+  return null;
+}
+
+/** 同盟の解除通告を取り消す（同盟はそのまま続く） */
+export function cancelLeaveAlliance(state: GameState, c: CountryId): string | null {
+  const e = exitOf(state, c);
+  if (!e) return '同盟の解除を通告していません';
+  state.allianceExits = state.allianceExits.filter((x) => x !== e);
+  const country = state.countries[c];
+  const faction = state.factions.find((f) => f.id === country.faction);
+  addNews(state, 'alliance', `${country.name}が同盟の解除通告を取り消した${faction ? `（${faction.name}）` : ''}。`, [c, ...(faction?.members.filter((m) => m !== c) ?? [])]);
+  return null;
+}
+
+/** 解除通告の日数を進め、期限が来た国を同盟から抜けさせる */
+export function advanceAllianceExits(state: GameState): void {
+  if (!state.allianceExits?.length) return;
+  const remaining = [];
+  let changed = false;
+  for (const e of state.allianceExits) {
+    const c = state.countries[e.country];
+    if (c.capitulated || !c.faction) continue; // 降伏した・同盟が先になくなった
+    e.daysLeft -= 1;
+    if (e.daysLeft > 0) {
+      remaining.push(e);
+      continue;
+    }
+    leaveAlliance(state, e.country);
+    changed = true;
+  }
+  state.allianceExits = remaining;
+  // 抜けた国の師団が元の同盟国の領土にいたら、近くの自国の州へ戻す
+  if (changed) relocateStranded(state);
+}
+
 /**
  * 同盟（陣営）から抜ける。残りが1国になったら同盟そのものがなくなる。
  * 戦争はそのまま（すでに戦っている相手とは戦い続ける）。元の同盟国の州にいる師団は、次の日に近くの自国の州へ戻る
@@ -169,7 +236,7 @@ export function leaveAlliance(state: GameState, c: CountryId): string | null {
   }
   // 元の同盟国とやりとり中の提案は取り消す
   state.proposals = state.proposals.filter((p) => !((p.from === c && others.includes(p.to)) || (p.to === c && others.includes(p.from))));
-  addNews(state, 'alliance', `${country.name}が同盟を破棄した（${oldName}）。`, [c, ...others]);
+  addNews(state, 'alliance', `${country.name}が${oldName}から離脱した。`, [c, ...others]);
   return null;
 }
 
@@ -181,6 +248,7 @@ export function canAlly(state: GameState, a: CountryId, b: CountryId): string | 
   if (ca.capitulated || cb.capitulated) return '降伏した国とは同盟できません';
   if (!ca.major || !cb.major) return '小国とは同盟できません';
   if (sameFaction(state, a, b)) return 'すでに同盟しています';
+  if (exitOf(state, a) || exitOf(state, b)) return '同盟の解除を通告中です';
   const sideA = [a, ...alliesOf(state, a)];
   const sideB = [b, ...alliesOf(state, b)];
   for (const x of sideA) for (const y of sideB) if (atWar(state, x, y)) return '戦争中の陣営とは同盟できません';
@@ -334,6 +402,7 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   state.wars = state.wars.filter((w) => w.a !== loser && w.b !== loser);
   state.declarations = state.declarations.filter((d) => d.from !== loser && d.to !== loser);
   state.proposals = state.proposals.filter((p) => p.from !== loser && p.to !== loser);
+  state.allianceExits = (state.allianceExits ?? []).filter((e) => e.country !== loser);
   if (c.faction) {
     const f = state.factions.find((x) => x.id === c.faction);
     if (f) {

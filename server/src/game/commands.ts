@@ -3,7 +3,7 @@ import { BALANCE, DIVISION_STATS, FACTORY_COST } from '../../../shared/constants
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
 import { revealIfRouteDriven } from '../ai/routes';
-import { beginDeclaration, canAlly, formAlliance, leaveAlliance, proposeAlliance } from './diplomacy';
+import { beginDeclaration, canAlly, cancelLeaveAlliance, exitOf, formAlliance, noticeLeaveAlliance, proposeAlliance } from './diplomacy';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
 
@@ -63,7 +63,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (!isCountryId(state, t) || t === cmd.countryId) return '相手国が正しくありません';
       if (state.countries[t].capitulated) return '相手はすでに降伏しています';
       if (atWar(state, cmd.countryId, t)) return 'すでに戦争中です';
-      if (sameFaction(state, cmd.countryId, t)) return '同盟国には宣戦できません';
+      if (sameFaction(state, cmd.countryId, t) && !exitOf(state, cmd.countryId) && !exitOf(state, t)) return '同盟国には宣戦できません（先に同盟の解除を通告）';
       if (state.declarations.some((d) => d.from === cmd.countryId && d.to === t)) return 'すでに宣戦布告を通告しています';
       revealIfRouteDriven(state, cmd.countryId, 'war', t);
       beginDeclaration(state, ctx, cmd.countryId, t);
@@ -96,7 +96,9 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       return null;
     }
     case 'leaveAlliance':
-      return leaveAlliance(state, cmd.countryId);
+      return noticeLeaveAlliance(state, ctx, cmd.countryId);
+    case 'cancelLeaveAlliance':
+      return cancelLeaveAlliance(state, cmd.countryId);
     default:
       return '知らない命令です';
   }

@@ -1,5 +1,5 @@
 // 1日の処理の流れ（順番が大事）
-import { BALANCE, END_DAY, MAJOR_IDS } from '../../../shared/constants';
+import { BALANCE, END_DAY, MAJOR_IDS, rankedIds } from '../../../shared/constants';
 import { dayToJapanese, isoToDay } from '../../../shared/dates';
 import type { Command, CountryId, GameState } from '../../../shared/types';
 import { revealRoutes } from '../ai/routes';
@@ -50,7 +50,7 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
 
 export function scores(state: GameState): Record<CountryId, number> {
   const out = {} as Record<CountryId, number>;
-  for (const id of MAJOR_IDS) out[id] = victoryPointsOf(state, id);
+  for (const id of rankedIds(state)) out[id] = victoryPointsOf(state, id);
   return out;
 }
 

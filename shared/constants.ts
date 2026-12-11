@@ -2,6 +2,12 @@
 import type { CountryId, DivisionType, Terrain } from './types';
 
 /** 主要国（プレイできる国）。それ以外の国は小国 */
+/** ランキング（勝利点の表・グラフ）に出す国：主要国と、人間が選んだ小国 */
+export function rankedIds(s: { playerCountries?: CountryId[]; countries: Record<CountryId, { major: boolean }> }): CountryId[] {
+  const minors = (s.playerCountries ?? []).filter((c) => s.countries[c] && !s.countries[c].major);
+  return [...MAJOR_IDS, ...minors];
+}
+
 export const MAJOR_IDS: CountryId[] = ['GER', 'SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA', 'CHI'];
 
 export const START_DATE = '1936-01-01';

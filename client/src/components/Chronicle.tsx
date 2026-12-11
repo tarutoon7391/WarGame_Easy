@@ -1,6 +1,6 @@
 // 年表：勝利点の移り変わり（グラフ）・この世界線（AIの国が選んだ道）・大きな出来事
 import { useMemo } from 'react';
-import { END_DAY, MAJOR_IDS } from '../../../shared/constants';
+import { END_DAY, rankedIds } from '../../../shared/constants';
 import { dayToJapanese, isoToDay } from '../../../shared/dates';
 import type { CountryId, GameView, NewsKind } from '../../../shared/types';
 import { victoryPoints } from '../lib/game';
@@ -12,15 +12,16 @@ const PAD = { l: 34, r: 74, t: 12, b: 22 };
 
 /** 勝利点の移り変わり。線の右端に国名を置く（降伏した国はその日で線が終わる） */
 export function VpChart({ view, me }: { view: GameView; me: CountryId }) {
+  const ids = rankedIds(view);
   const data = useMemo(() => {
     const points = [...view.history];
     // いまの値も足す（30日ごとの記録の途中でも、線が今日まで届くように）
     const now: Record<CountryId, number> = {};
-    for (const c of MAJOR_IDS) now[c] = victoryPoints(view, c);
+    for (const c of ids) now[c] = victoryPoints(view, c);
     if (!points.length || points[points.length - 1].day < view.day) points.push({ day: view.day, vp: now });
     return points;
   }, [view]);
-  const max = Math.max(50, ...data.flatMap((p) => MAJOR_IDS.map((c) => p.vp[c] ?? 0)));
+  const max = Math.max(50, ...data.flatMap((p) => ids.map((c) => p.vp[c] ?? 0)));
   const top = Math.ceil(max / 50) * 50;
   // サドンデスで1940年を過ぎたら、今日までを横幅いっぱいに使う
   const lastDay = Math.max(END_DAY, view.day);
@@ -32,7 +33,7 @@ export function VpChart({ view, me }: { view: GameView; me: CountryId }) {
   const ticks: number[] = [];
   for (let v = 0; v <= top; v += step) ticks.push(v);
 
-  const lines = MAJOR_IDS.map((c) => {
+  const lines = ids.map((c) => {
     const country = view.countries[c];
     const until = country.capitulatedDay ?? Infinity;
     const pts = data.filter((p) => p.day <= until).map((p) => ({ day: p.day, v: p.vp[c] ?? 0 }));

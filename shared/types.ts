@@ -238,6 +238,8 @@ export type GameState = {
   declarations: WarDeclaration[];
   proposals: AllianceProposal[];
   allianceExits: AllianceExit[];
+  /** 人間が選んで始めた国（途中で抜けてAIになっても残る）。小国でもランキングに出す */
+  playerCountries: CountryId[];
   factions: Faction[];
   battles: Battle[];
   news: NewsItem[];

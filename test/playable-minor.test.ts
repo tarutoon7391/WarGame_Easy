@@ -67,3 +67,15 @@ test('AIの小国は、国境を接する平和な小国の申し込みを受け
   assert.notEqual(state.countries.ENG.faction, state.countries.LIT.faction, 'イギリスは断る');
   assert.equal(state.proposals.length, 0);
 });
+
+test('人間が選んだ小国は勝利点のランキングに入る（AIの小国は入らない）', async () => {
+  const { scores } = await import('../server/src/game/tick');
+  const state = createInitialState({ roomId: 't', humanCountries: ['FIN', 'GER'], seed: 1 });
+  const sc = scores(state);
+  assert.ok('FIN' in sc);
+  assert.ok('GER' in sc && 'USA' in sc);
+  assert.ok(!('POL' in sc));
+  // 途中で抜けてAIになっても残る
+  state.countries.FIN.controller = 'ai';
+  assert.ok('FIN' in scores(state));
+});

@@ -1,4 +1,4 @@
-import { MAJOR_IDS } from '../../../shared/constants';
+import { MAJOR_IDS, rankedIds } from '../../../shared/constants';
 import { dayToJapanese } from '../../../shared/dates';
 import type { CountryId, GameView } from '../../../shared/types';
 import { victoryPoints } from '../lib/game';
@@ -9,8 +9,9 @@ type Props = { view: GameView; me: CountryId; onClose: () => void; onLeave: () =
 
 export function EndOverlay({ view, me, onClose, onLeave }: Props) {
   const over = view.gameOver;
-  const scores = over?.scores ?? Object.fromEntries(MAJOR_IDS.map((c) => [c, victoryPoints(view, c)]));
-  const ranking = [...MAJOR_IDS].sort((a, b) => scores[b] - scores[a]);
+  const ids = rankedIds(view);
+  const scores: Record<CountryId, number> = Object.fromEntries(ids.map((c) => [c, over?.scores[c] ?? victoryPoints(view, c)]));
+  const ranking = [...ids].sort((a, b) => scores[b] - scores[a]);
   // サドンデスは最後まで残った陣営の全員が勝ち
   const won = over?.winner === me || (over?.reason === 'suddenDeath' && !view.countries[me].capitulated);
   const survivors = MAJOR_IDS.filter((c) => !view.countries[c].capitulated).map((c) => view.countries[c].name).join('・');
@@ -44,6 +45,7 @@ export function EndOverlay({ view, me, onClose, onLeave }: Props) {
                 <td>{i + 1}</td>
                 <td>
                   <Flag id={c} color={view.countries[c].color} name={view.countries[c].name} size="sm" /> {view.countries[c].name}
+                  {!view.countries[c].major && <span className="muted small">（小国）</span>}
                   {view.countries[c].capitulated && <span className="muted small">（降伏）</span>}
                 </td>
                 <td className="num">{scores[c]}</td>

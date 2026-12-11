@@ -6,6 +6,7 @@ export type GameEvent =
   | { kind: 'warStarted'; country: CountryId; enemy: CountryId }
   | { kind: 'capitalNeighborLost'; country: CountryId; stateId: string }
   | { kind: 'allianceProposal'; country: CountryId; from: CountryId }
+  | { kind: 'allianceExitNotice'; country: CountryId; from: CountryId }
   | { kind: 'capitulated'; country: CountryId };
 
 export type RejectedCommand = { command: Command; reason: string };

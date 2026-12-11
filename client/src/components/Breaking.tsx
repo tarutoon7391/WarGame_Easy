@@ -16,7 +16,7 @@ function isBig(view: GameView, me: CountryId, n: NewsItem): boolean {
     return false;
   }
   if (n.kind === 'declaration') return n.countries[1] === me; // 自国が宣戦を通告された
-  if (n.kind === 'alliance') return n.text.includes('同盟を結んだ') || n.text.includes('同盟を破棄');
+  if (n.kind === 'alliance') return n.text.includes('同盟を結んだ') || n.text.includes('から離脱した') || (n.text.includes('離脱を通告') && n.countries.includes(me));
   return false;
 }
 

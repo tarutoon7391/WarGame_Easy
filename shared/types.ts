@@ -46,7 +46,8 @@ export type Command =
   | { type: 'proposeAlliance'; countryId: CountryId; targetCountryId: CountryId }
   | { type: 'respondAlliance'; countryId: CountryId; fromCountryId: CountryId; accept: boolean }
   /** 自分が同盟（陣営）から抜ける。抜けたあとは元の同盟国にも宣戦できる */
-  | { type: 'leaveAlliance'; countryId: CountryId };
+  | { type: 'leaveAlliance'; countryId: CountryId }
+  | { type: 'cancelLeaveAlliance'; countryId: CountryId };
 
 export type Division = {
   id: string;
@@ -166,6 +167,8 @@ export type Country = {
 export type War = { a: CountryId; b: CountryId; since: number };
 export type WarDeclaration = { from: CountryId; to: CountryId; daysLeft: number; total: number };
 export type AllianceProposal = { from: CountryId; to: CountryId; day: number };
+/** 同盟の解除通告。daysLeft 日たつと、その国は同盟から抜ける（それまでは同盟国のまま） */
+export type AllianceExit = { country: CountryId; daysLeft: number; total: number };
 export type Faction = { id: string; name: string; members: CountryId[] };
 
 export type Battle = {
@@ -228,6 +231,7 @@ export type GameState = {
   wars: War[];
   declarations: WarDeclaration[];
   proposals: AllianceProposal[];
+  allianceExits: AllianceExit[];
   factions: Faction[];
   battles: Battle[];
   news: NewsItem[];

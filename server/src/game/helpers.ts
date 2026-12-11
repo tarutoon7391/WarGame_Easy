@@ -35,7 +35,7 @@ export function addNews(state: GameState, kind: NewsKind, text: string, countrie
 /** 年表に残す出来事か：世界線・終戦・同盟の成立と破棄・主要国の降伏・主要国どうしの開戦・小国の併合 */
 function isHistoric(state: GameState, kind: NewsKind, text: string, countries: CountryId[]): boolean {
   if (kind === 'worldline' || kind === 'game' || kind === 'capitulation') return true;
-  if (kind === 'alliance') return text.includes('同盟を結んだ') || text.includes('同盟を破棄');
+  if (kind === 'alliance') return text.includes('同盟を結んだ') || text.includes('から離脱した') || text.includes('離脱を通告');
   if (kind === 'war') {
     if (text.includes('包囲された')) return true;
     return (text.includes('開戦した') || text.includes('宣戦布告した')) && countries.length >= 2;

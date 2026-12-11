@@ -11,10 +11,14 @@ export function EndOverlay({ view, me, onClose, onLeave }: Props) {
   const over = view.gameOver;
   const scores = over?.scores ?? Object.fromEntries(MAJOR_IDS.map((c) => [c, victoryPoints(view, c)]));
   const ranking = [...MAJOR_IDS].sort((a, b) => scores[b] - scores[a]);
-  const won = over?.winner === me;
+  // サドンデスは最後まで残った陣営の全員が勝ち
+  const won = over?.winner === me || (over?.reason === 'suddenDeath' && !view.countries[me].capitulated);
+  const survivors = MAJOR_IDS.filter((c) => !view.countries[c].capitulated).map((c) => view.countries[c].name).join('・');
   const title = over ? (won ? '勝利' : '敗北') : '降伏';
   const sub = over
-    ? over.reason === 'conquest'
+    ? over.reason === 'suddenDeath'
+      ? `${dayToJapanese(over.day)}、サドンデス決着。最後まで残ったのは${survivors}。`
+      : over.reason === 'conquest'
       ? `${view.countries[over.winner].name}がほかの主要国をすべて降伏させた。`
       : `${dayToJapanese(over.day)}、勝利点で${view.countries[over.winner].name}の勝利。`
     : `${view.countries[me].name}は首都を失い降伏した。ゲームの続きは観戦できます。`;

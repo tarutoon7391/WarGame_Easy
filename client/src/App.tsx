@@ -116,10 +116,10 @@ export function App() {
     };
   }, [pushToast, resetToTitle]);
 
-  const startSolo = (countryId: CountryId, ifRoutes: boolean, routes: Record<CountryId, string> | undefined, alliances: boolean) => {
+  const startSolo = (countryId: CountryId, ifRoutes: boolean, routes: Record<CountryId, string> | undefined, alliances: boolean, suddenDeath: boolean) => {
     setBusy(true);
     setView(null);
-    socket.emit('startGame', { countryId, name, ifRoutes, routes, alliances });
+    socket.emit('startGame', { countryId, name, ifRoutes, routes, alliances, suddenDeath });
   };
 
   const leave = (back: Menu = 'title') => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, MatchView } from '../../../shared/types';
 import { CountryCard } from './title/CountryCard';
-import { AllianceToggle, WorldlineToggle } from './title/SoloScreen';
+import { AllianceToggle, SuddenDeathToggle, WorldlineToggle } from './title/SoloScreen';
 import { Flag } from './Flag';
 
 type Props = {
@@ -11,7 +11,7 @@ type Props = {
   onPick: (id: CountryId | null) => void;
   onStart: () => void;
   /** IF世界線のON/OFF（ホストだけが変えられる） */
-  onOption: (opts: { ifRoutes?: boolean; alliances?: boolean }) => void;
+  onOption: (opts: { ifRoutes?: boolean; alliances?: boolean; suddenDeath?: boolean }) => void;
   onLeave: () => void;
   pushToast: (text: string, kind?: 'error' | 'info') => void;
 };
@@ -104,6 +104,7 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
       <div className="start-options">
         <WorldlineToggle mode={match.ifRoutes ? 'if' : 'history'} onChange={isHost ? (m) => onOption({ ifRoutes: m === 'if' }) : undefined} disabled={!isHost} />
         <AllianceToggle value={match.alliances} onChange={isHost ? (v) => onOption({ alliances: v }) : undefined} disabled={!isHost} />
+        <SuddenDeathToggle value={match.suddenDeath} onChange={isHost ? (v) => onOption({ suddenDeath: v }) : undefined} disabled={!isHost} />
       </div>
       <div className="lobby-status">{status}</div>
 

@@ -12,6 +12,7 @@ import {
   minors,
   neighborCountries,
   sameFaction,
+  seaAttackPct,
 } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
@@ -34,6 +35,7 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
       <div className="ph-summary">
         <UnitCount infantry={inf} tank={divs.length - inf} />
         <span className={unassigned.length ? 'ph-accent' : 'muted'}>未割り当て {unassigned.length}</span>
+        <span className="muted">海越しの攻撃 {seaAttackPct(mine.modifiers.seaAttack)}％</span>
       </div>
       <Paged
         items={targets}

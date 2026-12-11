@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio } from '../../lib/game';
+import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio, seaAttackPct } from '../../lib/game';
 import { Bar, Chip, Section, UnitCount } from '../ui';
 
 type Props = {
@@ -46,6 +46,8 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
         <b>{Math.round(avgOrg * 100)}％</b>
         <span>未割り当て</span>
         <b>{unassigned.length}師団</b>
+        <span>海を越えた攻撃</span>
+        <b title="海上ルートから攻めるときの攻撃力（陸から攻めるときを100％として）。国家方針などで上がる">{seaAttackPct(me_.modifiers.seaAttack)}％</b>
       </div>
 
       <Section title="戦線（国境への割り当て）">

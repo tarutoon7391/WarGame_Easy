@@ -1,4 +1,5 @@
 // モックLLM：APIキーがないときに、ルールベースで方針を返す（開発・テスト用）
+import { BALANCE, MAJOR_IDS } from '../../../shared/constants';
 import { isoToDay } from '../../../shared/dates';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
@@ -84,6 +85,15 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
   }
 
   // 小国を守る約束（独立保証）はない。小国が攻められても、大国は小国のために参戦しない
+
+  // サドンデス：1940年からは総力戦。同じ陣営でない主要国に、勝ち目が少しでもあれば順に宣戦する
+  if (state.suddenDeath && state.day >= isoToDay(BALANCE.SUDDEN_DEATH_TOTAL_WAR) && !busy) {
+    const rivals = MAJOR_IDS.filter((m) => m !== self && !state.countries[m].capitulated && !sameFaction(state, self, m) && !enemies.includes(m))
+      .map((m) => ({ m, ratio: myPower / Math.max(1, factionPower(state, m)), border: borderStates(state, self, m).length > 0 }))
+      .filter((r) => r.border && r.ratio >= 0.5)
+      .sort((a, b) => b.ratio - a.ratio || (a.m < b.m ? -1 : 1));
+    if (rivals.length && !warTargets.some((t) => !enemies.includes(t))) warTargets.push(rivals[0].m);
+  }
 
   // ---- 同盟 ----
   const allianceProposals: CountryId[] = [];

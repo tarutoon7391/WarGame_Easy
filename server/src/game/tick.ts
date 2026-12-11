@@ -1,5 +1,6 @@
 // 1日の処理の流れ（順番が大事）
 import { BALANCE, END_DAY, MAJOR_IDS } from '../../../shared/constants';
+import { dayToJapanese, isoToDay } from '../../../shared/dates';
 import type { Command, CountryId, GameState } from '../../../shared/types';
 import { revealRoutes } from '../ai/routes';
 import { processCombat } from './combat';
@@ -63,11 +64,28 @@ export function checkVictory(state: GameState): void {
     state.paused = true;
     return;
   }
-  if (state.day >= END_DAY) {
+  if (state.suddenDeath) {
+    // サドンデス：残った主要国がすべて同じ陣営になったら終わり（同盟なしなら最後の1国）
+    const sideOf = (c: (typeof active)[number]) => c.faction ?? c.id;
+    if (active.length > 0 && active.every((c) => sideOf(c) === sideOf(active[0]))) {
+      const sc = scores(state);
+      const winner = [...active].sort((a, b) => sc[b.id] - sc[a.id] || (a.id < b.id ? -1 : 1))[0].id;
+      state.gameOver = { winner, reason: 'suddenDeath', scores: sc, day: state.day };
+      const names = active.map((c) => c.name).join('・');
+      addNews(state, 'game', `サドンデス決着。最後まで残った${names}の勝利！`, active.map((c) => c.id));
+      state.paused = true;
+      return;
+    }
+    if (state.day < isoToDay(BALANCE.SUDDEN_DEATH_LIMIT)) return;
+    // 打ち切り：勝利点で決める
+  } else if (state.day < END_DAY) return;
+  {
     const sc = scores(state);
     const winner = [...MAJOR_IDS].sort((a, b) => sc[b] - sc[a] || (a < b ? -1 : 1))[0];
     state.gameOver = { winner, reason: 'victoryPoints', scores: sc, day: state.day };
-    addNews(state, 'game', `1939年12月31日、終戦。勝利点${sc[winner]}で${state.countries[winner].name}の勝利！`, [winner]);
+    const when = state.suddenDeath ? `${dayToJapanese(state.day)}、決着がつかないまま打ち切り` : '1939年12月31日、終戦';
+    addNews(state, 'game', `${when}。勝利点${sc[winner]}で${state.countries[winner].name}の勝利！`, [winner]);
     state.paused = true;
   }
 }
+

@@ -26,6 +26,8 @@ export function createInitialState(opts: {
   fixedRoutes?: Record<CountryId, string>;
   /** 同盟あり（省略時はあり） */
   alliances?: boolean;
+  /** サドンデス（省略時はなし） */
+  suddenDeath?: boolean;
 }): GameState {
   const data = loadGameData();
   const states: Record<string, State> = {};
@@ -55,7 +57,7 @@ export function createInitialState(opts: {
         manpower: 0,
         production: 0,
         construction: 0,
-        seaAttack: 0,
+        seaAttack: BALANCE.START_SEA_ATTACK[c.id] ?? 0,
         warPrep: {},
         warPrepAll: 0,
       },
@@ -92,6 +94,7 @@ export function createInitialState(opts: {
     supplyLog: {},
     ifRoutes: opts.ifRoutes ?? false,
     alliances: opts.alliances ?? true,
+    suddenDeath: opts.suddenDeath ?? false,
     routes: {},
     worldline: [],
     chronicle: [],

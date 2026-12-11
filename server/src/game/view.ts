@@ -1,5 +1,6 @@
 // 国ごとに見せる情報を作る。Phase 1 は全部見せるが、送信は必ずここを通す（オンライン版で霧を入れるため）
 import { BALANCE, END_DAY, SPEED_OPTIONS, START_DATE } from '../../../shared/constants';
+import { isoToDay } from '../../../shared/dates';
 import type { CountryId, GameState, GameView, StaticData } from '../../../shared/types';
 import { loadGameData } from '../data';
 
@@ -17,7 +18,7 @@ export function buildStaticData(state: GameState): StaticData {
     edges: state.edges,
     focuses: loadGameData().focuses,
     startDate: START_DATE,
-    endDay: END_DAY,
+    endDay: state.suddenDeath ? isoToDay(BALANCE.SUDDEN_DEATH_LIMIT) : END_DAY,
     speedOptions: SPEED_OPTIONS,
   };
 }

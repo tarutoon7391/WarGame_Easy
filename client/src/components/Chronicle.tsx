@@ -22,9 +22,12 @@ export function VpChart({ view, me }: { view: GameView; me: CountryId }) {
   }, [view]);
   const max = Math.max(50, ...data.flatMap((p) => MAJOR_IDS.map((c) => p.vp[c] ?? 0)));
   const top = Math.ceil(max / 50) * 50;
-  const x = (day: number) => PAD.l + (day / END_DAY) * (CW - PAD.l - PAD.r);
+  // サドンデスで1940年を過ぎたら、今日までを横幅いっぱいに使う
+  const lastDay = Math.max(END_DAY, view.day);
+  const x = (day: number) => PAD.l + (day / lastDay) * (CW - PAD.l - PAD.r);
   const y = (v: number) => CH - PAD.b - (v / top) * (CH - PAD.t - PAD.b);
-  const years = [1936, 1937, 1938, 1939].map((yr) => ({ yr, day: isoToDay(`${yr}-01-01`) }));
+  const years: { yr: number; day: number }[] = [];
+  for (let yr = 1936; isoToDay(`${yr}-01-01`) <= lastDay; yr++) years.push({ yr, day: isoToDay(`${yr}-01-01`) });
   const step = top <= 200 ? 50 : top <= 400 ? 100 : 200;
   const ticks: number[] = [];
   for (let v = 0; v <= top; v += step) ticks.push(v);

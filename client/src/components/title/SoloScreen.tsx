@@ -9,12 +9,34 @@ type Props = {
   connected: boolean;
   busy: boolean;
   /** routes は「自分で決める」のときだけ（国 → 道のID か 'historical'。書いていない国はくじ） */
-  onStart: (id: CountryId, ifRoutes: boolean, routes: Record<CountryId, string> | undefined, alliances: boolean) => void;
+  onStart: (id: CountryId, ifRoutes: boolean, routes: Record<CountryId, string> | undefined, alliances: boolean, suddenDeath: boolean) => void;
   onBack: () => void;
 };
 
 const IF_KEY = 'wargame-easy:if-routes';
 const ALLY_KEY = 'wargame-easy:alliances';
+const SD_KEY = 'wargame-easy:sudden-death';
+
+/** 通常（1939年末で勝利点）／サドンデスの切り替え（1人用の画面とロビーで使う） */
+export function SuddenDeathToggle({ value, onChange, disabled }: { value: boolean; onChange?: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className={`wl-toggle ${disabled ? 'readonly' : ''}`}>
+      <div className="wl-toggle-btns" role="group" aria-label="終わり方">
+        <button className={`btn ${!value ? 'toggle on' : ''}`} disabled={disabled && value} onClick={() => onChange?.(false)}>
+          1939年まで
+        </button>
+        <button className={`btn ${value ? 'toggle on' : ''}`} disabled={disabled && !value} onClick={() => onChange?.(true)}>
+          サドンデス
+        </button>
+      </div>
+      <span className="muted small">
+        {value
+          ? '1939年が終わっても続き、主要国が1つの陣営だけになるまで戦います。1940年からは全員が敵です。'
+          : '1939年12月31日に、勝利点がいちばん多い国の勝ち。'}
+      </span>
+    </div>
+  );
+}
 
 /** 同盟あり／なしの切り替え（1人用の画面とロビーで使う） */
 export function AllianceToggle({ value, onChange, disabled }: { value: boolean; onChange?: (v: boolean) => void; disabled?: boolean }) {
@@ -107,13 +129,18 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
     setAlliancesState(v);
     localStorage.setItem(ALLY_KEY, v ? '1' : '0');
   };
+  const [sudden, setSuddenState] = useState(() => localStorage.getItem(SD_KEY) === '1');
+  const setSudden = (v: boolean) => {
+    setSuddenState(v);
+    localStorage.setItem(SD_KEY, v ? '1' : '0');
+  };
   const chosen = countries.find((c) => c.id === selected);
   const start = (id: CountryId) => {
-    if (mode !== 'custom') return onStart(id, mode === 'if', undefined, alliances);
+    if (mode !== 'custom') return onStart(id, mode === 'if', undefined, alliances, sudden);
     // 「おまかせ」と自分の国は送らない（サーバーがくじで決める／人間の国には道がない）
     const fixed: Record<CountryId, string> = {};
     for (const c of countries) if (c.id !== id && custom[c.id] && custom[c.id] !== 'random') fixed[c.id] = custom[c.id];
-    onStart(id, true, fixed, alliances);
+    onStart(id, true, fixed, alliances, sudden);
   };
   return (
     <div className="start-inner">
@@ -155,6 +182,7 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
         <div className="start-options">
           <WorldlineToggle mode={mode} onChange={setMode} allowCustom />
           <AllianceToggle value={alliances} onChange={setAlliances} />
+          <SuddenDeathToggle value={sudden} onChange={setSudden} />
         </div>
         <div className="start-actions">
           <button className="btn big" onClick={onBack}>

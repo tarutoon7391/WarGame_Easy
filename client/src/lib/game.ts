@@ -165,3 +165,8 @@ export function formatManpower(n: number): string {
   if (n >= 10000) return `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}万`;
   return `${Math.round(n)}`;
 }
+
+/** 海上ルートから攻めるときの攻撃力（陸からを100として）。基本は半分で、国家方針などの上乗せで上がる（最大100） */
+export function seaAttackPct(bonus: number): number {
+  return Math.round(Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + bonus)) * 100);
+}

@@ -210,7 +210,8 @@ export type HistoryPoint = { day: number; vp: Record<CountryId, number> };
 
 export type GameOver = {
   winner: CountryId;
-  reason: 'victoryPoints' | 'conquest';
+  /** suddenDeath：サドンデスで最後まで残った陣営 */
+  reason: 'victoryPoints' | 'conquest' | 'suddenDeath';
   scores: Record<CountryId, number>;
   day: number;
 };
@@ -241,6 +242,8 @@ export type GameState = {
   ifRoutes: boolean;
   /** 同盟あり（false なら同盟は結べない。どの国も1国だけで戦う） */
   alliances: boolean;
+  /** サドンデス：1939年末で終わらず、主要国が1つの陣営だけになるまで続ける */
+  suddenDeath: boolean;
   /** 国 → 選ばれた道のID。明かされるまで画面には送らない（サーバーだけが持つ） */
   routes: Record<CountryId, string>;
   /** 明かされた世界線 */
@@ -301,6 +304,8 @@ export type MatchView = {
   ifRoutes: boolean;
   /** 同盟ありか（ホストがロビーで決める） */
   alliances: boolean;
+  /** サドンデスか（ホストがロビーで決める） */
+  suddenDeath: boolean;
 };
 
 // ---- Socket.io イベント ----
@@ -322,14 +327,21 @@ export type ServerToClient = {
 
 export type ClientToServer = {
   /** 1人で遊ぶ：自分だけのルームを作ってすぐ始める */
-  startGame: (data: { countryId: CountryId; name?: string; ifRoutes?: boolean; routes?: Record<CountryId, string>; alliances?: boolean }) => void;
+  startGame: (data: {
+    countryId: CountryId;
+    name?: string;
+    ifRoutes?: boolean;
+    routes?: Record<CountryId, string>;
+    alliances?: boolean;
+    suddenDeath?: boolean;
+  }) => void;
   createMatch: (data: { name: string }) => void;
   joinMatch: (data: { code: string; name: string }) => void;
   /** null で選択を外す */
   pickCountry: (data: { countryId: CountryId | null }) => void;
   startMatch: () => void;
   /** ロビーでルームの設定を変える（ホストだけ） */
-  setMatchOption: (data: { ifRoutes?: boolean; alliances?: boolean }) => void;
+  setMatchOption: (data: { ifRoutes?: boolean; alliances?: boolean; suddenDeath?: boolean }) => void;
   resumeGame: (data: { code: string; token: string }) => void;
   /** ロビーなら抜ける。ゲーム中なら自分の国を AI に任せて抜ける（最後の1人ならゲーム終了） */
   leaveGame: () => void;

@@ -1740,6 +1740,27 @@ select {
 .title-panel .title-menu .btn {
   width: auto;
 }
+/* 低い画面：1人用の開始画面の設定（世界線・同盟・終わり方）は横に並べ、説明文は省く（ボタンの名前で分かる） */
+@media (max-height: 560px) {
+  .start-bottom .start-options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .start-bottom .wl-toggle > .muted {
+    display: none;
+  }
+  .start-bottom .start-options .wl-toggle {
+    flex: none;
+  }
+  .start-bottom .wl-toggle-btns {
+    gap: 2px;
+  }
+  .start-bottom .wl-toggle .btn {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+}
 /* 低い画面（横向きのスマホなど）：国旗・板・国の形をそれぞれ小さくして、上から順に重ならずに収める */
 @media (max-height: 560px) {
   .title-band {

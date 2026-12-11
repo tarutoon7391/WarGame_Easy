@@ -1222,6 +1222,10 @@ export const SEA_LINKS: [string, string, string][] = [
   ['sha', 'fuk', '東シナ海'],
   ['man', 'tai', 'バシー海峡'],
   ['tok', 'spn', '南洋航路'],
+  // 日本から南方へ（仏領インドシナ・オランダ領ニューギニア）
+  ['jtak', 'hni', '海南島沖'],
+  ['jtak', 'sai', 'インドシナ航路'],
+  ['spn', 'dhol', 'カロリン諸島'],
   ['spn', 'gum', 'マリアナ諸島'],
   ['gum', 'man', 'フィリピン海'],
   ['hon', 'gum', '中部太平洋航路'],

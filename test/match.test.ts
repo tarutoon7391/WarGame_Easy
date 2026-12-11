@@ -193,3 +193,14 @@ it('IF世界線の設定：最初はON。変えられるのはホストだけで
   assert.equal(m.setOption(host.id, { ifRoutes: 'yes' }), null, '変な値は無視');
   assert.equal(m.ifRoutes, false);
 });
+
+it('サドンデスの設定：最初はなし。ホストだけがロビーで変えられる', () => {
+  const m = new Match('SSSSS');
+  const host = m.addPlayer('ほすと') as Player;
+  const guest = m.addPlayer('げすと') as Player;
+  assert.equal(m.view(host.id).suddenDeath, false);
+  assert.ok(m.setOption(guest.id, { suddenDeath: true }));
+  assert.equal(m.suddenDeath, false);
+  assert.equal(m.setOption(host.id, { suddenDeath: true }), null);
+  assert.equal(m.view(guest.id).suddenDeath, true);
+});

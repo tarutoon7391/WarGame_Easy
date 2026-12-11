@@ -111,6 +111,12 @@ export const BALANCE = {
   /** 首都を取られた小国は、元の領土の勝利点のこの割合以上、州の数のこの割合以上を持っていれば、首都を移して戦い続ける */
   MINOR_RELOCATE_VP_RATIO: 0.5,
   MINOR_RELOCATE_STATE_RATIO: 0.4,
+  /** サドンデス：1939年が終わっても続け、最後の陣営が残るまで戦う。終わらない場合の打ち切り日 */
+  SUDDEN_DEATH_LIMIT: '1949-12-31',
+  /** サドンデスで、AIが残りの主要国すべてに戦争を仕掛け始める日 */
+  SUDDEN_DEATH_TOTAL_WAR: '1940-01-01',
+  /** 最初から持っている「海を越えた攻撃」の上乗せ（海洋国家。+0.2 なら海越しの攻撃が 0.5 → 0.6 倍） */
+  START_SEA_ATTACK: { JAP: 0.2 } as Record<string, number>,
   /** 小国の師団の防御力の上乗せ（祖国防衛。+0.2 = +20%） */
   MINOR_DEFENSE_BONUS: 0.4,
   /**

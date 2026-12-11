@@ -48,6 +48,7 @@ export function runFieldAI(state: GameState, id: CountryId, memory: FieldMemory,
   if (!c.major) {
     // 小国：工場は建てず、少しずつ歩兵を作り、攻められたら国境を守るだけ
     planMinorProduction(state, id, idx, cmds);
+    planMinorAllianceResponses(state, id, cmds);
     planMilitary(state, id, idx, cmds, true);
     return cmds;
   }
@@ -117,6 +118,27 @@ function planMinorProduction(state: GameState, id: CountryId, idx: AiIndex, cmds
   cmds.push({ type: 'build', countryId: id, item: wantTank ? 'tank' : 'infantry' });
 }
 
+/**
+ * AIの小国への同盟の申し込み（人間の小国から来る）に答える。
+ * 同じ敵と戦っているなら受ける。相手が戦争中なら巻き込まれないよう断る。どちらも平和なら、国境を接していれば受ける
+ */
+function planMinorAllianceResponses(state: GameState, id: CountryId, cmds: Command[]): void {
+  for (const pr of state.proposals.filter((x) => x.to === id)) {
+    if (state.day - pr.day < 3) continue;
+    const enemies = enemiesOf(state, id);
+    const theirs = enemiesOf(state, pr.from);
+    let accept: boolean;
+    if (theirs.some((e) => enemies.includes(e))) accept = true;
+    else if (theirs.length > 0) accept = false;
+    else {
+      accept = Object.values(state.states).some(
+        (s) => s.owner === id && neighbors(state, s.id).some((n) => !n.edge.sea && state.states[n.id].owner === pr.from),
+      );
+    }
+    cmds.push({ type: 'respondAlliance', countryId: id, fromCountryId: pr.from, accept });
+  }
+}
+
 function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx: AiIndex, cmds: Command[]): void {
   const c = state.countries[id];
   const p = c.policy;
@@ -142,6 +164,15 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx
   }
 
   for (const pr of state.proposals.filter((x) => x.to === id)) {
+    if (!state.countries[pr.from].major) {
+      // 小国からの申し込み：基本は断る。同じ敵と戦っているときだけ受ける
+      if (state.day - pr.day < 3) continue;
+      const enemies = enemiesOf(state, id);
+      const commonEnemy = enemiesOf(state, pr.from).some((e) => enemies.includes(e));
+      const accept = commonEnemy && !wouldFightFriend(state, id, pr.from, personalityOf(state, id).friendly);
+      cmds.push({ type: 'respondAlliance', countryId: id, fromCountryId: pr.from, accept });
+      continue;
+    }
     const resp = p.allianceResponses.find((r) => r.from === pr.from);
     if (resp) {
       cmds.push({ type: 'respondAlliance', countryId: id, fromCountryId: pr.from, accept: resp.accept });

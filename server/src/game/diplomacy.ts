@@ -246,7 +246,6 @@ export function canAlly(state: GameState, a: CountryId, b: CountryId): string | 
   const ca = state.countries[a];
   const cb = state.countries[b];
   if (ca.capitulated || cb.capitulated) return '降伏した国とは同盟できません';
-  if (!ca.major || !cb.major) return '小国とは同盟できません';
   if (sameFaction(state, a, b)) return 'すでに同盟しています';
   if (exitOf(state, a) || exitOf(state, b)) return '同盟の解除を通告中です';
   const sideA = [a, ...alliesOf(state, a)];

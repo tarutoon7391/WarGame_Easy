@@ -180,7 +180,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                 {canAct && !ally && (
                   <div className="row-buttons">
                     {warButton(c, war || ally || isDeclared)}
-                    {view.alliances && view.countries[me].major && (
+                    {view.alliances && (
                       <button
                         className="btn sm"
                         disabled={war || ally || proposed || isDeclared}
@@ -211,6 +211,9 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
             const f = factoryTotals(view, c);
             const war = atWar(view, me, c);
             const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
+            const ally = sameFaction(view, me, c);
+            const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
+            const meMinor = !view.countries[me].major;
             return (
               <div key={c} className={`dip-row minor ${c === picked ? 'picked' : ''}`}>
                 <div className="dip-top">
@@ -220,8 +223,32 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                   </span>
                   <span className={`tag ${rel.cls}`}>{rel.text}</span>
                 </div>
-                {!cc.capitulated && !myCapitulated && !war && (
-                  <div className="row-buttons">{warButton(c, sameFaction(view, me, c) || isDeclared)}</div>
+                {!cc.capitulated && !myCapitulated && !war && !ally && (
+                  <div className="row-buttons">
+                    {warButton(c, isDeclared)}
+                    {meMinor && view.alliances && (
+                      <button
+                        className="btn sm"
+                        disabled={proposed || isDeclared}
+                        onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
+                      >
+                        同盟を提案
+                      </button>
+                    )}
+                  </div>
+                )}
+                {!cc.capitulated && !myCapitulated && ally && (
+                  <div className="row-buttons">
+                    {exitDays(view, me) !== null ? (
+                      <button className="btn sm" onClick={() => onCommand({ type: 'cancelLeaveAlliance', countryId: me })}>
+                        解除通告を取り消す
+                      </button>
+                    ) : (
+                      <button className="btn sm danger-outline" onClick={() => onCommand({ type: 'leaveAlliance', countryId: me })}>
+                        同盟を解除（{BALANCE.ALLIANCE_EXIT_DAYS}日後）
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             );
@@ -231,7 +258,10 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
           {allMinors ? '関わりのある小国だけ表示' : 'すべての小国を表示'}
         </button>
         <div className="hint">
-          小国とは同盟できません。準備は{BALANCE.WAR_PREP_DAYS_MINOR}日。首都を取ると降伏し、すべての州・工場があなたのものに（人的資源は半分）。攻めるときは、同盟国は加わりません。
+          {view.countries[me].major
+            ? '主要国から小国へは同盟を申し込めません。'
+            : '小国どうし・小国から主要国へ同盟を申し込めます。主要国はふつう断りますが、同じ敵と戦っていれば受けることがあります。'}
+          小国への宣戦の準備は{BALANCE.WAR_PREP_DAYS_MINOR}日。首都を取ると降伏し、すべての州・工場があなたのものに（人的資源は半分）。攻めるときは、同盟国は加わりません。
         </div>
       </Section>
 

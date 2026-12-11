@@ -373,7 +373,7 @@ export function PhoneDiplomacy({
             )}
             {canAct && !ally && !incoming.has(c) && confirmWar !== c && (
               <>
-                {cc.major && view.countries[me].major && view.alliances && (
+                {view.alliances && (cc.major || !view.countries[me].major) && (
                   <button
                     className="ph-btn wide"
                     disabled={war || ally || proposed || isDeclared}

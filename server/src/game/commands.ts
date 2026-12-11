@@ -74,6 +74,9 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
     case 'proposeAlliance': {
       const t = cmd.targetCountryId;
       if (!isCountryId(state, t)) return '相手国が正しくありません';
+      // 小国が入る同盟は、人間が動かす小国から申し込むときだけ（AIの小国は申し込まない。主要国から小国へも申し込めない）
+      if (!country.major && country.controller !== 'human') return 'AIの小国は同盟を申し込みません';
+      if (country.major && !state.countries[t].major) return '主要国から小国へは同盟を申し込めません';
       const reason = canAlly(state, cmd.countryId, t);
       if (reason) return reason;
       if (state.proposals.some((p) => (p.from === cmd.countryId && p.to === t) || (p.from === t && p.to === cmd.countryId))) {

@@ -20,9 +20,9 @@ test('小国も人間が選べる：ポーランドを人間が動かし、AIは
   assert.ok(!isPlayableId('XXX'));
 });
 
-test('小国にも国家方針が8個あり、人間が進められる', () => {
+test('小国にも国家方針が16個あり、人間が進められる', () => {
   const list = focusesOf('POL');
-  assert.equal(list.length, 8);
+  assert.equal(list.length, 16);
   const state = createInitialState({ roomId: 't', humanCountries: ['POL'], seed: 1 });
   const before = state.countries.POL.modifiers.defense;
   assert.equal(applyCommand(state, newContext(), { type: 'startFocus', countryId: 'POL', focusId: 'pol_m_army' }), null);
@@ -42,4 +42,28 @@ test('ロビーで小国を選べる（同じ小国は2人で取れない）', (
   assert.match(String(m.pick(b.id, 'POL')), /Aさんが選んでいます/);
   assert.equal(m.pick(b.id, 'FIN'), null);
   assert.ok(m.pick(b.id, 'ZZZ' as never));
+});
+
+test('人間の小国は、小国にも主要国にも同盟を申し込める。AIの小国と主要国からは申し込めない', () => {
+  const state = createInitialState({ roomId: 't', humanCountries: ['LIT', 'GER'], seed: 1 });
+  const ctx = newContext();
+  assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'LIT', targetCountryId: 'LAT' }), null);
+  assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'LIT', targetCountryId: 'ENG' }), null);
+  assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'EST', targetCountryId: 'LAT' }), 'AIの小国は申し込めない');
+  assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'GER', targetCountryId: 'POL' }), '主要国から小国へは申し込めない');
+});
+
+test('AIの小国は、国境を接する平和な小国の申し込みを受ける。主要国は（共通の敵がなければ）断る', () => {
+  const state = createInitialState({ roomId: 't', humanCountries: ['LIT'], seed: 1 });
+  advance(state, 1, [
+    { type: 'proposeAlliance', countryId: 'LIT', targetCountryId: 'LAT' },
+    { type: 'proposeAlliance', countryId: 'LIT', targetCountryId: 'ENG' },
+  ]);
+  for (let i = 0; i < 10; i++) {
+    const cmds = [...runFieldAI(state, 'LAT', newFieldMemory()), ...runFieldAI(state, 'ENG', newFieldMemory())].filter((c) => c.type === 'respondAlliance');
+    advance(state, 1, cmds);
+  }
+  assert.ok(state.countries.LIT.faction && state.countries.LIT.faction === state.countries.LAT.faction, 'ラトビアは受ける');
+  assert.notEqual(state.countries.ENG.faction, state.countries.LIT.faction, 'イギリスは断る');
+  assert.equal(state.proposals.length, 0);
 });

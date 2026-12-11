@@ -1740,12 +1740,34 @@ select {
 .title-panel .title-menu .btn {
   width: auto;
 }
+/* 低い画面（横向きのスマホなど）：国旗・板・国の形をそれぞれ小さくして、上から順に重ならずに収める */
 @media (max-height: 560px) {
+  .title-band {
+    padding: 8px 0 8px;
+  }
+  .title-band .flag {
+    width: min(64px, 58%);
+  }
   .silhouette {
-    display: none;
+    width: 78%;
+    max-width: 110px;
+    max-height: 17vh;
   }
   .start-inner.title-panel {
-    padding: 14px 20px;
+    padding: 12px 18px;
+    gap: 10px;
+    width: min(560px, 80vw);
+  }
+  .title-panel .start-title h1 {
+    font-size: 26px;
+    margin: 2px 0;
+  }
+  .title-panel .start-sub {
+    margin: 0;
+  }
+  .title-panel .title-menu .btn.big {
+    padding: 8px 16px;
+    font-size: 14px;
   }
 }
 .screen-head {

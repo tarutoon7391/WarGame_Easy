@@ -1,27 +1,55 @@
 import geoJson from '../../generated/geo.json';
 import type { CountryId } from '../../../../shared/types';
 
-const STATES = (geoJson as unknown as { states: Record<string, { d: string }> }).states;
+type GeoState = { d: string; core?: string };
+const GEO = geoJson as unknown as { states: Record<string, GeoState>; touching: string[]; passes: string[] };
 
-/** 国の形に使う州（本土だけ。植民地・海外領は入れない） */
-const HOME: Record<string, string[]> = {
-  GER: ['ber', 'ham', 'han', 'ruh', 'rhl', 'frk', 'mun', 'dre', 'bre', 'kon'],
-  SOV: ['mos', 'len', 'min', 'kie', 'ode', 'kha', 'sta', 'gor', 'kaz', 'sve', 'oms', 'nov', 'irk', 'chi', 'kab', 'vla'],
-  ENG: ['lon', 'sen', 'mid', 'nen', 'sco'],
-  FRA: ['par', 'nor', 'lor', 'als', 'lyo', 'mar', 'bor', 'bri'],
-  JAP: ['tok', 'osa', 'fuk', 'sap'],
-  ITA: ['rom', 'mil', 'tur', 'ven', 'nap', 'pal'],
-  USA: ['was', 'nyc', 'bos', 'chg', 'det', 'atl', 'hou', 'den', 'mpl', 'lax', 'sfo', 'sat', 'mia'],
-};
-/** これより西にある輪郭は捨てる（シアトル州に入っているアラスカ南東部の島々） */
+/** 国の形の起点（首都）。ここから陸でつながった、その国の本土の州をすべて集める */
+const CAPITAL: Record<string, string> = { GER: 'ber', SOV: 'mos', ENG: 'lon', FRA: 'par', JAP: 'tok', ITA: 'rom', USA: 'was' };
+/** 本土とつながっているが、国の形には入れない州（ソ連の州として持っているモンゴル） */
+const EXCLUDE = new Set(['mon', 'scho', 'shov', 'suli', 'sdal']);
+/** これより西にある輪郭は捨てる（アメリカ本土の州に入っているアラスカ南東部の島々） */
 const MIN_X: Record<string, number> = { USA: 800 };
+
+/** 陸で接している州・海峡などを渡る陸路でつながる州（"a|b"） */
+let links: Map<string, string[]> | null = null;
+function neighbors(id: string): string[] {
+  if (!links) {
+    links = new Map();
+    for (const pair of [...GEO.touching, ...GEO.passes]) {
+      const [a, b] = pair.split('|');
+      if (!links.has(a)) links.set(a, []);
+      if (!links.has(b)) links.set(b, []);
+      links.get(a)!.push(b);
+      links.get(b)!.push(a);
+    }
+  }
+  return links.get(id) ?? [];
+}
+
+/** 首都から、同じ国の州だけをたどって陸でつながった州（本土） */
+function homeStates(id: string): string[] {
+  const start = CAPITAL[id];
+  if (!start || !GEO.states[start]) return [];
+  const seen = new Set([start]);
+  const stack = [start];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    for (const n of neighbors(cur)) {
+      if (seen.has(n) || EXCLUDE.has(n) || GEO.states[n]?.core !== id) continue;
+      seen.add(n);
+      stack.push(n);
+    }
+  }
+  return [...seen];
+}
 
 type Shape = { d: string; viewBox: string };
 const cache = new Map<string, Shape | null>();
 
 function build(id: string): Shape | null {
-  const ids = HOME[id];
-  if (!ids) return null;
+  const ids = homeStates(id);
+  if (ids.length === 0) return null;
   const minX = MIN_X[id] ?? -Infinity;
   let x0 = Infinity;
   let y0 = Infinity;
@@ -29,10 +57,8 @@ function build(id: string): Shape | null {
   let y1 = -Infinity;
   let d = '';
   for (const sid of ids) {
-    const state = STATES[sid];
-    if (!state) continue;
     // 州の輪郭は「M x,y x,y …」の並び。輪郭ごとに分けて、外枠を測りながらつなぐ
-    for (const ring of state.d.split(/[Mm]/)) {
+    for (const ring of GEO.states[sid].d.split(/[Mm]/)) {
       const nums = ring.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
       if (nums.length < 6) continue;
       let rx1 = -Infinity;
@@ -52,7 +78,7 @@ function build(id: string): Shape | null {
   return { d, viewBox: `${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}` };
 }
 
-/** 主要国の形（1936年の本土）。地図のデータからそのまま作る */
+/** 主要国の形（1936年の本土）。地図のデータからそのまま作る（州が増えても自動で追いつく） */
 export function Silhouette({ id, name }: { id: CountryId; name: string }) {
   if (!cache.has(id)) cache.set(id, build(id));
   const shape = cache.get(id);

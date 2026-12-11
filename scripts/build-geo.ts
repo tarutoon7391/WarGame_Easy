@@ -657,7 +657,8 @@ const out = {
   states: Object.fromEntries(
     mapJson.states.map((s) => {
       const st = shapeStats(mainShape[s.id]);
-      return [s.id, { d: toPath(stateShape[s.id]), x: r1(center[s.id][0]), y: r1(center[s.id][1]), lx: st.cx, ly: st.cy, area: st.area, bb: st.bb }];
+      // core：1936年の持ち主（タイトル画面のシルエットなど、地図の形だけで国を描くときに使う）
+      return [s.id, { d: toPath(stateShape[s.id]), x: r1(center[s.id][0]), y: r1(center[s.id][1]), lx: st.cx, ly: st.cy, area: st.area, bb: st.bb, core: s.core }];
     }),
   ),
   borders,

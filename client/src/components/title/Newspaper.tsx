@@ -153,7 +153,7 @@ export function Newspaper({ countries, selected, takenBy, stamp, freeLabel, onPi
                             <Silhouette id={c.id} name={c.name} capital={c.capitalId} />
                           </span>
                           <span className="np-ct">
-                            <b className={c.name.length > 7 ? 'long' : ''}>
+                            <b className={c.name.length >= 8 ? 'xlong' : c.name.length >= 7 ? 'long' : ''}>
                               <Flag id={c.id} color={c.color} name={c.name} size="sm" />
                               {c.name}
                             </b>

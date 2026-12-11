@@ -3084,7 +3084,9 @@ body {
 .np-lead.custom {
   display: block;
   width: 250px;
+  overflow-x: hidden;
   overflow-y: auto;
+  touch-action: pan-y;
 }
 .np .lobby-players .lobby-label {
   font-size: 13px;
@@ -3114,8 +3116,12 @@ body {
 .np-list {
   flex: 1;
   min-width: 0;
+  /* 縦にだけ送れる（赤ペンの丸が端からはみ出しても、横には動かさない） */
+  overflow-x: hidden;
   overflow-y: auto;
-  padding-right: 2px;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 6px 0 4px;
 }
 .np-sh {
   height: 22px;
@@ -3193,7 +3199,10 @@ body {
   white-space: nowrap;
 }
 .np-ct b.long {
-  font-size: 11.5px;
+  font-size: 12px;
+}
+.np-ct b.xlong {
+  font-size: 10.5px;
 }
 .np-ct .flag {
   width: 15px;
@@ -3245,7 +3254,10 @@ body {
   width: 268px;
   border-left: 1px solid var(--ink);
   padding-left: 18px;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
 }
@@ -3632,10 +3644,74 @@ body {
   }
 }
 
+/* 横向きの小さいスマホ：小国の一覧は3列にして、右の欄を細くする */
+@media (max-height: 560px) and (max-width: 760px) and (orientation: landscape) {
+  .np-cells {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .np-cell:nth-child(4n) {
+    border-right: 1px dotted rgba(29, 26, 22, 0.6);
+  }
+  .np-cell:nth-child(3n) {
+    border-right: none;
+  }
+  .np-side {
+    width: 170px;
+  }
+  .np-opts .btn {
+    padding: 4px 5px;
+    font-size: 11px;
+  }
+  .np-mast h1 {
+    font-size: 18px;
+  }
+}
+
+/* 横向きのスマホ：長い国名がマスからはみ出さないよう、少し詰める */
+@media (max-height: 560px) and (orientation: landscape) {
+  .np-cell {
+    padding: 0 4px;
+    gap: 6px;
+  }
+  .np-ct b {
+    font-size: 12.5px;
+    gap: 3px;
+  }
+  .np-ct b.long {
+    font-size: 11px;
+  }
+  .np-ct b.xlong {
+    font-size: 10px;
+  }
+  .np-ct {
+    overflow: hidden;
+  }
+}
+/* とても小さい横向きのスマホ：2列にして、題字は省く */
+@media (max-height: 560px) and (max-width: 620px) and (orientation: landscape) {
+  .np-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .np-cell:nth-child(3n) {
+    border-right: 1px dotted rgba(29, 26, 22, 0.6);
+  }
+  .np-cell:nth-child(2n) {
+    border-right: none;
+  }
+  .np-side {
+    width: 150px;
+  }
+  .np-mast h1 {
+    display: none;
+  }
+}
+
 /* 細い画面（縦向きのスマホ）：1列に積んで、縦に送る */
-@media (max-width: 720px) {
+@media (max-width: 720px) and (orientation: portrait) {
   .start:has(.np) {
+    overflow-x: hidden;
     overflow-y: auto;
+    touch-action: pan-y;
   }
   .np {
     height: auto;

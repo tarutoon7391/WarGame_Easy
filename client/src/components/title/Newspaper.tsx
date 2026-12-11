@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CountryId, CountryMeta } from '../../../../shared/types';
 import { Flag } from '../Flag';
+import { Marquee } from './Marquee';
 import { Silhouette } from './Silhouette';
 
 type Props = {
@@ -104,7 +105,7 @@ export function Newspaper({ countries, selected, takenBy, stamp, freeLabel, onPi
                       <b>{c.name}</b>
                       {on && <Pen />}
                     </span>
-                    <span className="np-sum">{c.summary}</span>
+                    <Marquee className="np-sum">{c.summary}</Marquee>
                     <span className="np-st">
                       民需{c.civFactories}　軍需{c.milFactories}　師団{c.divisions}
                       {!on && !by && freeLabel && <em>{freeLabel}</em>}
@@ -187,24 +188,28 @@ export function Newspaper({ countries, selected, takenBy, stamp, freeLabel, onPi
                     <Silhouette id={chosen.id} name={chosen.name} capital={chosen.capitalId} />
                     <span className="np-stamp">{stamp}</span>
                   </div>
-                  <h2 className={chosen.name.length > 6 ? 'long' : ''}>{chosen.name}</h2>
-                  <div className="np-tag">
+                  <h2 className={chosen.name.length > 6 ? 'long' : ''}>
+                    <Marquee key={chosen.id}>{chosen.name}</Marquee>
+                  </h2>
+                  <Marquee key={`t${chosen.id}`} className="np-tag">
                     <Flag id={chosen.id} color={chosen.color} name={chosen.name} size="lg" />
                     {chosen.kind && <b>{chosen.kind}</b>}
                     <span>首都 {chosen.capital}</span>
-                  </div>
+                  </Marquee>
                   <div className="np-st">
                     民需{chosen.civFactories}　軍需{chosen.milFactories}　師団{chosen.divisions}　州{chosen.states}
                   </div>
                   {chosen.focusNames && chosen.focusNames.length > 0 && (
                     <div className="np-fc">
                       <small>国家方針（全十六）</small>
-                      {chosen.focusNames.join('・')} ほか
+                      <Marquee key={chosen.id}>{chosen.focusNames.join('・')} ほか</Marquee>
                     </div>
                   )}
                   {chosen.focusScale !== undefined && (
                     <div className="np-note">
-                      弱い国ほど方針の効果が大きい：この国は <b>{chosen.focusScale}倍</b>
+                      <Marquee key={chosen.id}>
+                        弱い国ほど方針の効果が大きい：この国は <b>{chosen.focusScale}倍</b>
+                      </Marquee>
                     </div>
                   )}
                 </>

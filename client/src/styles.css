@@ -3019,6 +3019,39 @@ body {
   color: var(--ink2);
   letter-spacing: 0.1em;
 }
+/* はみ出した1行の文を横へ流す（Marquee.tsx）。少し止まる → 最後まで流れる → 少し止まる → 先頭へ戻る */
+.mq {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.mq-in {
+  display: inline-block;
+  vertical-align: top;
+}
+.mq.run .mq-in {
+  animation: mq-run var(--mq-time, 6s) linear infinite;
+  will-change: transform;
+}
+@keyframes mq-run {
+  0%,
+  14% {
+    transform: translateX(0);
+  }
+  82%,
+  100% {
+    transform: translateX(var(--mq-shift, 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mq.run {
+    overflow-x: auto;
+  }
+  .mq.run .mq-in {
+    animation: none;
+  }
+}
 /* 赤ペンの丸と判子 */
 .np-pen {
   position: absolute;
@@ -3291,12 +3324,18 @@ body {
   font-size: 26px;
 }
 .np-tag {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin-top: 6px;
   font-size: 13px;
+}
+.np-tag .mq-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px 8px;
   flex-wrap: wrap;
+  white-space: nowrap;
+}
+.np-side h2 .mq-in {
+  white-space: nowrap;
 }
 .np-tag .flag {
   width: 33px;
@@ -3529,10 +3568,15 @@ body {
     font-size: 10.5px;
     line-height: 1.35;
     min-height: 0;
+  }
+  /* 幅がないので1行にして、はみ出す文は横へ流す */
+  .np-sum .mq-in,
+  .np-fc .mq-in,
+  .np-note .mq-in {
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
+  }
+  .np-tag .mq-in {
+    flex-wrap: nowrap;
   }
   .np-st {
     font-size: 10px;

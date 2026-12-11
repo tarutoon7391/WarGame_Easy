@@ -246,7 +246,7 @@ export function PhoneDiplomacy({
   const near = neighborCountries(view, adjacency, me);
   const pickedOwner = selectedState ? view.states[selectedState].owner : null;
   const minorIds = minors(view).filter(
-    (c) => !view.countries[c].capitulated && (near.has(c) || atWar(view, me, c) || declared(view, me, c) || c === pickedOwner),
+    (c) => c !== me && !view.countries[c].capitulated && (near.has(c) || atWar(view, me, c) || declared(view, me, c) || c === pickedOwner),
   );
   const rank = (c: CountryId) => (incoming.has(c) ? 0 : atWar(view, me, c) ? 1 : declared(view, me, c) ? 2 : 3);
   const list = [...majors(view).filter((c) => c !== me), ...minorIds];
@@ -373,7 +373,7 @@ export function PhoneDiplomacy({
             )}
             {canAct && !ally && !incoming.has(c) && confirmWar !== c && (
               <>
-                {cc.major && view.alliances && (
+                {cc.major && view.countries[me].major && view.alliances && (
                   <button
                     className="ph-btn wide"
                     disabled={war || ally || proposed || isDeclared}

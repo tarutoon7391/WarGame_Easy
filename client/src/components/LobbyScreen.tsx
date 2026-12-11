@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, MatchView } from '../../../shared/types';
 import { CountryCard } from './title/CountryCard';
+import { MinorPicker } from './title/MinorPicker';
 import { AllianceToggle, SuddenDeathToggle, WorldlineToggle } from './title/SoloScreen';
 import { Flag } from './Flag';
 
@@ -25,7 +26,12 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
   const link = `${location.origin}/?code=${match.code}`;
   const waiting = match.players.filter((p) => p.connected && !p.countryId);
   const picked = match.players.filter((p) => p.countryId).length;
-  const aiCount = countries.length - picked;
+  const majorsList = countries.filter((c) => !c.minor);
+  const pickedMajors = match.players.filter((p) => majorsList.some((c) => c.id === p.countryId)).length;
+  const aiCount = majorsList.length - pickedMajors;
+  // 小国：ほかの人が選んでいるもの
+  const takenBy = new Map<CountryId, string>();
+  for (const p of match.players) if (p.countryId && p.id !== match.you) takenBy.set(p.countryId, p.name);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -39,7 +45,7 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
   let status: string;
   if (waiting.length) status = `${waiting.map((p) => p.name).join('・')}さんが国を選んでいます…`;
   else if (!isHost) status = `ホスト（${host?.name ?? '?'}さん）の開始を待っています`;
-  else status = aiCount > 0 ? `準備OK。空いている${aiCount}か国はAIが動かします` : '準備OK。全員そろいました';
+  else status = aiCount > 0 ? `準備OK。空いている主要国${aiCount}か国と小国はAIが動かします` : '準備OK。小国はAIが動かします';
 
   return (
     <div className="start-inner">
@@ -85,7 +91,7 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
       </div>
 
       <div className="country-cards">
-        {countries.map((c) => {
+        {majorsList.map((c) => {
           const owner = match.players.find((p) => p.countryId === c.id);
           const mine = owner?.id === match.you;
           return (
@@ -100,6 +106,8 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
           );
         })}
       </div>
+
+      <MinorPicker countries={countries} selected={me?.countryId ?? null} takenBy={takenBy} onPick={onPick} />
 
       <div className="start-options">
         <WorldlineToggle mode={match.ifRoutes ? 'if' : 'history'} onChange={isHost ? (m) => onOption({ ifRoutes: m === 'if' }) : undefined} disabled={!isHost} />

@@ -1,8 +1,9 @@
 // ルーム（ロビー＋ゲーム）。だれが参加していて、どの国を動かすかを持つ。
 // ソケットには触らない（index.ts がつなぐ）ので、テストでそのまま動かせる。
 import crypto from 'node:crypto';
-import { MAJOR_IDS, MATCH_SETTINGS } from '../../shared/constants';
+import { MATCH_SETTINGS } from '../../shared/constants';
 import type { CountryId, MatchPhase, MatchView, PlayerInfo } from '../../shared/types';
+import { isPlayableId } from './game/helpers';
 import type { Room } from './room';
 
 export type Player = {
@@ -138,7 +139,7 @@ export class Match {
       p.countryId = null;
       return null;
     }
-    if (!MAJOR_IDS.includes(countryId)) return 'その国はありません';
+    if (!isPlayableId(countryId)) return 'その国はありません';
     const owner = this.players.find((x) => x.countryId === countryId);
     if (owner && owner.id !== playerId) return `${owner.name}さんが選んでいます`;
     p.countryId = countryId;

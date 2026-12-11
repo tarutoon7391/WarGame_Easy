@@ -14,7 +14,9 @@ export function EndOverlay({ view, me, onClose, onLeave }: Props) {
   // サドンデスは最後まで残った陣営の全員が勝ち
   const won = over?.winner === me || (over?.reason === 'suddenDeath' && !view.countries[me].capitulated);
   const survivors = MAJOR_IDS.filter((c) => !view.countries[c].capitulated).map((c) => view.countries[c].name).join('・');
-  const title = over ? (won ? '勝利' : '敗北') : '降伏';
+  // 小国で遊んでいるとき：勝ち負けは主要国だけで決まるので、最後まで残れたかを出す
+  const minorMe = !view.countries[me].major;
+  const title = over ? (minorMe ? (view.countries[me].capitulated ? '敗北' : '生存') : won ? '勝利' : '敗北') : '降伏';
   const sub = over
     ? over.reason === 'suddenDeath'
       ? `${dayToJapanese(over.day)}、サドンデス決着。最後まで残ったのは${survivors}。`
@@ -22,12 +24,19 @@ export function EndOverlay({ view, me, onClose, onLeave }: Props) {
       ? `${view.countries[over.winner].name}がほかの主要国をすべて降伏させた。`
       : `${dayToJapanese(over.day)}、勝利点で${view.countries[over.winner].name}の勝利。`
     : `${view.countries[me].name}は首都を失い降伏した。ゲームの続きは観戦できます。`;
+  const minorLine =
+    over && minorMe
+      ? view.countries[me].capitulated
+        ? `${view.countries[me].name}は戦争を生き延びられなかった。`
+        : `${view.countries[me].name}は最後まで生き残った（勝利点 ${victoryPoints(view, me)}）。`
+      : null;
 
   return (
     <div className="modal-back">
       <div className="modal end fade-in">
-        <div className={`end-title ${won ? 'win' : 'lose'}`}>{title}</div>
+        <div className={`end-title ${won || (minorMe && over && !view.countries[me].capitulated) ? 'win' : 'lose'}`}>{title}</div>
         <div className="end-sub">{sub}</div>
+        {minorLine && <div className="end-sub">{minorLine}</div>}
         <table className="score-table">
           <tbody>
             {ranking.map((c, i) => (

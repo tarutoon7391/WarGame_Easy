@@ -44,7 +44,7 @@ export function createInitialState(opts: {
       resilient: !!c.minor || !!c.resilient,
       color: c.color,
       textColor: c.textColor,
-      controller: !c.minor && opts.humanCountries.includes(c.id) ? 'human' : 'ai',
+      controller: opts.humanCountries.includes(c.id) ? 'human' : 'ai',
       capital: capital.id,
       manpowerPool: c.manpowerPool,
       productionQueue: [],

@@ -1,6 +1,7 @@
 // 状態を読むための小さな関数群（関係・乱数・ニュース・ID）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, NewsKind } from '../../../shared/types';
+import { loadGameData } from '../data';
 
 // ---- 乱数（状態に保存して再現できるようにする） ----
 export function random(state: GameState): number {
@@ -52,6 +53,11 @@ export function isCountryId(state: GameState, v: unknown): v is CountryId {
 /** プレイできる主要国か */
 export function isMajorId(v: unknown): v is CountryId {
   return typeof v === 'string' && MAJOR_IDS.includes(v);
+}
+
+/** 人間が選べる国（主要国・小国のどれでも） */
+export function isPlayableId(v: unknown): v is CountryId {
+  return typeof v === 'string' && loadGameData().countries.some((c) => c.id === v);
 }
 
 /** 降伏していない国（主要国・小国） */

@@ -9,7 +9,7 @@ import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } 
 import { MAJOR_IDS } from '../../shared/constants';
 import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
 import { loadGameData } from './data';
-import { isMajorId } from './game/helpers';
+import { isPlayableId } from './game/helpers';
 import { routeList, sanitizeFixedRoutes } from './ai/routes';
 import { buildStaticData, buildView } from './game/view';
 import { Match, newCode, normalizeCode, type Player } from './match';
@@ -49,7 +49,9 @@ app.get('/healthz', (_req, res) => {
 function countryMeta(): CountryMeta[] {
   const data = loadGameData();
   const order = (id: string) => MAJOR_IDS.indexOf(id);
-  return data.countries.filter((c) => !c.minor).sort((a, b) => order(a.id) - order(b.id)).map((c) => {
+  // 主要国（決まった順）→ 小国（データの順）
+  const rank = (c: { id: string; minor?: boolean }) => (c.minor ? 100 : order(c.id));
+  return [...data.countries].sort((a, b) => rank(a) - rank(b)).map((c) => {
     const owned = data.states.filter((s) => s.owner === c.id);
     return {
       id: c.id,
@@ -60,6 +62,7 @@ function countryMeta(): CountryMeta[] {
       civFactories: owned.reduce((s, x) => s + x.civFactories, 0),
       milFactories: owned.reduce((s, x) => s + x.milFactories, 0),
       divisions: c.divisions.reduce((s, d) => s + d.count, 0),
+      minor: !!c.minor,
     };
   });
 }
@@ -231,7 +234,7 @@ io.on('connection', (socket: GameSocket) => {
 
   // 1人で遊ぶ：自分だけのルームを作ってすぐ始める
   socket.on('startGame', (data) => {
-    if (!data || !isMajorId(data.countryId)) return;
+    if (!data || !isPlayableId(data.countryId)) return;
     leave(socket);
     const match = newMatch();
     const player = match.addPlayer(data.name ?? '');
@@ -269,7 +272,7 @@ io.on('connection', (socket: GameSocket) => {
   socket.on('pickCountry', (data) => {
     const cur = currentPlayer(socket);
     if (!cur || !data) return;
-    const id = data.countryId === null ? null : isMajorId(data.countryId) ? data.countryId : undefined;
+    const id = data.countryId === null ? null : isPlayableId(data.countryId) ? data.countryId : undefined;
     if (id === undefined) return;
     const err = cur.match.pick(cur.player.id, id);
     if (err) return notice(socket, err);

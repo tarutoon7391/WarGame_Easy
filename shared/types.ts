@@ -290,6 +290,8 @@ export type CountryMeta = {
   civFactories: number;
   milFactories: number;
   divisions: number;
+  /** 小国（主要国のカードとは別に、一覧から選ぶ） */
+  minor: boolean;
 };
 
 // ---- ルーム（ロビー） ----

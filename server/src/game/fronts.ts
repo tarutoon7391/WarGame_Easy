@@ -214,8 +214,8 @@ export function runOffensives(state: GameState): void {
     const seaMod = Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + state.countries[owner].modifiers.seaAttack));
     // 攻められる敵州と、そこに届く師団
     const options = new Map<string, { div: Division; edge: Edge }[]>();
-    // 小国は海を越えて攻めない（反撃は陸続きの州だけ）
-    const minor = !state.countries[owner].major;
+    // AIの小国は海を越えて攻めない（反撃は陸続きの州だけ）。人間が動かす小国は海も越えられる
+    const minor = !state.countries[owner].major && state.countries[owner].controller === 'ai';
     for (const d of ready) {
       for (const n of neighbors(state, d.stateId)) {
         if (state.states[n.id].owner !== target) continue;

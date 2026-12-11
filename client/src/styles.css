@@ -2848,3 +2848,54 @@ body {
 .ph-rally .ph-btn {
   flex: 1;
 }
+
+/* 小国を選ぶ一覧（1人用・ロビー） */
+.minor-picker {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px auto 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line, #3a4150);
+  border-radius: 8px;
+  max-width: 560px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.minor-picker.on {
+  border-color: var(--accent, #e0a030);
+}
+.minor-picker-dot {
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px dashed var(--muted, #7b8494);
+}
+.minor-picker-label {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.minor-picker select {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  padding: 4px 6px;
+}
+@media (max-height: 520px) {
+  /* 小国の一覧が増えた分、すき間と説明文を詰めて1画面に収める */
+  .start-inner:has(.minor-picker) {
+    gap: 8px;
+  }
+  .start-inner:has(.minor-picker) .screen-head .start-sub {
+    display: none;
+  }
+  .minor-picker {
+    margin: 0 auto;
+    padding: 3px 8px;
+  }
+  .minor-picker select {
+    font-size: 13px;
+    padding: 2px 4px;
+  }
+}

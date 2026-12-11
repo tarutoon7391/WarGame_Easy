@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, RouteInfo } from '../../../../shared/types';
 import { CountryCard } from './CountryCard';
+import { MinorPicker } from './MinorPicker';
 
 type Props = {
   countries: CountryMeta[];
@@ -135,27 +136,29 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
     localStorage.setItem(SD_KEY, v ? '1' : '0');
   };
   const chosen = countries.find((c) => c.id === selected);
+  const majors = countries.filter((c) => !c.minor);
   const start = (id: CountryId) => {
     if (mode !== 'custom') return onStart(id, mode === 'if', undefined, alliances, sudden);
     // 「おまかせ」と自分の国は送らない（サーバーがくじで決める／人間の国には道がない）
     const fixed: Record<CountryId, string> = {};
-    for (const c of countries) if (c.id !== id && custom[c.id] && custom[c.id] !== 'random') fixed[c.id] = custom[c.id];
+    for (const c of majors) if (c.id !== id && custom[c.id] && custom[c.id] !== 'random') fixed[c.id] = custom[c.id];
     onStart(id, true, fixed, alliances, sudden);
   };
   return (
     <div className="start-inner">
       <div className="screen-head">
         <h2>1人で遊ぶ</h2>
-        <p className="start-sub">動かす国を選んでください。残りの7か国と世界の小国はAIが動かします。</p>
+        <p className="start-sub">動かす国を選んでください。主要国でも小国でも選べます。残りの国はAIが動かします。</p>
       </div>
       <div className="country-cards">
-        {countries.map((c) => (
+        {majors.map((c) => (
           <CountryCard key={c.id} country={c} selected={selected === c.id} onClick={() => setSelected(c.id)} onDoubleClick={() => connected && !busy && start(c.id)} />
         ))}
       </div>
+      <MinorPicker countries={countries} selected={selected} onPick={(id) => setSelected(id)} />
       {mode === 'custom' && (
         <div className="route-picks">
-          {countries.map((c) => {
+          {majors.map((c) => {
             const mine = c.id === selected;
             const list = routes.filter((r) => r.country === c.id);
             const value = mine ? 'self' : (custom[c.id] ?? 'random');

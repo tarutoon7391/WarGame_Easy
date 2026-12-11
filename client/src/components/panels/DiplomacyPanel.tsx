@@ -48,12 +48,13 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
   const near = neighborCountries(view, adjacency, me);
   const picked = selectedState ? view.states[selectedState].owner : null;
   const minorIds = minors(view).filter((c) => {
+    if (c === me) return false;
     if (allMinors) return true;
     return near.has(c) || atWar(view, me, c) || declared(view, me, c) || c === picked;
   });
   const minorRank = (c: CountryId) => (view.countries[c].capitulated ? 3 : atWar(view, me, c) ? 0 : declared(view, me, c) ? 1 : 2);
   minorIds.sort((a, b) => minorRank(a) - minorRank(b));
-  const totalMinors = minors(view).filter((c) => !view.countries[c].capitulated).length;
+  const totalMinors = minors(view).filter((c) => c !== me && !view.countries[c].capitulated).length;
 
   const warButton = (c: CountryId, disabled: boolean) =>
     confirmWar === c ? (
@@ -179,7 +180,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                 {canAct && !ally && (
                   <div className="row-buttons">
                     {warButton(c, war || ally || isDeclared)}
-                    {view.alliances && (
+                    {view.alliances && view.countries[me].major && (
                       <button
                         className="btn sm"
                         disabled={war || ally || proposed || isDeclared}

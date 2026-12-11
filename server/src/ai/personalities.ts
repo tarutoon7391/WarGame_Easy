@@ -116,11 +116,11 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
   },
   ITA: {
     text:
-      '1936年のイタリア。ムッソリーニのファシズム国家で、ローマ帝国の再興を夢見る。エチオピアと戦争中で、' +
-      '地中海を「我らの海」にしたい。アルバニアやバルカン半島、北アフリカでの拡大を狙う。英仏とは地中海で張り合い、ドイツに接近しつつある。',
+      '1936年のイタリア。ムッソリーニのファシズム国家で、ローマ帝国の再興を夢見る。' +
+      '地中海を「我らの海」にしたい。アルバニアやバルカン半島、対岸のリビアなど北アフリカでの拡大を狙う。英仏とは地中海で張り合い、ドイツに接近しつつある。',
     focusOrder: ['ita_army', 'ita_autarky', 'ita_mare', 'ita_balkans', 'ita_industry', 'ita_axis', 'ita_total'],
     warPlans: [
-      { target: 'ETH', earliest: '1936-01-01', minRatio: 0.5 },
+      { target: 'LBY', earliest: '1936-06-01', minRatio: 0.5 },
       { target: 'ALB', earliest: '1939-04-01', minRatio: 1 },
       { target: 'GRE', earliest: '1939-10-01', minRatio: 1.3, requiresFocus: 'ita_balkans' },
     ],

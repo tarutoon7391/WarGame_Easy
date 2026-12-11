@@ -275,7 +275,7 @@ export const ROUTES: Route[] = [
       preferredAllies: [{ country: 'FRA', from: '1937-01-01' }],
       friendly: ['FRA', 'ENG'],
       warPlans: [
-        { target: 'ETH', earliest: '1936-01-01', minRatio: 0.5 },
+        { target: 'LBY', earliest: '1936-06-01', minRatio: 0.5 },
         { target: 'ALB', earliest: '1939-04-01', minRatio: 1 },
       ],
     },
@@ -297,7 +297,7 @@ export const ROUTES: Route[] = [
       focusOrder: ['ita_army', 'ita_balkans', 'ita_autarky', 'ita_industry', 'ita_mare', 'ita_total', 'ita_axis'],
       aggression: 0.8,
       warPlans: [
-        { target: 'ETH', earliest: '1936-01-01', minRatio: 0.5 },
+        { target: 'LBY', earliest: '1936-06-01', minRatio: 0.5 },
         { target: 'ALB', earliest: '1937-05-01', minRatio: 1 },
         { target: 'YUG', earliest: '1938-03-01', minRatio: 1.1 },
         { target: 'GRE', earliest: '1938-10-01', minRatio: 1.2 },
@@ -316,7 +316,7 @@ export const ROUTES: Route[] = [
       focusOrder: ['ita_army', 'ita_balkans', 'ita_axis', 'ita_autarky', 'ita_industry', 'ita_mare', 'ita_total'],
       preferredAllies: [{ country: 'GER', from: '1936-11-01' }],
       warPlans: [
-        { target: 'ETH', earliest: '1936-01-01', minRatio: 0.5 },
+        { target: 'LBY', earliest: '1936-06-01', minRatio: 0.5 },
         { target: 'ALB', earliest: '1938-04-01', minRatio: 1 },
         { target: 'FRA', earliest: '1938-06-01', minRatio: 0.8, whenTargetAtWarWith: 'GER' },
       ],

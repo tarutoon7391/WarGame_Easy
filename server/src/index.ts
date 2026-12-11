@@ -65,7 +65,9 @@ function countryMeta(): CountryMeta[] {
   const data = loadGameData();
   const order = (id: string) => MAJOR_IDS.indexOf(id);
   // 主要国（決まった順）→ 小国（データの順）
-  const rank = (c: { id: string; minor?: boolean }) => (c.minor ? 100 : order(c.id));
+  // 小国は、選ぶ画面の地域分けの順（欧州 → 中東・アジア → アフリカ → 中南米）
+  const minorOrder = MINOR_REGIONS.flatMap((r) => r.ids);
+  const rank = (c: { id: string; minor?: boolean }) => (c.minor ? 100 + Math.max(0, minorOrder.indexOf(c.id)) : order(c.id));
   return [...data.countries].sort((a, b) => rank(a) - rank(b)).map((c) => {
     const owned = data.states.filter((s) => s.owner === c.id);
     const capital = owned.find((s) => s.isCapital);

@@ -1008,6 +1008,8 @@ export const AREAS: Record<string, Ring> = {
   karafuto: [[141.0, 45.8], [145.5, 45.8], [145.5, 50.0], [141.0, 50.0]],
   // 千島列島
   kurils: [[145.4, 43.3], [157.0, 43.3], [157.0, 50.6], [145.4, 50.6]],
+  // 仏領ギアナ（Natural Earth ではフランスの一部になっている）
+  frGuiana: [[-54.8, 1.8], [-51.3, 1.8], [-51.3, 6.1], [-54.8, 6.1]],
 };
 
 type Part = { name: string; area?: string; minus?: string[] };
@@ -1020,18 +1022,13 @@ const each = (...names: string[]): Part[] => names.map((name) => ({ name }));
 export const TERRITORY: Record<string, Part[]> = {
   // ---- 主要国 ----
   GER: [{ name: 'Germany' }, { name: 'Poland', area: 'germanEast' }, { name: 'Poland', area: 'eastPrussia' }, { name: 'Russia', area: 'eastPrussia' }],
-  FRA: [
-    ...each('France', 'Vietnam', 'Laos', 'Cambodia', 'Algeria', 'Tunisia', 'Morocco', 'Mauritania', 'Senegal', 'Mali', 'Guinea'),
-    ...each("Côte d'Ivoire", 'Burkina Faso', 'Niger', 'Benin', 'Togo', 'Chad', 'Central African Rep.', 'Congo', 'Gabon', 'Cameroon'),
-    ...each('Madagascar', 'Comoros', 'Syria', 'Lebanon', 'Djibouti', 'New Caledonia'),
-  ],
+  // アフリカ・南米の植民地は、独立した小国に分けた（下の「アフリカ」「ギアナ」）
+  FRA: [{ name: 'France', minus: ['frGuiana'] }, ...each('Vietnam', 'Laos', 'Cambodia', 'Syria', 'Lebanon', 'New Caledonia')],
   ENG: [
     ...each('United Kingdom', 'India', 'Pakistan', 'Bangladesh', 'Sri Lanka', 'Myanmar', 'Malaysia', 'Singapore', 'Brunei', 'Hong Kong'),
     ...each('Canada', 'Australia', 'New Zealand', 'Papua New Guinea', 'Solomon Is.'),
-    ...each('South Africa', 'Namibia', 'Botswana', 'Lesotho', 'eSwatini', 'Zimbabwe', 'Zambia', 'Malawi', 'Kenya', 'Uganda', 'Tanzania'),
-    ...each('Sudan', 'S. Sudan', 'Nigeria', 'Ghana', 'Sierra Leone', 'Gambia', 'Somaliland'),
     ...each('Israel', 'Palestine', 'Jordan', 'Kuwait', 'Qatar', 'Bahrain', 'United Arab Emirates', 'Cyprus', 'N. Cyprus', 'Malta'),
-    ...each('Guyana', 'Belize', 'Jamaica', 'Bahamas', 'Trinidad and Tobago'),
+    ...each('Belize', 'Jamaica', 'Bahamas', 'Trinidad and Tobago'),
   ],
   SOV: [
     { name: 'Russia', minus: ['eastPrussia', 'karafuto', 'kurils'] },
@@ -1046,7 +1043,7 @@ export const TERRITORY: Record<string, Part[]> = {
     ...each('North Korea', 'South Korea', 'Taiwan', 'N. Mariana Is.', 'Palau', 'Micronesia', 'Marshall Is.'),
     { name: 'China', area: 'manchukuo' },
   ],
-  ITA: each('Italy', 'San Marino', 'Vatican', 'Libya', 'Eritrea', 'Somalia'),
+  ITA: each('Italy', 'San Marino', 'Vatican'),
   USA: each('United States of America', 'Puerto Rico', 'Philippines', 'Guam', 'U.S. Virgin Is.'),
   // ---- 小国 ----
   POL: [
@@ -1071,12 +1068,12 @@ export const TERRITORY: Record<string, Part[]> = {
   SWE: each('Sweden'),
   NOR: each('Norway'),
   DEN: each('Denmark', 'Iceland', 'Greenland', 'Faeroe Is.'),
-  HOL: each('Netherlands', 'Indonesia', 'Suriname', 'Aruba', 'Curaçao'),
-  BEL: each('Belgium', 'Dem. Rep. Congo', 'Rwanda', 'Burundi'),
+  HOL: each('Netherlands', 'Indonesia', 'Aruba', 'Curaçao'),
+  BEL: each('Belgium'),
   LUX: each('Luxembourg'),
   SWI: each('Switzerland', 'Liechtenstein'),
-  SPR: each('Spain', 'W. Sahara', 'Eq. Guinea', 'Andorra'),
-  POR: each('Portugal', 'Angola', 'Mozambique', 'Guinea-Bissau', 'Timor-Leste', 'Macao'),
+  SPR: each('Spain', 'Andorra'),
+  POR: each('Portugal', 'Timor-Leste', 'Macao'),
   IRE: each('Ireland'),
   EGY: each('Egypt'),
   IRQ: each('Iraq'),
@@ -1111,6 +1108,39 @@ export const TERRITORY: Record<string, Part[]> = {
   URU: each('Uruguay'),
   ARG: each('Argentina'),
   CHL: each('Chile'),
+  // ---- アフリカ（植民地だった土地を、独立した国として分けたもの） ----
+  SAF: each('South Africa', 'Namibia', 'Botswana', 'Lesotho', 'eSwatini'),
+  ZIM: each('Zimbabwe'),
+  ZAM: each('Zambia', 'Malawi'),
+  TAN: each('Tanzania'),
+  KEN: each('Kenya'),
+  UGA: each('Uganda'),
+  SUD: each('Sudan', 'S. Sudan'),
+  SOM: each('Somalia', 'Somaliland', 'Djibouti'),
+  ERI: each('Eritrea'),
+  NIG: each('Nigeria', 'Benin'),
+  GHA: each('Ghana', 'Togo'),
+  SIE: each('Sierra Leone'),
+  MOR: each('Morocco', 'W. Sahara'),
+  ALG: each('Algeria'),
+  TUN: each('Tunisia'),
+  LBY: each('Libya'),
+  SEN: each('Senegal', 'Mauritania', 'Gambia'),
+  MLI: each('Mali'),
+  GUI: each('Guinea', 'Guinea-Bissau'),
+  IVO: each("Côte d'Ivoire", 'Burkina Faso'),
+  NGR: each('Niger'),
+  CHA: each('Chad'),
+  CAM: each('Cameroon'),
+  CAF: each('Central African Rep.'),
+  GAB: each('Gabon', 'Eq. Guinea'),
+  CGO: each('Congo'),
+  MAD: each('Madagascar', 'Comoros'),
+  CON: each('Dem. Rep. Congo', 'Rwanda', 'Burundi'),
+  ANG: each('Angola'),
+  MOZ: each('Mozambique'),
+  // ---- ギアナ（英・蘭・仏の3つをまとめた国） ----
+  GYN: [{ name: 'Guyana' }, { name: 'Suriname' }, { name: 'France', area: 'frGuiana' }],
 };
 
 /** どの国にも入らない陸地の名前（地図のツールチップ用）。無いものは英語名のまま */

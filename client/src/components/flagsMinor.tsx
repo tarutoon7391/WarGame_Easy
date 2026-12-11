@@ -386,4 +386,210 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       {star(5, 5.2, 2.9, '#ffffff')}
     </>
   ),
+  // ---------- アフリカ・ギアナ（植民地だった土地を独立国にしたもの。国旗はいまの国旗を簡単にした） ----------
+  SAF: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="6.6" fill="#e03c31" />
+      <rect y="13.4" width="30" height="6.6" fill="#001489" />
+      <path d="M0,0 L12.5,8 H30 V12 H12.5 L0,20 Z" fill="#ffffff" />
+      <path d="M0,1.9 L12,8.8 H30 V11.2 H12 L0,18.1 Z" fill="#007749" />
+      <polygon points="0,3.6 9.6,10 0,16.4" fill="#ffb81c" />
+      <polygon points="0,5.4 7,10 0,14.6" fill="#000000" />
+    </>
+  ),
+  ZIM: (
+    <>
+      <rect width="30" height="20" fill="#319208" />
+      <rect y="2.86" width="30" height="14.28" fill="#ffd200" />
+      <rect y="5.71" width="30" height="8.58" fill="#de2010" />
+      <rect y="8.57" width="30" height="2.86" fill="#000000" />
+      <polygon points="0,0 11,10 0,20" fill="#ffffff" stroke="#000000" strokeWidth="0.6" />
+      {star(4, 10, 2.6, '#de2010')}
+    </>
+  ),
+  ZAM: (
+    <>
+      <rect width="30" height="20" fill="#198a00" />
+      <rect x="21" y="7" width="3" height="13" fill="#de2010" />
+      <rect x="24" y="7" width="3" height="13" fill="#000000" />
+      <rect x="27" y="7" width="3" height="13" fill="#ef7d00" />
+      <path d="M21.5,4.4 q4,-3 8,0 q-4,-0.6 -8,0 z" fill="#ef7d00" />
+    </>
+  ),
+  // 1961年の独立のときの旗：緑に、黄色でふちどった黒い帯
+  TAN: (
+    <>
+      <rect width="30" height="20" fill="#1eb53a" />
+      <rect y="6.4" width="30" height="7.2" fill="#fcd116" />
+      <rect y="7.6" width="30" height="4.8" fill="#000000" />
+    </>
+  ),
+  KEN: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="6" fill="#000000" />
+      <rect y="7" width="30" height="6" fill="#bb0000" />
+      <rect y="14" width="30" height="6" fill="#006600" />
+      <path d="M11,4 L19,16 M19,4 L11,16" stroke="#ffffff" strokeWidth="0.7" />
+      <ellipse cx="15" cy="10" rx="2.4" ry="5" fill="#bb0000" stroke="#000000" strokeWidth="0.6" />
+      <ellipse cx="15" cy="10" rx="0.7" ry="2.2" fill="#ffffff" />
+    </>
+  ),
+  UGA: (
+    <>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <rect key={i} y={(i * 20) / 6} width="30" height={20 / 6 + 0.05} fill={['#000000', '#fcdc04', '#d90000'][i % 3]} />
+      ))}
+      <circle cx="15" cy="10" r="3.2" fill="#ffffff" />
+      <path d="M14.2,12 v-2.4 q0,-1.6 1.4,-1.8 l0.9,0.5 l-0.9,0.3 v3.4 z" fill="#5a5a5a" />
+    </>
+  ),
+  SUD: (
+    <>
+      {hbands('#d21034', '#ffffff', '#000000')}
+      <polygon points="0,0 10,10 0,20" fill="#007229" />
+    </>
+  ),
+  SOM: (
+    <>
+      <rect width="30" height="20" fill="#4189dd" />
+      {star(15, 10, 4.4, '#ffffff')}
+    </>
+  ),
+  ERI: (
+    <>
+      <rect width="30" height="10" fill="#12ad2b" />
+      <rect y="10" width="30" height="10" fill="#4189dd" />
+      <polygon points="0,0 30,10 0,20" fill="#ea0437" />
+      <circle cx="7" cy="10" r="2.9" fill="none" stroke="#ffc726" strokeWidth="0.9" />
+      <rect x="6.7" y="8.3" width="0.6" height="3.4" fill="#ffc726" />
+    </>
+  ),
+  NIG: vbands('#008751', '#ffffff', '#008751'),
+  GHA: (
+    <>
+      {hbands('#ce1126', '#fcd116', '#006b3f')}
+      {star(15, 10.2, 3, '#000000')}
+    </>
+  ),
+  SIE: hbands('#1eb53a', '#ffffff', '#0072c6'),
+  // 赤地に緑の五芒星（1915年から）
+  MOR: (
+    <>
+      <rect width="30" height="20" fill="#c1272d" />
+      <polygon points="15,5.2 17.82,13.88 10.43,8.52 19.57,8.52 12.18,13.88" fill="none" stroke="#006233" strokeWidth="0.9" strokeLinejoin="miter" />
+    </>
+  ),
+  ALG: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="15" height="20" fill="#006233" />
+      <path d="M18.24,6.73 A4.6,4.6 0 1 0 18.24,13.27 A3.8,3.8 0 1 1 18.24,6.73 Z" fill="#d21034" />
+      {star(17.6, 10, 2.1, '#d21034', undefined, 5, 0.4, 180)}
+    </>
+  ),
+  // 赤地に白い丸、その中に赤い三日月と星（1831年から）
+  TUN: (
+    <>
+      <rect width="30" height="20" fill="#e70013" />
+      <circle cx="15" cy="10" r="5" fill="#ffffff" />
+      <circle cx="15" cy="10" r="3.6" fill="#e70013" />
+      <circle cx="16" cy="10" r="2.9" fill="#ffffff" />
+      {star(16.4, 10, 1.9, '#e70013', undefined, 5, 0.4, 180)}
+    </>
+  ),
+  LBY: (
+    <>
+      <rect width="30" height="20" fill="#e70013" />
+      <rect y="5" width="30" height="10" fill="#000000" />
+      <rect y="15" width="30" height="5" fill="#239e46" />
+      <circle cx="14" cy="10" r="2.9" fill="#ffffff" />
+      <circle cx="14.9" cy="10" r="2.4" fill="#000000" />
+      {star(16.9, 10, 1.4, '#ffffff', undefined, 5, 0.4, 180)}
+    </>
+  ),
+  SEN: (
+    <>
+      {vbands('#00853f', '#fdef42', '#e31b23')}
+      {star(15, 10, 2.6, '#00853f')}
+    </>
+  ),
+  MLI: vbands('#14b53a', '#fcd116', '#ce1126'),
+  GUI: vbands('#ce1126', '#fcd116', '#009460'),
+  IVO: vbands('#f77f00', '#ffffff', '#009e60'),
+  NGR: (
+    <>
+      {hbands('#e05206', '#ffffff', '#0db02b')}
+      <circle cx="15" cy="10" r="2.5" fill="#e05206" />
+    </>
+  ),
+  CHA: vbands('#002664', '#fecb00', '#c60c30'),
+  CAM: (
+    <>
+      {vbands('#007a5e', '#ce1126', '#fcd116')}
+      {star(15, 10, 2.4, '#fcd116')}
+    </>
+  ),
+  CAF: (
+    <>
+      <rect width="30" height="5" fill="#003082" />
+      <rect y="5" width="30" height="5" fill="#ffffff" />
+      <rect y="10" width="30" height="5" fill="#289728" />
+      <rect y="15" width="30" height="5" fill="#ffce00" />
+      <rect x="13" width="4" height="20" fill="#d21034" />
+      {star(4.5, 2.6, 2, '#ffce00')}
+    </>
+  ),
+  GAB: hbands('#009e60', '#fcd116', '#3a75c4'),
+  CGO: (
+    <>
+      <rect width="30" height="20" fill="#fbde4a" />
+      <polygon points="0,0 20,0 0,20" fill="#009543" />
+      <polygon points="30,0 30,20 10,20" fill="#dc241f" />
+    </>
+  ),
+  MAD: (
+    <>
+      <rect width="30" height="10" fill="#fc3d32" />
+      <rect y="10" width="30" height="10" fill="#007e3a" />
+      <rect width="10" height="20" fill="#ffffff" />
+    </>
+  ),
+  CON: (
+    <>
+      <rect width="30" height="20" fill="#007fff" />
+      <polygon points="0,20 0,15.4 23,0 30,0 30,4.6 7,20" fill="#f7d618" />
+      <polygon points="0,20 0,16.9 25,0 30,0 30,3.1 5,20" fill="#ce1021" />
+      {star(5, 5, 3.2, '#f7d618')}
+    </>
+  ),
+  ANG: (
+    <>
+      <rect width="30" height="10" fill="#cc092f" />
+      <rect y="10" width="30" height="10" fill="#000000" />
+      <path d="M11.6,11.8 a4,4 0 1 0 5.6,-4.6" fill="none" stroke="#ffcb00" strokeWidth="1" />
+      {star(14.4, 8.6, 1.5, '#ffcb00')}
+    </>
+  ),
+  MOZ: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="6" fill="#009a44" />
+      <rect y="7" width="30" height="6" fill="#000000" />
+      <rect y="14" width="30" height="6" fill="#ffd100" />
+      <polygon points="0,0 11.5,10 0,20" fill="#d21034" />
+      {star(4.2, 10, 2.6, '#ffd100')}
+    </>
+  ),
+  // ガイアナの「金の矢じり」
+  GYN: (
+    <>
+      <rect width="30" height="20" fill="#009e49" />
+      <polygon points="0,0 30,10 0,20" fill="#ffffff" />
+      <polygon points="0,1.2 27,10 0,18.8" fill="#fcd116" />
+      <polygon points="0,0 15,10 0,20" fill="#000000" />
+      <polygon points="0,1.6 12.6,10 0,18.4" fill="#ce1126" />
+    </>
+  ),
 };

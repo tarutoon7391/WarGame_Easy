@@ -91,11 +91,11 @@ test('主要国の工場の数が指示どおり', () => {
   }
 });
 
-test('開始時は同盟がなく、戦争はイタリアとエチオピアだけ', () => {
+test('開始時は同盟も戦争もない', () => {
   const state = quietState();
   assert.deepEqual(
     state.wars.map((w) => [w.a, w.b]),
-    [['ITA', 'ETH']],
+    [],
   );
   assert.equal(state.factions.length, 0);
   assert.equal(state.day, 0);

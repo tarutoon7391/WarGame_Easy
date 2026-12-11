@@ -33,8 +33,10 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
 
   switch (cmd.type) {
     case 'move':
+      for (const d of ownDivisions(state, cmd.countryId, cmd.divisionIds)) d.rallyFrom = null;
       return applyMove(state, cmd);
     case 'assignFront':
+      for (const d of ownDivisions(state, cmd.countryId, cmd.divisionIds)) d.rallyFrom = null;
       return applyAssignFront(state, cmd);
     case 'setOffensive': {
       if (!isCountryId(state, cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
@@ -99,6 +101,10 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       return noticeLeaveAlliance(state, ctx, cmd.countryId);
     case 'cancelLeaveAlliance':
       return cancelLeaveAlliance(state, cmd.countryId);
+    case 'rallyCapital':
+      return applyRally(state, cmd.countryId);
+    case 'cancelRally':
+      return applyCancelRally(state, cmd.countryId);
     default:
       return '知らない命令です';
   }
@@ -164,6 +170,53 @@ function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): s
     moved++;
   }
   return moved > 0 ? null : 'その州へ行ける道がありません';
+}
+
+/** 首都に集結：自国の師団をすべて首都へ向かわせる。前にいた場所（国境の割り当て・州）を覚えておく */
+function applyRally(state: GameState, countryId: CountryId): string | null {
+  const capital = state.countries[countryId].capital;
+  if (!capital || state.states[capital]?.owner !== countryId) return '首都がありません';
+  const divs = Object.values(state.divisions).filter((d) => d.owner === countryId);
+  if (divs.length === 0) return '師団がいません';
+  const before = new Map(divs.map((d) => [d.id, d.rallyFrom ?? { front: d.front, stateId: d.stateId }]));
+  const reason = applyMove(state, { type: 'move', countryId, divisionIds: divs.map((d) => d.id), toStateId: capital });
+  for (const d of divs) if (state.divisions[d.id]) d.rallyFrom = before.get(d.id)!;
+  return reason;
+}
+
+/** 集結を解除：集結した師団を、集結の前の国境・州へ戻す */
+function applyCancelRally(state: GameState, countryId: CountryId): string | null {
+  const divs = Object.values(state.divisions).filter((d) => d.owner === countryId && d.rallyFrom);
+  if (divs.length === 0) return '集結中の師団がいません';
+  const byState = new Map<string, string[]>();
+  for (const d of divs) {
+    const from = d.rallyFrom!;
+    d.rallyFrom = null;
+    const t = from.front;
+    if (t && !state.countries[t].capitulated && !sameFaction(state, countryId, t)) {
+      // 国境に割り当てられていた師団は、その国境へ戻す（配置は戦線の自動移動にまかせる）
+      if (!d.afloat) {
+        d.goal = null;
+        d.haltedAt = null;
+      }
+      d.front = t;
+      d.frontStateId = null;
+      continue;
+    }
+    if (!state.states[from.stateId] || !isFriendly(state, countryId, state.states[from.stateId].owner)) {
+      // 元の州が敵に取られた：止まるだけ
+      if (!d.afloat) {
+        d.goal = null;
+        d.haltedAt = null;
+      }
+      continue;
+    }
+    const list = byState.get(from.stateId) ?? [];
+    list.push(d.id);
+    byState.set(from.stateId, list);
+  }
+  for (const [to, ids] of byState) applyMove(state, { type: 'move', countryId, divisionIds: ids, toStateId: to });
+  return null;
 }
 
 function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assignFront' }>): string | null {

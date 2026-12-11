@@ -148,6 +148,7 @@ export function spawnDivision(
     attackBySea: false,
     front: null,
     frontStateId: null,
+    rallyFrom: null,
   };
   state.divisions[div.id] = div;
   return div;

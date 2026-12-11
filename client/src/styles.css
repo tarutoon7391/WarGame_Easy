@@ -2835,3 +2835,16 @@ body {
   stroke-width: 1.6;
   stroke-linecap: round;
 }
+
+/* 首都に集結・集結を解除 */
+.rally-row {
+  margin: 8px 0 2px;
+}
+.ph-rally {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.ph-rally .ph-btn {
+  flex: 1;
+}

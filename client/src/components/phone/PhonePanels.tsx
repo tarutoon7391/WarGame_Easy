@@ -29,6 +29,7 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
   const divs = divisionsOf(view, me);
   const inf = divs.filter((d) => d.type === 'infantry').length;
   const unassigned = divs.filter((d) => !d.front);
+  const rallying = divs.filter((d) => d.rallyFrom).length;
   const mine = view.countries[me];
   const targets = frontTargets(view, me);
   return (
@@ -37,6 +38,14 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
         <UnitCount infantry={inf} tank={divs.length - inf} />
         <span className={unassigned.length ? 'ph-accent' : 'muted'}>未割り当て {unassigned.length}</span>
         <span className="muted">海越しの攻撃 {seaAttackPct(mine.modifiers.seaAttack)}％</span>
+      </div>
+      <div className="ph-rally">
+        <button className="ph-btn wide" disabled={divs.length === 0} onClick={() => onCommand({ type: 'rallyCapital', countryId: me })}>
+          首都に集結
+        </button>
+        <button className="ph-btn wide" disabled={rallying === 0} onClick={() => onCommand({ type: 'cancelRally', countryId: me })}>
+          集結を解除{rallying > 0 ? `（${rallying}）` : ''}
+        </button>
       </div>
       <Paged
         items={targets}

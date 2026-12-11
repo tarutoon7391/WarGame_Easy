@@ -18,6 +18,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const avgStr = divs.length ? divs.reduce((a, d) => a + d.strength, 0) / divs.length : 0;
   const avgOrg = divs.length ? divs.reduce((a, d) => a + orgRatio(d), 0) / divs.length : 0;
   const unassigned = divs.filter((d) => !d.front);
+  const rallying = divs.filter((d) => d.rallyFrom).length;
   const me_ = view.countries[me];
 
   const targets = frontTargets(view, me);
@@ -48,6 +49,25 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
         <b>{unassigned.length}師団</b>
         <span>海を越えた攻撃</span>
         <b title="海上ルートから攻めるときの攻撃力（陸から攻めるときを100％として）。国家方針などで上がる">{seaAttackPct(me_.modifiers.seaAttack)}％</b>
+      </div>
+
+      <div className="row-buttons rally-row">
+        <button
+          className="btn sm"
+          disabled={divs.length === 0}
+          title={`自国の師団をすべて首都${view.states[me_.capital]?.name ?? ''}へ向かわせる。国境の割り当ては外れる`}
+          onClick={() => onCommand({ type: 'rallyCapital', countryId: me })}
+        >
+          首都に集結
+        </button>
+        <button
+          className="btn sm"
+          disabled={rallying === 0}
+          title="集結した師団を、集結の前の国境・州へ戻す"
+          onClick={() => onCommand({ type: 'cancelRally', countryId: me })}
+        >
+          集結を解除{rallying > 0 ? `（${rallying}）` : ''}
+        </button>
       </div>
 
       <Section title="戦線（国境への割り当て）">

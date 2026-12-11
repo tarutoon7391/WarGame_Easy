@@ -47,7 +47,9 @@ export type Command =
   | { type: 'respondAlliance'; countryId: CountryId; fromCountryId: CountryId; accept: boolean }
   /** 自分が同盟（陣営）から抜ける。抜けたあとは元の同盟国にも宣戦できる */
   | { type: 'leaveAlliance'; countryId: CountryId }
-  | { type: 'cancelLeaveAlliance'; countryId: CountryId };
+  | { type: 'cancelLeaveAlliance'; countryId: CountryId }
+  | { type: 'rallyCapital'; countryId: CountryId }
+  | { type: 'cancelRally'; countryId: CountryId };
 
 export type Division = {
   id: string;
@@ -75,6 +77,8 @@ export type Division = {
   attackBySea: boolean;
   front: CountryId | null; // 割り当てられた国境（相手国）
   frontStateId: string | null; // 国境のどの州に配置されているか
+  /** 「首都に集結」の前にいた場所。「集結を解除」でここへ戻す（手動で動かすと消える） */
+  rallyFrom: { front: CountryId | null; stateId: string } | null;
 };
 
 export type ProductionItem = { id: string; item: 'infantry' | 'tank'; progress: number; cost: number };

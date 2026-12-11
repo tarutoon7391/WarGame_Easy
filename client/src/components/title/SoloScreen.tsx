@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, RouteInfo } from '../../../../shared/types';
-import { CountryCard } from './CountryCard';
-import { MinorPicker } from './MinorPicker';
+import { Newspaper } from './Newspaper';
 
 type Props = {
   countries: CountryMeta[];
@@ -145,57 +144,57 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
     onStart(id, true, fixed, alliances, sudden);
   };
   return (
-    <div className="start-inner">
-      <div className="screen-head">
-        <h2>1人で遊ぶ</h2>
-        <p className="start-sub">動かす国を選んでください。主要国でも小国でも選べます。残りの国はAIが動かします。</p>
-      </div>
-      <div className="country-cards">
-        {majors.map((c) => (
-          <CountryCard key={c.id} country={c} selected={selected === c.id} onClick={() => setSelected(c.id)} onDoubleClick={() => connected && !busy && start(c.id)} />
-        ))}
-      </div>
-      <MinorPicker countries={countries} selected={selected} onPick={(id) => setSelected(id)} />
-      {mode === 'custom' && (
-        <div className="route-picks">
-          {majors.map((c) => {
-            const mine = c.id === selected;
-            const list = routes.filter((r) => r.country === c.id);
-            const value = mine ? 'self' : (custom[c.id] ?? 'random');
-            const picked = list.find((r) => r.id === value);
-            return (
-              <label key={c.id} className={`route-pick ${mine ? 'mine' : ''}`} title={picked ? picked.summary : undefined}>
-                <span className="route-pick-name">{c.name}</span>
-                <select value={value} disabled={mine} onChange={(e) => setCustom(c.id, e.target.value)}>
-                  {mine && <option value="self">あなた</option>}
-                  <option value="random">おまかせ</option>
-                  <option value="historical">史実どおり</option>
-                  {list.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            );
-          })}
-        </div>
-      )}
-      <div className="start-bottom">
-        <div className="start-options">
+    <Newspaper
+      countries={countries}
+      selected={selected}
+      stamp="この国で始める"
+      onPick={setSelected}
+      onConfirm={(id) => connected && !busy && start(id)}
+      mastRight={<span className="np-mode">1人で遊ぶ</span>}
+      options={
+        <>
           <WorldlineToggle mode={mode} onChange={setMode} allowCustom />
           <AllianceToggle value={alliances} onChange={setAlliances} />
           <SuddenDeathToggle value={sudden} onChange={setSudden} />
-        </div>
-        <div className="start-actions">
+        </>
+      }
+      extra={
+        mode === 'custom' ? (
+          <div className="route-picks">
+            {majors.map((c) => {
+              const mine = c.id === selected;
+              const list = routes.filter((r) => r.country === c.id);
+              const value = mine ? 'self' : (custom[c.id] ?? 'random');
+              const picked = list.find((r) => r.id === value);
+              return (
+                <label key={c.id} className={`route-pick ${mine ? 'mine' : ''}`} title={picked ? picked.summary : undefined}>
+                  <span className="route-pick-name">{c.name}</span>
+                  <select value={value} disabled={mine} onChange={(e) => setCustom(c.id, e.target.value)}>
+                    {mine && <option value="self">あなた</option>}
+                    <option value="random">おまかせ</option>
+                    <option value="historical">史実どおり</option>
+                    {list.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        ) : undefined
+      }
+      actions={
+        <>
           <button className="btn big" onClick={onBack}>
             戻る
           </button>
           <button className="btn primary big" disabled={!chosen || !connected || busy} onClick={() => chosen && start(chosen.id)}>
             {busy ? '準備しています…' : chosen ? `${chosen.name}で開始` : '国を選んでください'}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

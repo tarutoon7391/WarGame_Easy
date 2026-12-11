@@ -296,6 +296,16 @@ export type CountryMeta = {
   divisions: number;
   /** 小国（主要国のカードとは別に、一覧から選ぶ） */
   minor: boolean;
+  /** 首都の州のID（国の形を地図から作るときの起点）と名前、州の数 */
+  capitalId: string;
+  capital: string;
+  states: number;
+  /** ここから下は小国だけ：地域、得意分野（「守りの国」と短い「守り」）、方針の効果の倍率、おもな方針の名前 */
+  region?: string;
+  kind?: string;
+  kindShort?: string;
+  focusScale?: number;
+  focusNames?: string[];
 };
 
 // ---- ルーム（ロビー） ----

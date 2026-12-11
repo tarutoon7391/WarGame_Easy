@@ -21,14 +21,21 @@ export type MinorFlavor = {
 };
 
 /** 分野ごとの効果の倍率 */
-export const KIND_WEIGHTS: Record<MinorKind, { label: string; factories: number; attack: number; defense: number; manpower: number; sea: number; economy: number }> = {
-  fortress: { label: '守りの国', factories: 1, attack: 0.7, defense: 1.6, manpower: 1.1, sea: 1, economy: 1 },
-  martial: { label: '尚武の国', factories: 1, attack: 1.5, defense: 0.9, manpower: 1.2, sea: 1, economy: 0.9 },
-  industry: { label: '工業の国', factories: 1.4, attack: 0.9, defense: 0.9, manpower: 0.9, sea: 1, economy: 1.3 },
-  people: { label: '人の多い国', factories: 0.9, attack: 1, defense: 1.1, manpower: 1.8, sea: 1, economy: 0.9 },
-  sea: { label: '海の国', factories: 1.15, attack: 0.9, defense: 0.9, manpower: 1, sea: 2.2, economy: 1.1 },
-  balanced: { label: '万能型', factories: 1.1, attack: 1.1, defense: 1.1, manpower: 1.1, sea: 1.1, economy: 1.1 },
+export const KIND_WEIGHTS: Record<MinorKind, { label: string; short: string; factories: number; attack: number; defense: number; manpower: number; sea: number; economy: number }> = {
+  fortress: { label: '守りの国', short: '守り', factories: 1, attack: 0.7, defense: 1.6, manpower: 1.1, sea: 1, economy: 1 },
+  martial: { label: '尚武の国', short: '尚武', factories: 1, attack: 1.5, defense: 0.9, manpower: 1.2, sea: 1, economy: 0.9 },
+  industry: { label: '工業の国', short: '工業', factories: 1.4, attack: 0.9, defense: 0.9, manpower: 0.9, sea: 1, economy: 1.3 },
+  people: { label: '人の多い国', short: '人', factories: 0.9, attack: 1, defense: 1.1, manpower: 1.8, sea: 1, economy: 0.9 },
+  sea: { label: '海の国', short: '海', factories: 1.15, attack: 0.9, defense: 0.9, manpower: 1, sea: 2.2, economy: 1.1 },
+  balanced: { label: '万能型', short: '万能', factories: 1.1, attack: 1.1, defense: 1.1, manpower: 1.1, sea: 1.1, economy: 1.1 },
 };
+
+/** 小国を選ぶ画面での並び（地域ごと） */
+export const MINOR_REGIONS: { name: string; ids: CountryId[] }[] = [
+  { name: '欧州', ids: ['POL', 'CZE', 'AUS', 'HUN', 'ROM', 'YUG', 'BUL', 'GRE', 'ALB', 'TUR', 'LIT', 'LAT', 'EST', 'FIN', 'SWE', 'NOR', 'DEN', 'HOL', 'BEL', 'LUX', 'SWI', 'SPR', 'POR', 'IRE'] },
+  { name: '中東・アフリカ・アジア', ids: ['EGY', 'IRQ', 'PER', 'SAU', 'YEM', 'OMA', 'AFG', 'ETH', 'LIB', 'SIA', 'NEP', 'BHU'] },
+  { name: '中南米', ids: ['MEX', 'GUA', 'HON', 'ELS', 'NIC', 'COS', 'PAN', 'CUB', 'HAI', 'DOM', 'COL', 'VEN', 'ECU', 'PRU', 'BOL', 'PAR', 'BRA', 'URU', 'ARG', 'CHL'] },
+];
 
 export const MINOR_FLAVOR: Record<CountryId, MinorFlavor> = {
   POL: { kind: 'martial', f: [

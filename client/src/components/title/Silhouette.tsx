@@ -78,9 +78,86 @@ function build(id: string): Shape | null {
   return { d, viewBox: `${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}` };
 }
 
-/** 主要国の形（1936年の本土）。地図のデータからそのまま作る（州が増えても自動で追いつく） */
-export function Silhouette({ id, name }: { id: CountryId; name: string }) {
-  if (!cache.has(id)) cache.set(id, build(id));
+/** 輪郭ひとつ（外枠つき） */
+type Ring = { text: string; x0: number; y0: number; x1: number; y1: number };
+
+/**
+ * 小国の形。首都から陸でつながった州を集め、首都の輪郭の近くにある輪郭だけを残す
+ * （遠い島・飛び地を入れると本土が豆粒になるので外す）
+ */
+function buildTrimmed(id: string, capital: string): Shape | null {
+  if (!GEO.states[capital]) return null;
+  const seen = new Set([capital]);
+  const stack = [capital];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    for (const n of neighbors(cur)) {
+      if (seen.has(n) || GEO.states[n]?.core !== id) continue;
+      seen.add(n);
+      stack.push(n);
+    }
+  }
+  const rings: Ring[] = [];
+  let start: Ring | null = null;
+  let startArea = -1;
+  for (const sid of seen) {
+    for (const ring of GEO.states[sid].d.split(/[Mm]/)) {
+      const nums = ring.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      if (nums.length < 6) continue;
+      const r: Ring = { text: `M${ring.trim().replace(/[Zz]\s*$/, '')}Z`, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        r.x0 = Math.min(r.x0, nums[i]);
+        r.x1 = Math.max(r.x1, nums[i]);
+        r.y0 = Math.min(r.y0, nums[i + 1]);
+        r.y1 = Math.max(r.y1, nums[i + 1]);
+      }
+      rings.push(r);
+      // 起点は首都の州のいちばん大きい輪郭
+      const area = (r.x1 - r.x0) * (r.y1 - r.y0);
+      if (sid === capital && area > startArea) {
+        start = r;
+        startArea = area;
+      }
+    }
+  }
+  if (!start) return null;
+  const keep = new Set<Ring>([start]);
+  let box = { x0: start.x0, y0: start.y0, x1: start.x1, y1: start.y1 };
+  for (let round = 0; round < 40; round++) {
+    // 国が大きいほど、少し離れた島も入れる（上限つき）
+    const reach = Math.min(30, Math.max(12, Math.max(box.x1 - box.x0, box.y1 - box.y0) * 0.22));
+    let grew = false;
+    for (const r of rings) {
+      if (keep.has(r)) continue;
+      let near = false;
+      for (const k of keep) {
+        const dx = Math.max(k.x0 - r.x1, r.x0 - k.x1, 0);
+        const dy = Math.max(k.y0 - r.y1, r.y0 - k.y1, 0);
+        if (Math.hypot(dx, dy) < reach) {
+          near = true;
+          break;
+        }
+      }
+      if (!near) continue;
+      keep.add(r);
+      box = { x0: Math.min(box.x0, r.x0), y0: Math.min(box.y0, r.y0), x1: Math.max(box.x1, r.x1), y1: Math.max(box.y1, r.y1) };
+      grew = true;
+    }
+    if (!grew) break;
+  }
+  const pad = Math.max(box.x1 - box.x0, box.y1 - box.y0) * 0.02;
+  return {
+    d: [...keep].map((r) => r.text).join(''),
+    viewBox: `${box.x0 - pad} ${box.y0 - pad} ${box.x1 - box.x0 + pad * 2} ${box.y1 - box.y0 + pad * 2}`,
+  };
+}
+
+/**
+ * 国の形（1936年の本土）。地図のデータからそのまま作る（州が増えても自動で追いつく）。
+ * 主要国は決まった首都から、小国は渡された首都（capital）から作る
+ */
+export function Silhouette({ id, name, capital }: { id: CountryId; name: string; capital?: string }) {
+  if (!cache.has(id)) cache.set(id, CAPITAL[id] ? build(id) : capital ? buildTrimmed(id, capital) : null);
   const shape = cache.get(id);
   if (!shape) return null;
   return (

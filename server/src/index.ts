@@ -8,7 +8,8 @@ import { Server, type Socket } from 'socket.io';
 import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } from '../../shared/types';
 import { MAJOR_IDS } from '../../shared/constants';
 import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
-import { loadGameData } from './data';
+import { focusesOf, loadGameData, minorFocusScale } from './data';
+import { KIND_WEIGHTS, MINOR_FLAVOR, MINOR_REGIONS } from './minorFlavor';
 import { isPlayableId } from './game/helpers';
 import { routeList, sanitizeFixedRoutes } from './ai/routes';
 import { buildStaticData, buildView } from './game/view';
@@ -46,6 +47,20 @@ app.get('/healthz', (_req, res) => {
   res.json({ ok: true, rooms: matches.size, players, llm: llmStats });
 });
 
+/** 小国を選ぶ画面に出す、その国らしさ（地域・得意分野・方針の名前） */
+function minorMeta(id: string, factories: number, divisions: number): Partial<CountryMeta> {
+  const flavor = MINOR_FLAVOR[id];
+  const names = focusesOf(id).map((f) => f.name);
+  return {
+    region: MINOR_REGIONS.find((r) => r.ids.includes(id))?.name ?? 'その他',
+    kind: flavor ? KIND_WEIGHTS[flavor.kind].label : undefined,
+    kindShort: flavor ? KIND_WEIGHTS[flavor.kind].short : undefined,
+    focusScale: Math.round(minorFocusScale(factories, divisions) * 10) / 10,
+    // その国らしい方針（要塞・精鋭・祖国防衛・兵器工場・総動員）
+    focusNames: [3, 6, 7, 12, 14].map((i) => names[i]).filter(Boolean),
+  };
+}
+
 function countryMeta(): CountryMeta[] {
   const data = loadGameData();
   const order = (id: string) => MAJOR_IDS.indexOf(id);
@@ -53,6 +68,9 @@ function countryMeta(): CountryMeta[] {
   const rank = (c: { id: string; minor?: boolean }) => (c.minor ? 100 : order(c.id));
   return [...data.countries].sort((a, b) => rank(a) - rank(b)).map((c) => {
     const owned = data.states.filter((s) => s.owner === c.id);
+    const capital = owned.find((s) => s.isCapital);
+    const civ = owned.reduce((s, x) => s + x.civFactories, 0);
+    const mil = owned.reduce((s, x) => s + x.milFactories, 0);
     return {
       id: c.id,
       name: c.name,
@@ -63,6 +81,10 @@ function countryMeta(): CountryMeta[] {
       milFactories: owned.reduce((s, x) => s + x.milFactories, 0),
       divisions: c.divisions.reduce((s, d) => s + d.count, 0),
       minor: !!c.minor,
+      capitalId: capital?.id ?? '',
+      capital: capital?.name ?? '',
+      states: owned.length,
+      ...(c.minor ? minorMeta(c.id, civ + mil, c.divisions.reduce((s, d) => s + d.count, 0)) : {}),
     };
   });
 }

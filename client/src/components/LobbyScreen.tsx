@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { CountryId, CountryMeta, MatchView } from '../../../shared/types';
-import { CountryCard } from './title/CountryCard';
-import { MinorPicker } from './title/MinorPicker';
+import { Newspaper } from './title/Newspaper';
 import { AllianceToggle, SuddenDeathToggle, WorldlineToggle } from './title/SoloScreen';
 import { Flag } from './Flag';
 
@@ -29,7 +28,7 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
   const majorsList = countries.filter((c) => !c.minor);
   const pickedMajors = match.players.filter((p) => majorsList.some((c) => c.id === p.countryId)).length;
   const aiCount = majorsList.length - pickedMajors;
-  // 小国：ほかの人が選んでいるもの
+  // ほかの人が選んでいる国
   const takenBy = new Map<CountryId, string>();
   for (const p of match.players) if (p.countryId && p.id !== match.you) takenBy.set(p.countryId, p.name);
 
@@ -48,20 +47,26 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
   else status = aiCount > 0 ? `準備OK。空いている主要国${aiCount}か国と小国はAIが動かします` : '準備OK。小国はAIが動かします';
 
   return (
-    <div className="start-inner">
-      <div className="lobby-head">
-        <div>
-          <div className="lobby-label">招待コード</div>
-          <div className="lobby-code" title="クリックでコピー" onClick={() => copy(match.code, '招待コード')}>
+    <Newspaper
+      countries={countries}
+      selected={me?.countryId ?? null}
+      takenBy={takenBy}
+      stamp="あなた"
+      freeLabel="AI"
+      // もう一度押すと、選ぶのをやめる
+      onPick={(id) => onPick(id === me?.countryId ? null : id)}
+      mastRight={
+        <span className="np-invite">
+          <span className="lobby-label">招待コード</span>
+          <span className="lobby-code" title="クリックでコピー" onClick={() => copy(match.code, '招待コード')}>
             {match.code}
-          </div>
-        </div>
-        <div className="lobby-share">
-          <button className="btn" onClick={() => copy(link, '招待リンク')}>
+          </span>
+          <button className="btn sm" onClick={() => copy(link, '招待リンク')}>
             招待リンクをコピー
           </button>
-          <span className="muted small">友達にコードかリンクを送ってください</span>
-        </div>
+        </span>
+      }
+      lead={
         <div className="lobby-players">
           <div className="lobby-label">
             プレイヤー {match.players.length}/{match.maxPlayers}
@@ -87,56 +92,40 @@ export function LobbyScreen({ match, countries, connected, onPick, onStart, onOp
               );
             })}
           </ul>
+          <p className="muted small">友達にコードかリンクを送ってください。</p>
         </div>
-      </div>
-
-      <div className="country-cards">
-        {majorsList.map((c) => {
-          const owner = match.players.find((p) => p.countryId === c.id);
-          const mine = owner?.id === match.you;
-          return (
-            <CountryCard
-              key={c.id}
-              country={c}
-              selected={mine}
-              disabled={!!owner && !mine}
-              owner={owner ? (mine ? 'あなた' : `${owner.name}さん`) : 'AI（空き）'}
-              onClick={() => onPick(mine ? null : c.id)}
-            />
-          );
-        })}
-      </div>
-
-      <MinorPicker countries={countries} selected={me?.countryId ?? null} takenBy={takenBy} onPick={onPick} />
-
-      <div className="start-options">
-        <WorldlineToggle mode={match.ifRoutes ? 'if' : 'history'} onChange={isHost ? (m) => onOption({ ifRoutes: m === 'if' }) : undefined} disabled={!isHost} />
-        <AllianceToggle value={match.alliances} onChange={isHost ? (v) => onOption({ alliances: v }) : undefined} disabled={!isHost} />
-        <SuddenDeathToggle value={match.suddenDeath} onChange={isHost ? (v) => onOption({ suddenDeath: v }) : undefined} disabled={!isHost} />
-      </div>
-      <div className="lobby-status">{status}</div>
-
-      <div className="start-actions">
-        {confirmLeave ? (
-          <>
-            <button className="btn big danger" onClick={onLeave}>
-              本当に抜ける
+      }
+      options={
+        <>
+          <WorldlineToggle mode={match.ifRoutes ? 'if' : 'history'} onChange={isHost ? (m) => onOption({ ifRoutes: m === 'if' }) : undefined} disabled={!isHost} />
+          <AllianceToggle value={match.alliances} onChange={isHost ? (v) => onOption({ alliances: v }) : undefined} disabled={!isHost} />
+          <SuddenDeathToggle value={match.suddenDeath} onChange={isHost ? (v) => onOption({ suddenDeath: v }) : undefined} disabled={!isHost} />
+        </>
+      }
+      extra={<div className="lobby-status">{status}</div>}
+      actions={
+        <>
+          {confirmLeave ? (
+            <>
+              <button className="btn big danger" onClick={onLeave}>
+                本当に抜ける
+              </button>
+              <button className="btn big" onClick={() => setConfirmLeave(false)}>
+                やめる
+              </button>
+            </>
+          ) : (
+            <button className="btn big" onClick={() => setConfirmLeave(true)}>
+              ルームを抜ける
             </button>
-            <button className="btn big" onClick={() => setConfirmLeave(false)}>
-              やめる
+          )}
+          {isHost && (
+            <button className="btn primary big" disabled={!connected || waiting.length > 0 || picked === 0} onClick={onStart}>
+              ゲーム開始
             </button>
-          </>
-        ) : (
-          <button className="btn big" onClick={() => setConfirmLeave(true)}>
-            ルームを抜ける
-          </button>
-        )}
-        {isHost && (
-          <button className="btn primary big" disabled={!connected || waiting.length > 0 || picked === 0} onClick={onStart}>
-            ゲーム開始
-          </button>
-        )}
-      </div>
-    </div>
+          )}
+        </>
+      }
+    />
   );
 }

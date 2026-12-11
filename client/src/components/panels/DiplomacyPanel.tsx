@@ -160,20 +160,26 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                 {canAct && !ally && (
                   <div className="row-buttons">
                     {warButton(c, war || ally || isDeclared)}
-                    <button
-                      className="btn sm"
-                      disabled={war || ally || proposed || isDeclared}
-                      onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
-                    >
-                      同盟を提案
-                    </button>
+                    {view.alliances && (
+                      <button
+                        className="btn sm"
+                        disabled={war || ally || proposed || isDeclared}
+                        onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
+                      >
+                        同盟を提案
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
-        <div className="hint">宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。同盟国は自動で参戦します。同盟は「同盟を破棄」で抜けられ、抜けたあとは元の同盟国にも宣戦できます。</div>
+        <div className="hint">
+          {view.alliances
+            ? '宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。同盟国は自動で参戦します。同盟は「同盟を破棄」で抜けられ、抜けたあとは元の同盟国にも宣戦できます。'
+            : '宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。このゲームは「同盟なし」なので、どの国も1国だけで戦います。'}
+        </div>
       </Section>
 
       <Section title={`小国 ${allMinors ? `全${minorIds.length}` : `${minorIds.length}／${totalMinors}`}`}>

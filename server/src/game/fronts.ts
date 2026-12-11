@@ -214,9 +214,12 @@ export function runOffensives(state: GameState): void {
     const seaMod = Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + state.countries[owner].modifiers.seaAttack));
     // 攻められる敵州と、そこに届く師団
     const options = new Map<string, { div: Division; edge: Edge }[]>();
+    // 小国は海を越えて攻めない（反撃は陸続きの州だけ）
+    const minor = !state.countries[owner].major;
     for (const d of ready) {
       for (const n of neighbors(state, d.stateId)) {
         if (state.states[n.id].owner !== target) continue;
+        if (minor && n.edge.sea) continue;
         if (!options.has(n.id)) options.set(n.id, []);
         options.get(n.id)!.push({ div: d, edge: n.edge });
       }

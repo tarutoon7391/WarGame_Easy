@@ -21,8 +21,6 @@ export type Patch = {
   friendly?: CountryId[];
   addFriendly?: CountryId[];
   dropFriendly?: CountryId[];
-  protects?: CountryId[];
-  addProtects?: CountryId[];
   tankShare?: number;
   aggression?: number;
   peaceLines?: string[];
@@ -184,31 +182,42 @@ export const ROUTES: Route[] = [
     id: 'eng_appease',
     country: 'ENG',
     name: '宥和の徹底',
-    headline: 'イギリスは大陸の国々への保証を取り下げた。「我々の時代の平和」だという。',
-    directive: 'ポーランドや北欧・バルカンの国は守らない。低地諸国とエジプト・ポルトガルだけを守る。',
+    headline: 'イギリスは「我々の時代の平和」を掲げ、大陸の争いには関わらないと決めた。',
+    directive: '大陸の戦争には関わらない。攻められない限り戦わず、工業と帝国の守りを固める。',
     weight: 17,
     revealAt: '1938-02-01',
-    patch: { protects: ['BEL', 'HOL', 'EGY', 'POR'], aggression: 0.25 },
+    patch: {
+      aggression: 0.2,
+      preferredAllies: [],
+      focusOrder: ['eng_empire', 'eng_shadow', 'eng_rearm', 'eng_air', 'eng_far_east', 'eng_armor', 'eng_entente'],
+    },
   },
   {
     id: 'eng_hardline',
     country: 'ENG',
     name: '対独強硬',
-    headline: 'イギリスはオーストリアとチェコスロバキアの独立を保証した。ドイツへの強い警告だ。',
-    directive: 'ドイツの拡大を最初から認めない。オーストリアとチェコスロバキアも守る。',
+    headline: 'イギリスは「ドイツの拡大をこれ以上許さない」と決め、開戦の準備を始めた。',
+    directive: 'ドイツが強くなりすぎる前に、こちらから戦争を仕掛ける。',
     weight: 16,
-    revealAt: '1937-03-01',
-    patch: { addProtects: ['AUS', 'CZE'], aggression: 0.5, focusOrder: ['eng_rearm', 'eng_shadow', 'eng_air', 'eng_entente', 'eng_armor', 'eng_empire', 'eng_far_east'] },
+    revealAt: '1938-06-01',
+    patch: {
+      aggression: 0.55,
+      focusOrder: ['eng_rearm', 'eng_shadow', 'eng_air', 'eng_entente', 'eng_armor', 'eng_empire', 'eng_far_east'],
+      warPlans: [{ target: 'GER', earliest: '1938-09-01', minRatio: 1 }],
+    },
   },
   {
     id: 'eng_far_east',
     country: 'ENG',
     name: '極東重視',
-    headline: 'イギリスは極東艦隊を増やし、中華民国とタイの独立を保証した。',
-    directive: 'アジアでの日本の拡大を止める。中華民国とタイを守る。',
+    headline: 'イギリスは極東艦隊を増やし、日本との対決に備え始めた。',
+    directive: 'アジアでの日本の拡大を止める。準備が整ったら日本と戦う。',
     weight: 12,
-    revealAt: '1937-06-01',
-    patch: { addProtects: ['CHI', 'SIA'], focusOrder: ['eng_empire', 'eng_far_east', 'eng_rearm', 'eng_shadow', 'eng_air', 'eng_entente', 'eng_armor'] },
+    revealAt: '1938-03-01',
+    patch: {
+      focusOrder: ['eng_empire', 'eng_far_east', 'eng_rearm', 'eng_shadow', 'eng_air', 'eng_entente', 'eng_armor'],
+      warPlans: [{ target: 'JAP', earliest: '1938-08-01', minRatio: 1.1 }],
+    },
   },
 
   // ---- フランス ----
@@ -229,24 +238,27 @@ export const ROUTES: Route[] = [
     },
   },
   {
-    id: 'fra_little_entente',
+    id: 'fra_med',
     country: 'FRA',
-    name: '小協商の盟主',
-    headline: 'フランスはチェコスロバキア・ルーマニア・ユーゴスラビアと相互援助条約を結んだ。',
-    directive: '東欧の国々を守る。チェコスロバキア・ルーマニア・ユーゴスラビア・オーストリアが攻められたら参戦する。',
+    name: '地中海の覇権',
+    headline: 'フランスは地中海の覇権をめぐり、イタリアとの対決を決めた。',
+    directive: 'ドイツより先に、イタリアを叩いて地中海を押さえる。',
     weight: 15,
-    revealAt: '1937-02-01',
-    patch: { addProtects: ['CZE', 'ROM', 'YUG', 'AUS'], aggression: 0.4 },
+    revealAt: '1937-10-01',
+    patch: {
+      aggression: 0.55,
+      warPlans: [{ target: 'ITA', earliest: '1938-01-01', minRatio: 1.1 }],
+    },
   },
   {
     id: 'fra_inward',
     country: 'FRA',
     name: '内向きのフランス',
-    headline: 'フランスは東欧への保証を取り下げた。国内は戦争どころではない。',
-    directive: 'ポーランドは守らない。隣のベルギー・ルクセンブルク・スイスだけを守り、国境を固める。',
+    headline: 'フランスは国内の混乱が続き、戦争どころではない。国境を固めて守りに徹する。',
+    directive: '自分からは戦わない。国境の守りを固める。',
     weight: 15,
     revealAt: '1938-01-01',
-    patch: { protects: ['BEL', 'LUX', 'SWI'], aggression: 0.2 },
+    patch: { aggression: 0.15, focusOrder: ['fra_maginot', 'fra_nationalize', 'fra_colonial', 'fra_mobilize', 'fra_alliance', 'fra_armor'] },
   },
 
   // ---- イタリア ----
@@ -254,14 +266,13 @@ export const ROUTES: Route[] = [
     id: 'ita_stresa',
     country: 'ITA',
     name: '英仏側に立つ',
-    headline: 'イタリアはドイツと手を切り、英仏と結んでオーストリアを守ると宣言した。',
-    directive: 'フランス・イギリスと同盟する。オーストリアが攻められたらドイツと戦う。',
+    headline: 'イタリアはドイツと手を切り、英仏の側に立つと宣言した。',
+    directive: 'フランス・イギリスと同盟する。ドイツとは組まない。',
     weight: 17,
     revealAt: '1936-11-01',
     patch: {
       preferredAllies: [{ country: 'FRA', from: '1937-01-01' }],
       friendly: ['FRA', 'ENG'],
-      protects: ['AUS'],
       warPlans: [
         { target: 'ETH', earliest: '1936-01-01', minRatio: 0.5 },
         { target: 'ALB', earliest: '1939-04-01', minRatio: 1 },
@@ -368,13 +379,12 @@ export const ROUTES: Route[] = [
     country: 'USA',
     name: '介入主義',
     headline: 'アメリカ大統領が「侵略国を隔離せよ」と演説した。孤立主義が終わろうとしている。',
-    directive: '孤立主義をやめる。イギリスと同盟し、中華民国やポーランドなどが攻められたら参戦する。',
+    directive: '孤立主義をやめる。イギリスと同盟し、ドイツや日本と戦う。',
     weight: 20,
     revealAt: '1937-06-15',
     patch: {
       focusOrder: ['usa_newdeal', 'usa_arsenal', 'usa_neutrality', 'usa_draft', 'usa_industry', 'usa_navy', 'usa_pacific'],
       preferredAllies: [{ country: 'ENG', from: '1938-06-01' }],
-      addProtects: ['CHI', 'POL', 'BEL', 'HOL'],
       aggression: 0.6,
       peaceLines: ['民主主義の兵器廠となる。', '侵略を見過ごす時代は終わった。'],
     },
@@ -383,13 +393,13 @@ export const ROUTES: Route[] = [
     id: 'usa_pacific',
     country: 'USA',
     name: '太平洋第一',
-    headline: 'アメリカは太平洋艦隊をハワイへ進め、日本に中国からの撤兵を求めた。',
-    directive: '太平洋での日本の拡大を止める。日本が中華民国と戦っているなら、日本と戦う。',
+    headline: 'アメリカは太平洋艦隊をハワイへ進め、日本との対決に備えている。',
+    directive: '太平洋での日本の拡大を止める。準備が整ったら日本と戦う。',
     weight: 20,
     revealAt: '1938-01-01',
     patch: {
       focusOrder: ['usa_neutrality', 'usa_navy', 'usa_pacific', 'usa_newdeal', 'usa_draft', 'usa_arsenal', 'usa_industry'],
-      warPlans: [{ target: 'JAP', earliest: '1938-06-01', minRatio: 0.9, whenTargetAtWarWith: 'CHI' }],
+      warPlans: [{ target: 'JAP', earliest: '1938-09-01', minRatio: 0.9 }],
       aggression: 0.55,
     },
   },
@@ -466,8 +476,6 @@ function applyPatch(p: Personality, patch: Patch): Personality {
   if (patch.friendly) out.friendly = patch.friendly;
   if (patch.addFriendly) out.friendly = [...new Set([...out.friendly, ...patch.addFriendly])];
   if (patch.dropFriendly) out.friendly = out.friendly.filter((c) => !patch.dropFriendly!.includes(c));
-  if (patch.protects) out.protects = patch.protects;
-  if (patch.addProtects) out.protects = [...new Set([...(out.protects ?? []), ...patch.addProtects])];
   if (patch.tankShare !== undefined) out.tankShare = patch.tankShare;
   if (patch.aggression !== undefined) out.aggression = patch.aggression;
   if (patch.peaceLines) out.peaceLines = patch.peaceLines;
@@ -507,7 +515,7 @@ export function revealRoutes(state: GameState): void {
 
 /**
  * 明かす日より前に、道のせいで史実と違う動き（宣戦・同盟の提案）をしたら、その場で明かす。
- * 史実でもやること（史実の戦争計画の相手・守る約束をした小国を攻めた国・史実の同盟相手・共通の敵がいる国）なら明かさない
+ * 史実でもやること（史実の戦争計画の相手・史実の同盟相手・共通の敵がいる国）なら明かさない
  */
 export function revealIfRouteDriven(state: GameState, id: CountryId, action: 'war' | 'alliance', target: CountryId): void {
   if (!state.ifRoutes) return;
@@ -517,7 +525,6 @@ export function revealIfRouteDriven(state: GameState, id: CountryId, action: 'wa
   if (!base) return;
   if (action === 'war') {
     if (base.warPlans.some((w) => w.target === target)) return;
-    if (enemiesOf(state, target).some((m) => base.protects?.includes(m))) return;
   } else {
     if (base.preferredAllies.some((a) => a.country === target)) return;
     const mine = enemiesOf(state, id);

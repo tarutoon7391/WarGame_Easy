@@ -10,7 +10,9 @@ const seed = Number(process.argv[2] ?? 1);
 const human = (process.argv[3] as CountryId | undefined) ?? null;
 // 環境変数 WG_IF=1 で IF世界線を使う
 const ifRoutes = process.env.WG_IF === '1';
-const room = new Room({ id: 'sim', humanCountries: human ? [human] : [], seed, ifRoutes, llm: null });
+// 環境変数 WG_NOALLY=1 で同盟なし
+const alliances = process.env.WG_NOALLY !== '1';
+const room = new Room({ id: 'sim', humanCountries: human ? [human] : [], seed, ifRoutes, alliances, llm: null });
 room.start(false);
 const t0 = Date.now();
 let lastNews = 0;

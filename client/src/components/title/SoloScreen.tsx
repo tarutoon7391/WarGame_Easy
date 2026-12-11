@@ -9,11 +9,31 @@ type Props = {
   connected: boolean;
   busy: boolean;
   /** routes は「自分で決める」のときだけ（国 → 道のID か 'historical'。書いていない国はくじ） */
-  onStart: (id: CountryId, ifRoutes: boolean, routes?: Record<CountryId, string>) => void;
+  onStart: (id: CountryId, ifRoutes: boolean, routes: Record<CountryId, string> | undefined, alliances: boolean) => void;
   onBack: () => void;
 };
 
 const IF_KEY = 'wargame-easy:if-routes';
+const ALLY_KEY = 'wargame-easy:alliances';
+
+/** 同盟あり／なしの切り替え（1人用の画面とロビーで使う） */
+export function AllianceToggle({ value, onChange, disabled }: { value: boolean; onChange?: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className={`wl-toggle ${disabled ? 'readonly' : ''}`}>
+      <div className="wl-toggle-btns" role="group" aria-label="同盟">
+        <button className={`btn ${value ? 'toggle on' : ''}`} disabled={disabled && !value} onClick={() => onChange?.(true)}>
+          同盟あり
+        </button>
+        <button className={`btn ${!value ? 'toggle on' : ''}`} disabled={disabled && value} onClick={() => onChange?.(false)}>
+          同盟なし
+        </button>
+      </div>
+      <span className="muted small">
+        {value ? '同盟を結べます（英仏・独日など、AIも史実どおりに組みます）。' : 'どの国も同盟を結べません。すべての国が1国だけで戦います。'}
+      </span>
+    </div>
+  );
+}
 const CUSTOM_KEY = 'wargame-easy:custom-routes';
 
 export type WorldMode = 'if' | 'history' | 'custom';
@@ -82,13 +102,18 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
     setCustomState(next);
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(next));
   };
+  const [alliances, setAlliancesState] = useState(() => localStorage.getItem(ALLY_KEY) !== '0');
+  const setAlliances = (v: boolean) => {
+    setAlliancesState(v);
+    localStorage.setItem(ALLY_KEY, v ? '1' : '0');
+  };
   const chosen = countries.find((c) => c.id === selected);
   const start = (id: CountryId) => {
-    if (mode !== 'custom') return onStart(id, mode === 'if');
+    if (mode !== 'custom') return onStart(id, mode === 'if', undefined, alliances);
     // 「おまかせ」と自分の国は送らない（サーバーがくじで決める／人間の国には道がない）
     const fixed: Record<CountryId, string> = {};
     for (const c of countries) if (c.id !== id && custom[c.id] && custom[c.id] !== 'random') fixed[c.id] = custom[c.id];
-    onStart(id, true, fixed);
+    onStart(id, true, fixed, alliances);
   };
   return (
     <div className="start-inner">
@@ -127,7 +152,10 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
         </div>
       )}
       <div className="start-bottom">
-        <WorldlineToggle mode={mode} onChange={setMode} allowCustom />
+        <div className="start-options">
+          <WorldlineToggle mode={mode} onChange={setMode} allowCustom />
+          <AllianceToggle value={alliances} onChange={setAlliances} />
+        </div>
         <div className="start-actions">
           <button className="btn big" onClick={onBack}>
             戻る

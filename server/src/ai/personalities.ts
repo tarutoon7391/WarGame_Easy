@@ -7,6 +7,8 @@ export type WarPlan = {
   minRatio: number; // 自陣営/相手陣営の戦力比がこれ以上なら
   requiresFocus?: string; // この国家方針を終えていたら
   whenTargetAtWarWith?: CountryId; // 相手がこの国と戦争中なら（火事場泥棒）
+  /** 勢力均衡：相手の勝利点が開始時のこの倍を超えたら（大きくなりすぎた国を叩く） */
+  whenTargetGrown?: number;
 };
 
 export type Personality = {
@@ -19,8 +21,6 @@ export type Personality = {
   preferredAllies: { country: CountryId; from: string }[];
   /** 提案されたら受ける相手（共通の敵がいれば誰でも受ける） */
   friendly: CountryId[];
-  /** 守ると約束している小国。主要国に攻められたら、攻めた国に宣戦する */
-  protects?: CountryId[];
   tankShare: number;
   /** 攻勢をかける積極性（0〜1） */
   aggression: number;
@@ -71,10 +71,13 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
       '1936年のイギリス。世界中に植民地を持つ大英帝国。宥和政策をとりつつ再軍備を始めたばかり。' +
       'ヨーロッパの勢力均衡を重視し、フランスとは協調関係。インド・マレー・香港の防衛も気にかけている。自分から侵略戦争は始めない。',
     focusOrder: ['eng_rearm', 'eng_empire', 'eng_shadow', 'eng_air', 'eng_far_east', 'eng_entente', 'eng_armor'],
-    warPlans: [],
+    // 小国を守る約束はない。ドイツが大きくなりすぎたら（勢力均衡）、または史実の開戦の時期に、自分の判断で戦う
+    warPlans: [
+      { target: 'GER', earliest: '1937-06-01', minRatio: 0.6, whenTargetGrown: 2 },
+      { target: 'GER', earliest: '1939-06-01', minRatio: 0.7 },
+    ],
     preferredAllies: [{ country: 'FRA', from: '1936-03-01' }],
     friendly: ['FRA', 'USA'],
-    protects: ['POL', 'BEL', 'HOL', 'DEN', 'NOR', 'GRE', 'ROM', 'EGY', 'POR'],
     tankShare: 0.1,
     aggression: 0.3,
     peaceLines: ['平和を望むが、備えは怠らない。', '大英帝国の海の道を守り抜く。', '大陸の均衡が崩れることは許さない。'],
@@ -84,10 +87,12 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
       '1936年のフランス。第一次大戦の被害から防衛志向が強く、マジノ線に頼る共和国。ドイツの再軍備を最も恐れており、' +
       'イギリスとの同盟を望む。ソ連とも相互援助条約を結んだばかり。自分から攻めることは少ない。',
     focusOrder: ['fra_maginot', 'fra_nationalize', 'fra_alliance', 'fra_colonial', 'fra_armor', 'fra_mobilize'],
-    warPlans: [],
+    warPlans: [
+      { target: 'GER', earliest: '1937-06-01', minRatio: 0.6, whenTargetGrown: 2 },
+      { target: 'GER', earliest: '1939-06-01', minRatio: 0.7 },
+    ],
     preferredAllies: [{ country: 'ENG', from: '1936-01-15' }],
     friendly: ['ENG', 'SOV', 'USA'],
-    protects: ['POL', 'BEL', 'LUX', 'SWI'],
     tankShare: 0.1,
     aggression: 0.3,
     peaceLines: ['国境の守りは万全である。', 'ドイツの動きから目を離すな。', '共和国は二度と侵略を許さない。'],
@@ -133,7 +138,6 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
     warPlans: [],
     preferredAllies: [],
     friendly: ['ENG', 'FRA'],
-    protects: ['MEX', 'GUA', 'HON', 'ELS', 'NIC', 'COS', 'PAN', 'CUB', 'HAI', 'DOM', 'COL', 'VEN', 'ECU', 'PRU', 'BOL', 'PAR', 'BRA', 'URU', 'ARG', 'CHL'],
     tankShare: 0.15,
     aggression: 0.4,
     peaceLines: ['アメリカは戦争に加わらない。', '景気の回復が最優先だ。', '西半球に手を出す者は許さない。'],

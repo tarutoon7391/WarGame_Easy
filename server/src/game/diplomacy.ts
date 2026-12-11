@@ -174,6 +174,7 @@ export function leaveAlliance(state: GameState, c: CountryId): string | null {
 }
 
 export function canAlly(state: GameState, a: CountryId, b: CountryId): string | null {
+  if (!state.alliances) return 'このゲームは「同盟なし」です';
   if (a === b) return '自国とは同盟できません';
   const ca = state.countries[a];
   const cb = state.countries[b];

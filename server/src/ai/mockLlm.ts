@@ -3,7 +3,7 @@ import { isoToDay } from '../../../shared/dates';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
 import { borderStates, sharesOwnBorder } from '../game/fronts';
-import { alliesOf, divisionsOf, enemiesOf, sameFaction } from '../game/helpers';
+import { alliesOf, divisionsOf, enemiesOf, sameFaction, victoryPointsOf } from '../game/helpers';
 import { personalityOf } from './routes';
 
 /** 陣営全体の戦力（師団数を戦車1.6倍・strengthで重みづけ） */
@@ -66,6 +66,10 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     const t = state.countries[plan.target];
     if (!t || t.capitulated || sameFaction(state, self, plan.target)) continue;
     if (plan.whenTargetAtWarWith && !enemiesOf(state, plan.target).includes(plan.whenTargetAtWarWith)) continue;
+    if (plan.whenTargetGrown) {
+      const start = state.history[0]?.vp[plan.target];
+      if (!start || victoryPointsOf(state, plan.target) < start * plan.whenTargetGrown) continue;
+    }
     if (enemies.includes(plan.target)) {
       warTargets.push(plan.target); // すでに戦争中なら続ける
       continue;
@@ -79,15 +83,7 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     }
   }
 
-  // 守ると約束した小国が主要国に攻められたら、攻めた国と戦う
-  for (const m of p.protects ?? []) {
-    const mc = state.countries[m];
-    if (!mc || mc.capitulated) continue;
-    for (const aggressor of enemiesOf(state, m)) {
-      if (aggressor === self || !state.countries[aggressor].major || sameFaction(state, self, aggressor)) continue;
-      if (!warTargets.includes(aggressor)) warTargets.push(aggressor);
-    }
-  }
+  // 小国を守る約束（独立保証）はない。小国が攻められても、大国は小国のために参戦しない
 
   // ---- 同盟 ----
   const allianceProposals: CountryId[] = [];

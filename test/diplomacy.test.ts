@@ -125,3 +125,22 @@ test('同盟を結んでいない国は破棄できない', () => {
   const state = quietState();
   assert.ok(applyCommand(state, newContext(), { type: 'leaveAlliance', countryId: 'GER' }));
 });
+
+test('同盟なしのゲーム：同盟は結べず、AIも1年たっても同盟を作らない', async () => {
+  const { createInitialState } = await import('../server/src/game/state');
+  const { Room } = await import('../server/src/room');
+  const state = createInitialState({ roomId: 't', humanCountries: ['GER', 'JAP'], seed: 1, alliances: false });
+  assert.equal(state.alliances, false);
+  const ctx = newContext();
+  assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'GER', targetCountryId: 'JAP' }));
+  assert.equal(state.proposals.length, 0);
+  const room = new Room({ id: 'r', humanCountries: [], seed: 2, alliances: false, llm: null });
+  room.start(false);
+  room.runDays(400);
+  assert.equal(room.state.factions.length, 0, '同盟ができた');
+  assert.ok(!room.state.news.some((n) => n.text.includes('同盟を結んだ')));
+  room.dispose();
+  // ふつうのゲームは今までどおり
+  const normal = createInitialState({ roomId: 't', humanCountries: [], seed: 1 });
+  assert.equal(normal.alliances, true);
+});

@@ -44,6 +44,8 @@ export class Match {
   room: Room | null = null;
   /** IF世界線を使うか（ホストがロビーで決める。最初はON） */
   ifRoutes = true;
+  /** 同盟あり（ホストがロビーで決める。最初はあり） */
+  alliances = true;
   /** 1人用の「自分で決める」で指定された道（国 → 道のID か 'historical'） */
   fixedRoutes: Record<CountryId, string> = {};
   readonly createdAt = Date.now();
@@ -142,10 +144,11 @@ export class Match {
   }
 
   /** ロビーでルームの設定を変える（ホストだけ） */
-  setOption(playerId: string, opts: { ifRoutes?: unknown }): MatchError | null {
+  setOption(playerId: string, opts: { ifRoutes?: unknown; alliances?: unknown }): MatchError | null {
     if (this.phase !== 'lobby') return 'ゲームが始まったあとは変えられません';
     if (playerId !== this.hostId) return '設定を変えられるのはホストだけです';
     if (typeof opts.ifRoutes === 'boolean') this.ifRoutes = opts.ifRoutes;
+    if (typeof opts.alliances === 'boolean') this.alliances = opts.alliances;
     return null;
   }
 
@@ -200,6 +203,7 @@ export class Match {
       ),
       maxPlayers: MATCH_SETTINGS.MAX_PLAYERS,
       ifRoutes: this.ifRoutes,
+      alliances: this.alliances,
     };
   }
 }

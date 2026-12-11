@@ -64,10 +64,6 @@ export class GeneralStaff {
       if (e.kind === 'declarationReceived' || e.kind === 'warStarted' || e.kind === 'capitalNeighborLost' || e.kind === 'allianceProposal') {
         if (state.countries[e.country].major) triggered.add(e.country);
       }
-      // 守ると約束した小国が攻められたら、すぐに作戦部を開く
-      if (e.kind === 'warStarted' && !state.countries[e.country].major) {
-        for (const id of MAJOR_IDS) if (personalityOf(state, id).protects?.includes(e.country)) triggered.add(id);
-      }
     }
     MAJOR_IDS.forEach((id, i) => {
       const c = state.countries[id];

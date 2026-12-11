@@ -24,6 +24,8 @@ export function createInitialState(opts: {
   ifRoutes?: boolean;
   /** 道をくじで決めずに指定する国（国 → 道のID か 'historical'） */
   fixedRoutes?: Record<CountryId, string>;
+  /** 同盟あり（省略時はあり） */
+  alliances?: boolean;
 }): GameState {
   const data = loadGameData();
   const states: Record<string, State> = {};
@@ -89,6 +91,7 @@ export function createInitialState(opts: {
     supplyBases: {},
     supplyLog: {},
     ifRoutes: opts.ifRoutes ?? false,
+    alliances: opts.alliances ?? true,
     routes: {},
     worldline: [],
     chronicle: [],

@@ -107,6 +107,7 @@ function makeRoom(match: Match, humanCountries: CountryId[]): Room {
     humanCountries,
     ifRoutes: match.ifRoutes,
     fixedRoutes: match.fixedRoutes,
+    alliances: match.alliances,
     llm: llmStats.disabled ? null : llm,
     msPerDayOverride: process.env.MS_PER_DAY ? Number(process.env.MS_PER_DAY) : undefined,
     onUpdate: broadcastState,
@@ -235,6 +236,7 @@ io.on('connection', (socket: GameSocket) => {
     match.pick(player.id, data.countryId);
     match.ifRoutes = data.ifRoutes !== false;
     match.fixedRoutes = match.ifRoutes ? sanitizeFixedRoutes(data.routes) : {};
+    match.alliances = data.alliances !== false;
     match.start(player.id, (humans) => makeRoom(match, humans));
     attach(socket, match, player);
   });

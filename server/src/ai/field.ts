@@ -132,7 +132,7 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx
     cmds.push({ type: 'declareWar', countryId: id, targetCountryId: t });
   }
 
-  for (const t of p.allianceProposals) {
+  for (const t of state.alliances ? p.allianceProposals : []) {
     if (sameFaction(state, id, t)) continue;
     if (state.proposals.some((x) => (x.from === id && x.to === t) || (x.from === t && x.to === id))) continue;
     if (state.day - (memory.proposedAt[t] ?? -999) < 60) continue;
@@ -205,9 +205,9 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
     for (const t of c.policy.warTargets) addFront(t, 1.2);
   }
   if (fronts.size === 0) {
-    // 平時：隣国の兵力に合わせて国境を守る
+    // 平時：隣の主要国の兵力に合わせて国境を守る（小国は自分から戦争を始めないので備えない）
     for (const other of Object.values(state.countries)) {
-      if (other.id === id || other.capitulated) continue;
+      if (other.id === id || other.capitulated || !other.major) continue;
       addFront(other.id, 0.5, true);
     }
   }
@@ -297,9 +297,9 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
   for (const [t, ids] of changes) cmds.push({ type: 'assignFront', countryId: id, divisionIds: ids, targetCountryId: t });
 
   // ---- 攻勢のON/OFF：優勢ならON、劣勢ならOFF（小国も、勝てそうなら押し返す） ----
-  const aggression = minor ? BALANCE.MINOR_AGGRESSION : personalityOf(state, id).aggression;
-  const onAt = 1.3 - aggression * 0.3;
-  const offAt = onAt - 0.35;
+  const aggression = minor ? 0 : personalityOf(state, id).aggression;
+  const onAt = minor ? BALANCE.MINOR_OFFENSIVE_ON : 1.3 - aggression * 0.3;
+  const offAt = minor ? BALANCE.MINOR_OFFENSIVE_OFF : onAt - 0.35;
   for (const e of enemies) {
     const f = fronts.get(e);
     const isOn = c.offensives.includes(e);
@@ -321,7 +321,10 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
       );
     const avgOrg = mine.length ? mine.reduce((s, d) => s + d.org / maxOrg(d), 0) / mine.length : 0;
     const ratio = myAtk / theirDef;
-    if (!isOn && ratio >= onAt && avgOrg >= 0.5) cmds.push({ type: 'setOffensive', countryId: id, targetCountryId: e, on: true });
-    else if (isOn && ratio < offAt) cmds.push({ type: 'setOffensive', countryId: id, targetCountryId: e, on: false });
+    // 小国：自分の元の領土を相手に取られていて、それが国境にあるなら、取り返しに出る
+    const reclaim = minor && f.border.some((sid) => neighbors(state, sid).some((n) => state.states[n.id].owner === e && state.states[n.id].core === id));
+    const want = ratio >= onAt || reclaim;
+    if (!isOn && want && avgOrg >= 0.5) cmds.push({ type: 'setOffensive', countryId: id, targetCountryId: e, on: true });
+    else if (isOn && !reclaim && ratio < offAt) cmds.push({ type: 'setOffensive', countryId: id, targetCountryId: e, on: false });
   }
 }

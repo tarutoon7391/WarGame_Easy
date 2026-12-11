@@ -35,11 +35,10 @@ test('道の定義：国・相手・国家方針・日付がすべて実在す�
         if (w.requiresFocus) assert.equal(focuses.get(w.requiresFocus), c, `${r.id}: 方針 ${w.requiresFocus}`);
         if (w.whenTargetAtWarWith) assert.ok(countries.has(w.whenTargetAtWarWith));
       }
-      const lists = [p.dropWarTargets, p.friendly, p.addFriendly, p.dropFriendly, p.protects, p.addProtects, p.preferredAllies?.map((a) => a.country)];
+      const lists = [p.dropWarTargets, p.friendly, p.addFriendly, p.dropFriendly, p.preferredAllies?.map((a) => a.country)];
       for (const list of lists) for (const x of list ?? []) assert.ok(countries.has(x), `${r.id}: ${x}`);
-      // 同盟できるのは主要国だけ。守る約束は小国に
+      // 同盟できるのは主要国だけ
       for (const a of p.preferredAllies ?? []) assert.ok(MAJOR_IDS.includes(a.country), `${r.id}: 同盟相手 ${a.country}`);
-      for (const x of [...(p.protects ?? []), ...(p.addProtects ?? [])]) assert.ok(!MAJOR_IDS.includes(x), `${r.id}: 守る相手 ${x}`);
     }
   }
   // どの主要国にも、史実と違う道が2つ以上ある

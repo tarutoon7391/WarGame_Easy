@@ -146,3 +146,17 @@ test('LLM に渡す要約には、接している小国だけが入る', () => {
   assert.ok(!ids.includes('BRA'), 'ブラジルは接していない');
   assert.ok(JSON.stringify(s).length < 20000);
 });
+
+test('小国を攻めても、ほかの大国は小国のために参戦しない（小国は自分だけで戦う）', async () => {
+  const { Room } = await import('../server/src/room');
+  const room = new Room({ id: 'g', humanCountries: ['GER'], seed: 3, llm: null });
+  room.start(false);
+  room.enqueue({ type: 'declareWar', countryId: 'GER', targetCountryId: 'POL' });
+  room.enqueue({ type: 'declareWar', countryId: 'GER', targetCountryId: 'BEL' });
+  room.runDays(90);
+  const s = room.state;
+  for (const c of ['ENG', 'FRA', 'SOV', 'USA', 'ITA', 'JAP']) {
+    assert.ok(!s.declarations.some((d) => d.from === c && d.to === 'GER') && !atWar(s, c, 'GER'), `${c} がドイツに宣戦した`);
+  }
+  room.dispose();
+});

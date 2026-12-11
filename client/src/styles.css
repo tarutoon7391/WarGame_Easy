@@ -1448,6 +1448,17 @@ select {
   overflow-y: auto;
   min-height: 0;
 }
+/* 開始前の設定（世界線・同盟）を縦に並べる */
+.start-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.start-options .wl-toggle {
+  margin: 0;
+}
 /* 1人用の開始画面：左に世界線の切り替え、右に「戻る」「開始」 */
 .start-bottom {
   display: flex;

@@ -113,8 +113,12 @@ export const BALANCE = {
   MINOR_RELOCATE_STATE_RATIO: 0.4,
   /** 小国の師団の防御力の上乗せ（祖国防衛。+0.2 = +20%） */
   MINOR_DEFENSE_BONUS: 0.4,
-  /** 小国の攻勢の積極性（主要国の aggression と同じ意味。守り寄り） */
-  MINOR_AGGRESSION: 0.45,
+  /**
+   * 小国が攻勢をかける条件：国境の自軍の攻撃力が、相手の防御力のこの倍以上（主要国より低い）。
+   * 自分の元の領土を取られているときは、これより下でも取り返しに出る。攻めるのは勝てそうな州だけ
+   */
+  MINOR_OFFENSIVE_ON: 0.7,
+  MINOR_OFFENSIVE_OFF: 0.45,
   /** キューの最大長 */
   MAX_QUEUE: 20,
   /** 保持するニュースの数 */

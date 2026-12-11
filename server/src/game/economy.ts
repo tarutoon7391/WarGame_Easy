@@ -49,7 +49,7 @@ export function processEconomy(state: GameState, inCombat: Set<string>): void {
   const total = (c: CountryId) => totals.get(c) ?? { civ: 0, mil: 0, manpower: 0 };
   // 人的資源はまず既存の師団の補充に使い、残りで新しい師団を作る
   for (const country of activeCountries(state)) {
-    country.manpowerPool += total(country.id).manpower * (1 + country.modifiers.manpower);
+    country.manpowerPool += total(country.id).manpower * (1 + country.modifiers.manpower) + (country.manpowerDaily ?? 0);
   }
   reinforce(state, inCombat);
 

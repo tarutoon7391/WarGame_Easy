@@ -165,6 +165,8 @@ export type Country = {
   capitulatedDay: number | null;
   /** 総動員を済ませたか（小国。主要国に宣戦を通告された・攻められた時に1度だけ） */
   mobilized: boolean;
+  /** 毎日の人的資源の上乗せ（人間が選んだ小国だけ。弱い国ほど多い。画面には出さない） */
+  manpowerDaily: number;
   policy: Policy;
   policySource: PolicySource;
   policyDay: number;

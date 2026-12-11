@@ -79,3 +79,28 @@ test('人間が選んだ小国は勝利点のランキングに入る（AIの小
   state.countries.FIN.controller = 'ai';
   assert.ok('FIN' in scores(state));
 });
+
+test('小国の方針は国ごとに名前と効果が違う', () => {
+  const sw = focusesOf('SWI');
+  const tr = focusesOf('TUR');
+  assert.notEqual(sw[0].name, tr[0].name);
+  assert.ok(sw.some((f) => f.name.includes('アルプス')));
+  // 守りの国スイスは防御が、人の多い国トルコは人的資源が伸びやすい
+  const sum = (fs: typeof sw, k: 'defensePct' | 'manpowerPct') => fs.reduce((a, f) => a + (f.effects[k] ?? 0), 0);
+  assert.ok(sum(sw, 'defensePct') > sum(tr, 'defensePct'));
+  // 海のない国には海の方針がない
+  assert.ok(!sw.some((f) => f.effects.seaAttackPct));
+  assert.ok(tr.some((f) => f.effects.seaAttackPct));
+});
+
+test('人間が選んだ小国は人的資源が上乗せされる（弱い国ほど多い。AIの小国はそのまま）', () => {
+  const human = createInitialState({ roomId: 't', humanCountries: ['LUX', 'POL'], seed: 1 });
+  const ai = createInitialState({ roomId: 't', humanCountries: [], seed: 1 });
+  assert.ok(human.countries.LUX.manpowerPool > ai.countries.LUX.manpowerPool);
+  assert.equal(ai.countries.LUX.manpowerDaily, 0);
+  assert.ok(human.countries.LUX.manpowerDaily > human.countries.POL.manpowerDaily);
+  const before = human.countries.LUX.manpowerPool;
+  human.countries.LUX.productionQueue = [];
+  advance(human, 10);
+  assert.ok(human.countries.LUX.manpowerPool - before >= human.countries.LUX.manpowerDaily * 9);
+});

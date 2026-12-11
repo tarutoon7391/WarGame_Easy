@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MAP_WIDTH } from '../../shared/constants';
 import type { CountryId, DivisionType, Edge, Focus, State } from '../../shared/types';
+import { KIND_WEIGHTS, MINOR_FLAVOR } from './minorFlavor';
 
 export type CountryData = {
   id: CountryId;
@@ -99,41 +100,57 @@ function describe(e: Focus['effects']): string {
   return out.join('、');
 }
 
+/** 名前の決まっていない小国のための、ふつうの名前 */
+const GENERIC_NAMES = [
+  '国軍の再建:{国}の古い軍を立て直す', '国内産業の育成:{国}の産業を育てる',
+  '国民皆兵:国民すべてで国を守る', '国境の要塞化:国境に陣地を築く', '外国資本の誘致:外国の資本で工場を建てる', '道路と鉄道:国の隅々まで道を通す',
+  '精鋭部隊の育成:少数でも強い軍をつくる', '祖国防衛:最後の一兵まで戦う', '重工業化:製鉄所と発電所を建てる', '軍需産業の育成:自分で武器をつくる',
+  '大国の軍事顧問:大国から将校を招いて攻めの戦い方を学ぶ', '武装中立:どの陣営にもつかず、守りを固める', '兵器工場の拡張:工業の力を軍に回す', '海軍の再建:海を越えて攻める力をつける',
+  '国家総動員:国のすべてを戦争に向ける', '自主防衛体制:大国に頼らず戦える国になる',
+];
+
 /**
  * 小国の国家方針（どの小国も同じ形の16個）。人間が小国を選んだときに使う。AIの小国は方針を取らない。
- * 効果は国の強さに反比例して大きくなる（scale 倍）。
+ * 名前と説明は国ごと（minorFlavor.ts）。効果は国の強さに反比例して大きくなり（scale 倍）、国の得意分野で配分が変わる。
  */
 function minorFocuses(c: CountryId, name: string, scale: number): Focus[] {
+  const flavor = MINOR_FLAVOR[c];
+  const names = flavor?.f.length === 16 ? flavor.f : GENERIC_NAMES;
+  const w = KIND_WEIGHTS[flavor?.kind ?? 'balanced'];
   const id = (k: string) => `${c.toLowerCase()}_m_${k}`;
   const kPct = Math.min(scale, 4); // 攻撃・防御などの割合は上げすぎない
-  const n = (v: number) => Math.max(1, Math.round(v * scale));
+  const n = (v: number) => Math.max(1, Math.round(v * scale * w.factories));
+  const r2 = (v: number) => Math.round(v * 100) / 100;
   const scaled = (e: Focus['effects']): Focus['effects'] => {
     const o: Focus['effects'] = {};
     if (e.civFactories) o.civFactories = n(e.civFactories);
     if (e.milFactories) o.milFactories = n(e.milFactories);
     if (e.factorySlots) o.factorySlots = n(e.factorySlots);
-    if (e.manpowerFlat) o.manpowerFlat = Math.round((e.manpowerFlat * scale) / 1000) * 1000;
-    for (const k of ['manpowerPct', 'attackPct', 'defensePct', 'productionPct', 'constructionPct', 'seaAttackPct'] as const) {
-      if (e[k]) o[k] = Math.round(e[k]! * kPct * 100) / 100;
-    }
+    if (e.manpowerFlat) o.manpowerFlat = Math.round((e.manpowerFlat * scale * w.manpower) / 1000) * 1000;
+    if (e.manpowerPct) o.manpowerPct = r2(e.manpowerPct * kPct * w.manpower);
+    if (e.attackPct) o.attackPct = r2(e.attackPct * kPct * w.attack);
+    if (e.defensePct) o.defensePct = r2(e.defensePct * kPct * w.defense);
+    if (e.productionPct) o.productionPct = r2(e.productionPct * kPct * w.economy);
+    if (e.constructionPct) o.constructionPct = r2(e.constructionPct * kPct * w.economy);
+    if (e.seaAttackPct) o.seaAttackPct = r2(e.seaAttackPct * kPct * w.sea);
     return o;
   };
+  let i = 0;
   const f = (
     k: string,
-    title: string,
-    flavor: string,
     x: number,
     y: number,
     requires: string[],
     base: Focus['effects'],
     more: { requiresAny?: string[]; exclusive?: string[] } = {},
   ): Focus => {
+    const [title, flavorText] = names[i++].split(':');
     const effects = scaled(base);
     return {
       id: id(k),
       country: c,
       name: title,
-      description: `${flavor.replace('{国}', name)}。${describe(effects)}`,
+      description: `${(flavorText ?? '').replace('{国}', name)}。${describe(effects)}`,
       x,
       y,
       requires: requires.map(id),
@@ -144,26 +161,27 @@ function minorFocuses(c: CountryId, name: string, scale: number): Focus[] {
   };
   return [
     // 1段目
-    f('army', '国軍の再建', '{国}の古い軍を立て直す', 0, 0, [], { milFactories: 1 }),
-    f('industry', '国内産業の育成', '{国}の産業を育てる', 2, 0, [], { civFactories: 1, factorySlots: 2 }),
+    f('army', 0, 0, [], { milFactories: 1 }),
+    f('industry', 2, 0, [], { civFactories: 1, factorySlots: 2 }),
     // 2段目
-    f('conscript', '国民皆兵', '国民すべてで国を守る', 0, 1, ['army'], { manpowerPct: 0.15, manpowerFlat: 10000 }),
-    f('fort', '国境の要塞化', '国境に陣地を築く', 1, 1, ['army'], { defensePct: 0.08 }),
-    f('capital', '外国資本の誘致', '外国の資本で工場を建てる', 2, 1, ['industry'], { civFactories: 1, constructionPct: 0.15 }),
-    f('rail', '道路と鉄道', '国の隅々まで道を通す', 3, 1, ['industry'], { factorySlots: 2, constructionPct: 0.15 }),
+    f('conscript', 0, 1, ['army'], { manpowerPct: 0.15, manpowerFlat: 10000 }),
+    f('fort', 1, 1, ['army'], { defensePct: 0.08 }),
+    f('capital', 2, 1, ['industry'], { civFactories: 1, constructionPct: 0.15 }),
+    f('rail', 3, 1, ['industry'], { factorySlots: 2, constructionPct: 0.15 }),
     // 3段目
-    f('elite', '精鋭部隊の育成', '少数でも強い軍をつくる', 0, 2, ['conscript'], { attackPct: 0.08 }),
-    f('defense', '祖国防衛', '最後の一兵まで戦う', 1, 2, ['fort'], { defensePct: 0.08, manpowerFlat: 15000 }),
-    f('heavy', '重工業化', '製鉄所と発電所を建てる', 2, 2, ['capital'], { civFactories: 2, factorySlots: 3 }),
-    f('arms', '軍需産業の育成', '自分で武器をつくる', 3, 2, ['rail'], { milFactories: 2, productionPct: 0.05 }),
+    f('elite', 0, 2, ['conscript'], { attackPct: 0.08 }),
+    f('defense', 1, 2, ['fort'], { defensePct: 0.08, manpowerFlat: 15000 }),
+    f('heavy', 2, 2, ['capital'], { civFactories: 2, factorySlots: 3 }),
+    f('arms', 3, 2, ['rail'], { milFactories: 2, productionPct: 0.05 }),
     // 4段目（左の2つはどちらか1つ）
-    f('advisors', '大国の軍事顧問', '大国から将校を招いて攻めの戦い方を学ぶ', 0, 3, ['elite'], { attackPct: 0.08, productionPct: 0.05 }, { exclusive: ['neutral'] }),
-    f('neutral', '武装中立', 'どの陣営にもつかず、守りを固める', 1, 3, ['defense'], { defensePct: 0.1, manpowerPct: 0.1 }, { exclusive: ['advisors'] }),
-    f('works', '兵器工場の拡張', '工業の力を軍に回す', 2, 3, ['heavy', 'arms'], { milFactories: 2, factorySlots: 2 }),
-    f('navy', '海軍の再建', '海を越えて攻める力をつける', 3, 3, ['arms'], { seaAttackPct: 0.15 }),
+    f('advisors', 0, 3, ['elite'], { attackPct: 0.08, productionPct: 0.05 }, { exclusive: ['neutral'] }),
+    f('neutral', 1, 3, ['defense'], { defensePct: 0.1, manpowerPct: 0.1 }, { exclusive: ['advisors'] }),
+    f('works', 2, 3, ['heavy', 'arms'], { milFactories: 2, factorySlots: 2 }),
+    // 海のない国は、海の方針のかわりに山岳・機動の方針
+    f('navy', 3, 3, ['arms'], flavor?.land ? { attackPct: 0.05, defensePct: 0.05 } : { seaAttackPct: 0.15 }),
     // 5段目
-    f('total', '国家総動員', '国のすべてを戦争に向ける', 1, 4, [], { productionPct: 0.1, manpowerPct: 0.15, milFactories: 1 }, { requiresAny: ['advisors', 'neutral'] }),
-    f('self', '自主防衛体制', '大国に頼らず戦える国になる', 2, 4, ['works'], { milFactories: 2, civFactories: 1 }),
+    f('total', 1, 4, [], { productionPct: 0.1, manpowerPct: 0.15, milFactories: 1 }, { requiresAny: ['advisors', 'neutral'] }),
+    f('self', 2, 4, ['works'], { milFactories: 2, civFactories: 1 }),
   ];
 }
 

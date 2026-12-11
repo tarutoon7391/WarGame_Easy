@@ -99,6 +99,9 @@ export const BALANCE = {
   ALLIANCE_PROPOSAL_EXPIRE_DAYS: 30,
   /** 同盟の解除を通告してから、実際に抜けるまでの日数（その間は同盟国の領土を通れる） */
   ALLIANCE_EXIT_DAYS: 20,
+  /** 人間が選んだ小国の人的資源の上乗せ（弱さの倍率 1〜6 をかける）：はじめに一度・毎日 */
+  MINOR_PLAYER_MANPOWER_START: 10000,
+  MINOR_PLAYER_MANPOWER_DAILY: 25,
   /** 占領地（中核でない州）からの人的資源の割合 */
   OCCUPIED_MANPOWER_FACTOR: 0.3,
   /** 降伏した国から得た州（併合地・植民地）からの人的資源の割合 */

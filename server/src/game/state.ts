@@ -1,7 +1,7 @@
 // 1936年1月1日の初期状態を作る
 import { BALANCE, DEFAULT_SPEED, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, Policy, State } from '../../../shared/types';
-import { loadGameData } from '../data';
+import { loadGameData, minorFocusScale } from '../data';
 import { rollRoutes } from '../ai/routes';
 import { computeSupplyBases } from './supply';
 
@@ -37,6 +37,19 @@ export function createInitialState(opts: {
   for (const c of data.countries) {
     const capital = data.states.find((s) => s.owner === c.id && s.isCapital);
     if (!capital) throw new Error(`${c.id} の首都がありません`);
+    // 人間が選んだ小国：人口が少なすぎて動けないので、裏で人的資源を上乗せする（弱い国ほど多い）
+    const human = opts.humanCountries.includes(c.id);
+    let bonusPool = 0;
+    let manpowerDaily = 0;
+    if (human && c.minor) {
+      const owned = data.states.filter((s) => s.owner === c.id);
+      const scale = minorFocusScale(
+        owned.reduce((a, s) => a + s.civFactories + s.milFactories, 0),
+        c.divisions.reduce((a, d) => a + d.count, 0),
+      );
+      bonusPool = Math.round(BALANCE.MINOR_PLAYER_MANPOWER_START * scale);
+      manpowerDaily = BALANCE.MINOR_PLAYER_MANPOWER_DAILY * scale;
+    }
     countries[c.id] = {
       id: c.id,
       name: c.name,
@@ -46,7 +59,8 @@ export function createInitialState(opts: {
       textColor: c.textColor,
       controller: opts.humanCountries.includes(c.id) ? 'human' : 'ai',
       capital: capital.id,
-      manpowerPool: c.manpowerPool,
+      manpowerPool: c.manpowerPool + bonusPool,
+      manpowerDaily,
       productionQueue: [],
       constructionQueue: [],
       focusDone: [],

@@ -1,10 +1,11 @@
 import type { CountryId } from '../../../shared/types';
+import { MINOR_FLAGS } from './flagsMinor';
 
 type Size = 'sm' | 'md' | 'lg';
 
 type Props = {
   id: CountryId | null | undefined;
-  /** 国旗を持っていない国（小国）はこの色の四角を出す */
+  /** 国旗を持っていない国はこの色の四角を出す */
   color?: string;
   name?: string;
   size?: Size;
@@ -99,9 +100,9 @@ const FLAGS: Record<string, React.ReactNode> = {
   ),
 };
 
-/** 国の名前の横に出す印。主要国は国旗、それ以外の国は色の四角 */
+/** 国の名前の横に出す印。国旗（主要国はこのファイル、小国は flagsMinor.tsx）。国旗のない国は色の四角 */
 export function Flag({ id, color, name, size = 'md' }: Props) {
-  const art = id ? FLAGS[id] : undefined;
+  const art = id ? (FLAGS[id] ?? MINOR_FLAGS[id]) : undefined;
   if (!art) {
     return <span className={`swatch ${size === 'sm' ? 'sm' : ''}`} style={{ background: color }} />;
   }

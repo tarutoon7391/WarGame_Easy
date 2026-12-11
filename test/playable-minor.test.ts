@@ -114,3 +114,10 @@ test('小国を選ぶ画面の地域分けは、56か国をちょうど1回ず�
   assert.deepEqual([...listed].sort(), minors);
   assert.deepEqual(Object.keys(MINOR_FLAVOR).sort(), minors);
 });
+
+test('小国56か国すべてに国旗がある', async () => {
+  const { MINOR_FLAGS } = await import('../client/src/components/flagsMinor');
+  const { loadGameData } = await import('../server/src/data');
+  const minors = loadGameData().countries.filter((c) => c.minor).map((c) => c.id).sort();
+  assert.deepEqual(Object.keys(MINOR_FLAGS).sort(), minors);
+});

@@ -6,6 +6,7 @@ import { divisionsIn, divisionsOf, factoryTotals, formatManpower, offshoreDivisi
 import { DivCount } from '../DivCount';
 import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from './PhonePanels';
+import { Flag } from '../Flag';
 import { Icon, type IconName } from '../Icon';
 
 type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip';
@@ -81,7 +82,7 @@ export function PhoneLayout(props: Props) {
 
       <div className="ph-top">
         <div className="ph-country">
-          <span className="swatch" style={{ background: c.color }} />
+          <Flag id={me} color={c.color} name={c.name} />
           <b>{c.name}</b>
         </div>
         <div className="ph-date">

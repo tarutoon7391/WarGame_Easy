@@ -153,7 +153,10 @@ export function Newspaper({ countries, selected, takenBy, stamp, freeLabel, onPi
                             <Silhouette id={c.id} name={c.name} capital={c.capitalId} />
                           </span>
                           <span className="np-ct">
-                            <b>{c.name}</b>
+                            <b className={c.name.length > 7 ? 'long' : ''}>
+                              <Flag id={c.id} color={c.color} name={c.name} size="sm" />
+                              {c.name}
+                            </b>
                             <span>
                               {by ? `${by}さん` : `工場${c.civFactories + c.milFactories} 師団${c.divisions}${c.kindShort ? `｜${c.kindShort}` : ''}`}
                             </span>
@@ -186,7 +189,7 @@ export function Newspaper({ countries, selected, takenBy, stamp, freeLabel, onPi
                   </div>
                   <h2 className={chosen.name.length > 6 ? 'long' : ''}>{chosen.name}</h2>
                   <div className="np-tag">
-                    <i style={{ background: chosen.color }} />
+                    <Flag id={chosen.id} color={chosen.color} name={chosen.name} size="lg" />
                     {chosen.kind && <b>{chosen.kind}</b>}
                     <span>首都 {chosen.capital}</span>
                   </div>

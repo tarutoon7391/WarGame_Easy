@@ -3167,7 +3167,7 @@ body {
 }
 .np-cs {
   position: relative;
-  width: 32px;
+  width: 26px;
   height: 30px;
   flex: none;
   color: #2a251d;
@@ -3184,10 +3184,22 @@ body {
   flex-direction: column;
 }
 .np-ct b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   line-height: 1.25;
   font-weight: 900;
   white-space: nowrap;
+}
+.np-ct b.long {
+  font-size: 11.5px;
+}
+.np-ct .flag {
+  width: 15px;
+  height: 10px;
+  border-radius: 0;
+  border-color: rgba(0, 0, 0, 0.55);
 }
 .np-ct span {
   font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
@@ -3270,10 +3282,11 @@ body {
   font-size: 13px;
   flex-wrap: wrap;
 }
-.np-tag i {
-  width: 14px;
-  height: 14px;
-  border: 1px solid rgba(0, 0, 0, 0.5);
+.np-tag .flag {
+  width: 33px;
+  height: 22px;
+  border-radius: 0;
+  border-color: rgba(0, 0, 0, 0.55);
 }
 .np-tag b {
   border: 1px solid var(--ink);

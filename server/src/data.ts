@@ -12,6 +12,8 @@ export type CountryData = {
   summary: string;
   /** true = 小国（プレイ不可） */
   minor?: boolean;
+  /** 粘り強い国：主要国でも、小国と同じく総動員・首都移転・祖国防衛の防御上乗せがある（中華民国） */
+  resilient?: boolean;
   manpowerPool: number;
   divisions: { type: DivisionType; stateId: string; count: number }[];
 };

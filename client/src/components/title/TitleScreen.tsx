@@ -10,7 +10,7 @@ type Props = {
   onHelp: () => void;
 };
 
-/** 背景に並べる主要7か国。色は題名の画面だけのもの（地図の色とは別） */
+/** 背景に並べる主要8か国。色は題名の画面だけのもの（地図の色とは別） */
 const BANDS: { id: CountryId; name: string; color: string }[] = [
   { id: 'GER', name: 'ドイツ', color: '#4a525e' },
   { id: 'SOV', name: 'ソ連', color: '#b3261e' },
@@ -19,9 +19,10 @@ const BANDS: { id: CountryId; name: string; color: string }[] = [
   { id: 'JAP', name: '日本', color: '#8f8672' },
   { id: 'ITA', name: 'イタリア', color: '#2f7d42' },
   { id: 'USA', name: 'アメリカ', color: '#17756c' },
+  { id: 'CHI', name: '中華民国', color: '#a8862e' },
 ];
 
-/** 最初の画面：7か国の色の帯（国旗と国の形）の上に、題名とメニュー */
+/** 最初の画面：8か国の色の帯（国旗と国の形）の上に、題名とメニュー */
 export function TitleScreen({ connected, llmMode, onSolo, onOnline, onHelp }: Props) {
   return (
     <>
@@ -37,7 +38,7 @@ export function TitleScreen({ connected, llmMode, onSolo, onOnline, onHelp }: Pr
         <div className="start-title">
           <div className="start-year">1936 — 1939</div>
           <h1>WarGame Easy</h1>
-          <p className="start-sub">主要7か国と世界の小国。1日3秒、約73分の戦い。</p>
+          <p className="start-sub">主要8か国と世界の小国。1日3秒、約73分の戦い。</p>
         </div>
         <div className="title-menu">
           <button className="btn big primary" disabled={!connected} onClick={onSolo}>

@@ -6,6 +6,7 @@ import path from 'node:path';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } from '../../shared/types';
+import { MAJOR_IDS } from '../../shared/constants';
 import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
 import { loadGameData } from './data';
 import { isMajorId } from './game/helpers';
@@ -47,7 +48,8 @@ app.get('/healthz', (_req, res) => {
 
 function countryMeta(): CountryMeta[] {
   const data = loadGameData();
-  return data.countries.filter((c) => !c.minor).map((c) => {
+  const order = (id: string) => MAJOR_IDS.indexOf(id);
+  return data.countries.filter((c) => !c.minor).sort((a, b) => order(a.id) - order(b.id)).map((c) => {
     const owned = data.states.filter((s) => s.owner === c.id);
     return {
       id: c.id,

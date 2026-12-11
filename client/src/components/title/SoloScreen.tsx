@@ -146,7 +146,7 @@ export function SoloScreen({ countries, routes, connected, busy, onStart, onBack
     <div className="start-inner">
       <div className="screen-head">
         <h2>1人で遊ぶ</h2>
-        <p className="start-sub">動かす国を選んでください。残りの6か国と世界の小国はAIが動かします。</p>
+        <p className="start-sub">動かす国を選んでください。残りの7か国と世界の小国はAIが動かします。</p>
       </div>
       <div className="country-cards">
         {countries.map((c) => (

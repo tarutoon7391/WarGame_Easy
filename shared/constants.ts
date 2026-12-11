@@ -2,7 +2,7 @@
 import type { CountryId, DivisionType, Terrain } from './types';
 
 /** 主要国（プレイできる国）。それ以外の国は小国 */
-export const MAJOR_IDS: CountryId[] = ['GER', 'SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA'];
+export const MAJOR_IDS: CountryId[] = ['GER', 'SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA', 'CHI'];
 
 export const START_DATE = '1936-01-01';
 /** 1939-12-31 の日番号（0 = 1936-01-01） */
@@ -117,6 +117,9 @@ export const BALANCE = {
   SUDDEN_DEATH_TOTAL_WAR: '1940-01-01',
   /** 最初から持っている「海を越えた攻撃」の上乗せ（海洋国家。+0.2 なら海越しの攻撃が 0.5 → 0.6 倍） */
   START_SEA_ATTACK: { JAP: 0.2 } as Record<string, number>,
+  /** 主要国のなかの粘り強い国（中華民国）の祖国防衛と総動員の上限（小国より控えめ。工場を建て、上限なく師団を作れるため） */
+  RESILIENT_MAJOR_DEFENSE_BONUS: 0.15,
+  RESILIENT_MAJOR_MOBILIZE_MAX: 10,
   /** 小国の師団の防御力の上乗せ（祖国防衛。+0.2 = +20%） */
   MINOR_DEFENSE_BONUS: 0.4,
   /**
@@ -149,7 +152,7 @@ export const LLM_SETTINGS = {
 /** 複数人ルーム */
 export const MATCH_SETTINGS = {
   /** 1ルームの最大人数（1国1人。主要国の数） */
-  MAX_PLAYERS: 7,
+  MAX_PLAYERS: 8,
   /** 招待コードの長さ・使う文字（0/O・1/I など見間違えやすい文字は使わない） */
   CODE_LENGTH: 5,
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',

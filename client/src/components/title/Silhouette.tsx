@@ -5,7 +5,7 @@ type GeoState = { d: string; core?: string };
 const GEO = geoJson as unknown as { states: Record<string, GeoState>; touching: string[]; passes: string[] };
 
 /** 国の形の起点（首都）。ここから陸でつながった、その国の本土の州をすべて集める */
-const CAPITAL: Record<string, string> = { GER: 'ber', SOV: 'mos', ENG: 'lon', FRA: 'par', JAP: 'tok', ITA: 'rom', USA: 'was' };
+const CAPITAL: Record<string, string> = { GER: 'ber', SOV: 'mos', ENG: 'lon', FRA: 'par', JAP: 'tok', ITA: 'rom', USA: 'was', CHI: 'nkg' };
 /** 本土とつながっているが、国の形には入れない州（ソ連の州として持っているモンゴル） */
 const EXCLUDE = new Set(['mon', 'scho', 'shov', 'suli', 'sdal']);
 /** これより西にある輪郭は捨てる（アメリカ本土の州に入っているアラスカ南東部の島々） */

@@ -28,7 +28,7 @@ test('サドンデスは1939年末では終わらず、主要国が1つの陣営
   s.factions.push({ id: 'axis', name: '枢軸', members: ['GER', 'ITA'] });
   s.countries.GER.faction = 'axis';
   s.countries.ITA.faction = 'axis';
-  for (const c of ['SOV', 'ENG', 'FRA', 'JAP']) s.countries[c].capitulated = true;
+  for (const c of ['SOV', 'ENG', 'FRA', 'JAP', 'CHI']) s.countries[c].capitulated = true;
   checkVictory(s);
   assert.equal(s.gameOver, null, 'アメリカが残っているのに終わった');
   s.countries.USA.capitulated = true;

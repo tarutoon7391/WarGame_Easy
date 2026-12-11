@@ -142,4 +142,34 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
     aggression: 0.4,
     peaceLines: ['アメリカは戦争に加わらない。', '景気の回復が最優先だ。', '西半球に手を出す者は許さない。'],
   },
+  CHI: {
+    text:
+      '1936年の中華民国。蒋介石の国民政府が南京を首都に治めるが、北の満州は日本に取られ、国内には共産党や地方の軍閥も残る。' +
+      '工業は弱いが人口は世界一で、広い国土を盾に日本の侵攻に耐える。ソ連・アメリカ・イギリスの支援を期待している。',
+    focusOrder: [
+      'chi_national_army',
+      'chi_german_advisors',
+      'chi_fortify',
+      'chi_conscription',
+      'chi_industry',
+      'chi_burma_road',
+      'chi_scorched',
+      'chi_chongqing',
+      'chi_arsenal',
+      'chi_guerrilla',
+      'chi_soviet_aid',
+      'chi_us_aid',
+      'chi_rail',
+      'chi_reform',
+      'chi_counter',
+      'chi_total',
+    ],
+    // 自分からは攻めない。日本を押し返せるほど強くなったら反攻する
+    warPlans: [{ target: 'JAP', earliest: '1938-06-01', minRatio: 1.3 }],
+    preferredAllies: [],
+    friendly: ['SOV', 'USA', 'ENG'],
+    tankShare: 0.03,
+    aggression: 0.4,
+    peaceLines: ['抗戦必勝、建国必成。', '国土は広い。時は我らの味方である。', '一寸の山河も譲らない。'],
+  },
 };

@@ -16,6 +16,13 @@ export function factionPower(state: GameState, c: CountryId): number {
   return sum;
 }
 
+/** その国だけの戦力（同盟国は数えない） */
+export function ownPower(state: GameState, c: CountryId): number {
+  let sum = 0;
+  for (const d of divisionsOf(state, c)) sum += (d.type === 'tank' ? 1.6 : 1) * (d.strength / 100);
+  return sum;
+}
+
 export type MockMemory = { focusChoice?: string };
 
 /**
@@ -78,6 +85,7 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     // 国境での戦争が続いているうちは新しい戦争を始めない
     if (busy) continue;
     const ratio = myPower / Math.max(1, factionPower(state, plan.target));
+    if (plan.minOwn && ownPower(state, self) / Math.max(1, ownPower(state, plan.target)) < plan.minOwn) continue;
     if (ratio >= plan.minRatio && borderStates(state, self, plan.target).length > 0) {
       warTargets.push(plan.target);
       break;

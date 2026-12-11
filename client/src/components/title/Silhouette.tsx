@@ -1,15 +1,17 @@
 import geoJson from '../../generated/geo.json';
 import type { CountryId } from '../../../../shared/types';
 
-type GeoState = { d: string; core?: string };
+type GeoState = { d: string; core?: string; x: number; y: number };
 const GEO = geoJson as unknown as { states: Record<string, GeoState>; touching: string[]; passes: string[] };
 
 /** 国の形の起点（首都）。ここから陸でつながった、その国の本土の州をすべて集める */
 const CAPITAL: Record<string, string> = { GER: 'ber', SOV: 'mos', ENG: 'lon', FRA: 'par', JAP: 'tok', ITA: 'rom', USA: 'was', CHI: 'nkg' };
-/** 本土とつながっているが、国の形には入れない州（ソ連の州として持っているモンゴル） */
-const EXCLUDE = new Set(['mon', 'scho', 'shov', 'suli', 'sdal']);
+/** 本土とつながっているが、国の形には入れない州（いまは無い） */
+const EXCLUDE = new Set<string>();
 /** これより西にある輪郭は捨てる（アメリカ本土の州に入っているアラスカ南東部の島々） */
 const MIN_X: Record<string, number> = { USA: 800 };
+/** 首都からこれより遠い輪郭は捨てる（フランス本土の州に入っている、世界じゅうの海外県の島々） */
+const MAX_FROM_CAPITAL: Record<string, number> = { FRA: 220 };
 
 /** 陸で接している州・海峡などを渡る陸路でつながる州（"a|b"） */
 let links: Map<string, string[]> | null = null;
@@ -51,6 +53,8 @@ function build(id: string): Shape | null {
   const ids = homeStates(id);
   if (ids.length === 0) return null;
   const minX = MIN_X[id] ?? -Infinity;
+  const far = MAX_FROM_CAPITAL[id] ?? Infinity;
+  const cap = GEO.states[CAPITAL[id]];
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -64,6 +68,7 @@ function build(id: string): Shape | null {
       let rx1 = -Infinity;
       for (let i = 0; i < nums.length; i += 2) rx1 = Math.max(rx1, nums[i]);
       if (rx1 < minX) continue;
+      if (Math.abs(nums[0] - cap.x) > far || Math.abs(nums[1] - cap.y) > far) continue;
       for (let i = 0; i + 1 < nums.length; i += 2) {
         x0 = Math.min(x0, nums[i]);
         x1 = Math.max(x1, nums[i]);

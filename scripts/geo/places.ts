@@ -92,7 +92,12 @@ export const PLACES: Record<string, [number, number]> = {
   acc: [-0.19, 5.6], // アクラ
   fre: [-13.23, 8.48], // フリータウン
   bbr: [45.01, 10.44], // ベルベラ
-  jer: [35.21, 31.77], // エルサレム
+  jer: [35.2, 31.9], // ラマッラ（今の国境ではパレスチナ）
+  tlv: [34.78, 32.08], // テルアビブ
+  amm: [35.93, 31.95], // アンマン
+  yer: [44.51, 40.18], // エレバン
+  dxb: [55.3, 25.26], // ドバイ
+  doh: [51.53, 25.29], // ドーハ
   kuw: [47.98, 29.37], // クウェート
   nic: [33.36, 35.17], // ニコシア
   col: [79.86, 6.93], // コロンボ
@@ -972,108 +977,51 @@ export const PLACES: Record<string, [number, number]> = {
 
 type Ring = [number, number][];
 
-/** 1936年ごろの国境に近づけるための切り出し用の多角形（おおよそ） */
+/** 国境を切り出すための多角形（おおよそ） */
 export const AREAS: Record<string, Ring> = {
-  // ドイツ東部（シレジア・ポンメルン）：今のポーランドのうち、この線より西
-  germanEast: [
-    [14.0, 55.2], [17.75, 55.2], [17.75, 54.85], [17.6, 54.2], [17.4, 53.75], [16.9, 53.35], [16.6, 53.05],
-    [16.1, 52.8], [15.9, 52.4], [16.0, 52.1], [16.3, 51.85], [16.9, 51.65], [17.5, 51.4], [17.9, 51.15],
-    [18.25, 51.0], [18.7, 50.6], [18.95, 50.35], [18.75, 50.0], [18.5, 49.3], [14.0, 49.3],
-  ],
-  // 東プロイセン：今のポーランド北東部とカリーニングラード
-  eastPrussia: [
-    [19.0, 55.6], [23.0, 55.6], [22.95, 54.4], [22.75, 53.85], [22.1, 53.5], [21.4, 53.35], [20.6, 53.2],
-    [19.8, 53.35], [19.3, 53.45], [18.85, 53.75], [19.0, 54.05], [19.25, 54.45],
-  ],
-  // 1936年のポーランド東部（今のベラルーシ・ウクライナ西部）
-  kresy: [
-    [20.0, 56.5], [27.8, 56.5], [27.8, 55.8], [27.6, 55.0], [27.4, 54.4], [27.2, 53.95], [27.3, 53.3],
-    [27.6, 52.5], [27.6, 51.6], [27.0, 51.2], [26.8, 50.5], [26.6, 49.7], [26.3, 49.2], [26.2, 48.5],
-    [26.0, 47.5], [20.0, 47.5],
-  ],
-  // ポーランド領だったヴィリニュス周辺（今のリトアニア東部）
-  vilnius: [[24.4, 54.0], [24.6, 54.6], [25.2, 55.2], [26.4, 55.75], [27.0, 55.5], [27.0, 53.8], [25.6, 53.8]],
-  // チェコスロバキア領だったカルパティア・ルテニア（今のウクライナ西端）
-  ruthenia: [[22.0, 48.1], [22.15, 48.45], [22.6, 49.15], [23.2, 48.95], [24.0, 48.55], [24.6, 48.1], [24.95, 47.7], [24.2, 47.7], [23.0, 47.85], [22.3, 47.9]],
-  // ルーマニア領だった北ブコビナ・南ベッサラビア（今のウクライナ）
-  bukovina: [[24.95, 47.7], [25.2, 48.35], [26.2, 48.6], [27.6, 48.5], [27.6, 47.9], [26.6, 47.7]],
-  budjak: [[28.15, 45.1], [30.1, 45.7], [30.3, 46.5], [29.5, 46.65], [28.9, 46.5], [28.15, 45.8]],
-  // 満州国（熱河を含む。南は万里の長城あたり）
-  manchukuo: [
-    [115.0, 54.0], [115.3, 47.5], [117.5, 46.4], [118.0, 45.3], [117.0, 43.0], [116.5, 41.5], [117.2, 40.6],
-    [118.8, 40.2], [119.8, 39.95], [121.0, 39.0], [121.2, 38.6], [122.0, 38.5], [124.5, 39.6], [140.0, 40.0],
-    [140.0, 54.0],
-  ],
-  // 樺太（北緯50度より南のサハリン）
-  karafuto: [[141.0, 45.8], [145.5, 45.8], [145.5, 50.0], [141.0, 50.0]],
-  // 千島列島
-  kurils: [[145.4, 43.3], [157.0, 43.3], [157.0, 50.6], [145.4, 50.6]],
-  // 仏領ギアナ（Natural Earth ではフランスの一部になっている）
+  // 仏領ギアナ（Natural Earth ではフランスの一部になっている）。ゲームでは「ギアナ」に入れる
   frGuiana: [[-54.8, 1.8], [-51.3, 1.8], [-51.3, 6.1], [-54.8, 6.1]],
+  // クリミア（Natural Earth ではロシアの一部になっている）。ゲームでは国際的に認められた国境に合わせてウクライナに入れる
+  crimea: [[32.3, 44.2], [36.62, 44.2], [36.62, 46.25], [32.3, 46.25]],
 };
 
 type Part = { name: string; area?: string; minus?: string[] };
 const each = (...names: string[]): Part[] => names.map((name) => ({ name }));
 
 /**
- * 各国の1936年の領土。name は Natural Earth の国名。area を付けると、その多角形と重なる部分だけ。minus はそこから除く部分。
- * どこにも入らない陸地は「どの国にも属さない土地」（灰色）になる。
+ * 各国の領土（今の国境）。name は Natural Earth の国名。area を付けると、その多角形と重なる部分だけ。minus はそこから除く部分。
+ * 州（都市）のない小さな国は、となりの国に入れるか、どこにも入れない（「どの国にも属さない土地」＝灰色）。
  */
 export const TERRITORY: Record<string, Part[]> = {
-  // ---- 主要国 ----
-  GER: [{ name: 'Germany' }, { name: 'Poland', area: 'germanEast' }, { name: 'Poland', area: 'eastPrussia' }, { name: 'Russia', area: 'eastPrussia' }],
-  // アフリカ・南米の植民地は、独立した小国に分けた（下の「アフリカ」「ギアナ」）
-  FRA: [{ name: 'France', minus: ['frGuiana'] }, ...each('Vietnam', 'Laos', 'Cambodia', 'Syria', 'Lebanon', 'New Caledonia')],
-  ENG: [
-    ...each('United Kingdom', 'India', 'Pakistan', 'Bangladesh', 'Sri Lanka', 'Myanmar', 'Malaysia', 'Singapore', 'Brunei', 'Hong Kong'),
-    ...each('Canada', 'Australia', 'New Zealand', 'Papua New Guinea', 'Solomon Is.'),
-    ...each('Israel', 'Palestine', 'Jordan', 'Kuwait', 'Qatar', 'Bahrain', 'United Arab Emirates', 'Cyprus', 'N. Cyprus', 'Malta'),
-    ...each('Belize', 'Jamaica', 'Bahamas', 'Trinidad and Tobago'),
-  ],
-  SOV: [
-    { name: 'Russia', minus: ['eastPrussia', 'karafuto', 'kurils'] },
-    { name: 'Belarus', minus: ['kresy'] },
-    { name: 'Ukraine', minus: ['kresy', 'bukovina', 'budjak'] },
-    ...each('Kazakhstan', 'Uzbekistan', 'Turkmenistan', 'Kyrgyzstan', 'Tajikistan', 'Georgia', 'Armenia', 'Azerbaijan', 'Mongolia'),
-  ],
-  JAP: [
-    { name: 'Japan' },
-    { name: 'Russia', area: 'karafuto' },
-    { name: 'Russia', area: 'kurils' },
-    ...each('North Korea', 'South Korea', 'Taiwan', 'N. Mariana Is.', 'Palau', 'Micronesia', 'Marshall Is.'),
-    { name: 'China', area: 'manchukuo' },
-  ],
+  GER: each('Germany'),
+  SOV: [{ name: 'Russia', minus: ['crimea'] }],
+  ENG: each('United Kingdom'),
+  FRA: [{ name: 'France', minus: ['frGuiana'] }, ...each('New Caledonia', 'Monaco')],
+  JAP: each('Japan'),
   ITA: each('Italy', 'San Marino', 'Vatican'),
-  USA: each('United States of America', 'Puerto Rico', 'Philippines', 'Guam', 'U.S. Virgin Is.'),
-  // ---- 小国 ----
-  POL: [
-    { name: 'Poland', minus: ['germanEast', 'eastPrussia'] },
-    { name: 'Belarus', area: 'kresy' },
-    { name: 'Ukraine', area: 'kresy', minus: ['ruthenia', 'bukovina'] },
-    { name: 'Lithuania', area: 'vilnius' },
-  ],
-  CZE: [{ name: 'Czechia' }, { name: 'Slovakia' }, { name: 'Ukraine', area: 'ruthenia' }],
+  USA: each('United States of America', 'Puerto Rico', 'Guam', 'N. Mariana Is.', 'U.S. Virgin Is.'),
+  POL: each('Poland'),
+  CZE: each('Czechia'),
   AUS: each('Austria'),
   HUN: each('Hungary'),
-  ROM: [{ name: 'Romania' }, { name: 'Moldova' }, { name: 'Ukraine', area: 'bukovina' }, { name: 'Ukraine', area: 'budjak' }],
-  YUG: each('Serbia', 'Croatia', 'Slovenia', 'Bosnia and Herz.', 'Montenegro', 'Macedonia', 'Kosovo'),
+  ROM: each('Romania'),
   BUL: each('Bulgaria'),
   GRE: each('Greece'),
   ALB: each('Albania'),
   TUR: each('Turkey'),
-  LIT: [{ name: 'Lithuania', minus: ['vilnius'] }],
+  LIT: each('Lithuania'),
   LAT: each('Latvia'),
   EST: each('Estonia'),
   FIN: each('Finland', 'Åland'),
   SWE: each('Sweden'),
   NOR: each('Norway'),
-  DEN: each('Denmark', 'Iceland', 'Greenland', 'Faeroe Is.'),
-  HOL: each('Netherlands', 'Indonesia', 'Aruba', 'Curaçao'),
+  DEN: each('Denmark', 'Greenland', 'Faeroe Is.'),
+  HOL: each('Netherlands'),
   BEL: each('Belgium'),
   LUX: each('Luxembourg'),
   SWI: each('Switzerland', 'Liechtenstein'),
   SPR: each('Spain', 'Andorra'),
-  POR: each('Portugal', 'Timor-Leste', 'Macao'),
+  POR: each('Portugal'),
   IRE: each('Ireland'),
   EGY: each('Egypt'),
   IRQ: each('Iraq'),
@@ -1084,7 +1032,7 @@ export const TERRITORY: Record<string, Part[]> = {
   AFG: each('Afghanistan'),
   ETH: each('Ethiopia'),
   LIB: each('Liberia'),
-  CHI: [{ name: 'China', minus: ['manchukuo'] }],
+  CHI: each('China', 'Hong Kong', 'Macao'),
   SIA: each('Thailand'),
   NEP: each('Nepal'),
   BHU: each('Bhutan'),
@@ -1108,15 +1056,14 @@ export const TERRITORY: Record<string, Part[]> = {
   URU: each('Uruguay'),
   ARG: each('Argentina'),
   CHL: each('Chile'),
-  // ---- アフリカ（植民地だった土地を、独立した国として分けたもの） ----
-  SAF: each('South Africa', 'Namibia', 'Botswana', 'Lesotho', 'eSwatini'),
+  SAF: each('South Africa', 'Lesotho', 'eSwatini'),
   ZIM: each('Zimbabwe'),
-  ZAM: each('Zambia', 'Malawi'),
+  ZAM: each('Zambia'),
   TAN: each('Tanzania'),
   KEN: each('Kenya'),
   UGA: each('Uganda'),
-  SUD: each('Sudan', 'S. Sudan'),
-  SOM: each('Somalia', 'Somaliland', 'Djibouti'),
+  SUD: each('Sudan'),
+  SOM: each('Somalia', 'Somaliland'),
   ERI: each('Eritrea'),
   NIG: each('Nigeria', 'Benin'),
   GHA: each('Ghana', 'Togo'),
@@ -1125,10 +1072,10 @@ export const TERRITORY: Record<string, Part[]> = {
   ALG: each('Algeria'),
   TUN: each('Tunisia'),
   LBY: each('Libya'),
-  SEN: each('Senegal', 'Mauritania', 'Gambia'),
+  SEN: each('Senegal', 'Gambia'),
   MLI: each('Mali'),
   GUI: each('Guinea', 'Guinea-Bissau'),
-  IVO: each("Côte d'Ivoire", 'Burkina Faso'),
+  IVO: each("Côte d'Ivoire"),
   NGR: each('Niger'),
   CHA: each('Chad'),
   CAM: each('Cameroon'),
@@ -1139,14 +1086,72 @@ export const TERRITORY: Record<string, Part[]> = {
   CON: each('Dem. Rep. Congo', 'Rwanda', 'Burundi'),
   ANG: each('Angola'),
   MOZ: each('Mozambique'),
-  // ---- ギアナ（英・蘭・仏の3つをまとめた国） ----
   GYN: [{ name: 'Guyana' }, { name: 'Suriname' }, { name: 'France', area: 'frGuiana' }],
+  CAN: each('Canada'),
+  AST: each('Australia'),
+  NZL: each('New Zealand'),
+  PNG: each('Papua New Guinea'),
+  IND: each('India', 'Siachen Glacier'),
+  PAK: each('Pakistan'),
+  BAN: each('Bangladesh'),
+  SRI: each('Sri Lanka'),
+  BUR: each('Myanmar'),
+  MAL: each('Malaysia', 'Brunei'),
+  SIN: each('Singapore'),
+  VIE: each('Vietnam'),
+  LAO: each('Laos'),
+  CAB: each('Cambodia'),
+  INS: each('Indonesia'),
+  PHI: each('Philippines'),
+  PRK: each('North Korea'),
+  KOR: each('South Korea'),
+  TAW: each('Taiwan'),
+  MGL: each('Mongolia'),
+  ICE: each('Iceland'),
+  ISR: each('Israel'),
+  PAL: each('Palestine'),
+  JOR: each('Jordan'),
+  LEB: each('Lebanon'),
+  SYR: each('Syria'),
+  KUW: each('Kuwait'),
+  UAE: each('United Arab Emirates'),
+  QAT: each('Qatar'),
+  CYP: each('Cyprus', 'N. Cyprus'),
+  AZE: each('Azerbaijan'),
+  GEO: each('Georgia'),
+  ARM: each('Armenia'),
+  KAZ: each('Kazakhstan'),
+  UZB: each('Uzbekistan'),
+  TKM: each('Turkmenistan'),
+  KGZ: each('Kyrgyzstan'),
+  TJK: each('Tajikistan'),
+  UKR: [{ name: 'Ukraine' }, { name: 'Russia', area: 'crimea' }],
+  BLR: each('Belarus'),
+  MOL: each('Moldova'),
+  SVK: each('Slovakia'),
+  SER: each('Serbia'),
+  CRO: each('Croatia'),
+  SLO: each('Slovenia'),
+  BOS: each('Bosnia and Herz.'),
+  MNT: each('Montenegro'),
+  MKD: each('Macedonia'),
+  KOS: each('Kosovo'),
+  NAM: each('Namibia'),
+  BOT: each('Botswana'),
+  MLW: each('Malawi'),
+  DJI: each('Djibouti'),
+  SSD: each('S. Sudan'),
+  MRT: each('Mauritania'),
+  BFA: each('Burkina Faso'),
+  JAM: each('Jamaica'),
 };
 
 /** どの国にも入らない陸地の名前（地図のツールチップ用）。無いものは英語名のまま */
 export const NEUTRAL_NAMES: Record<string, string> = {
   Fiji: 'フィジー', Vanuatu: 'ニューヘブリディーズ', 'Falkland Is.': 'フォークランド諸島', 'Fr. Polynesia': '仏領ポリネシア',
   Samoa: 'サモア', Tonga: 'トンガ', Kiribati: 'ギルバート諸島', 'Cabo Verde': 'カーボベルデ', Mauritius: 'モーリシャス',
+  Belize: 'ベリーズ', Bahamas: 'バハマ', 'Trinidad and Tobago': 'トリニダード・トバゴ', 'Timor-Leste': '東ティモール', 'Solomon Is.': 'ソロモン諸島',
+  Bahrain: 'バーレーン', Malta: 'マルタ', Palau: 'パラオ', Micronesia: 'ミクロネシア', 'Marshall Is.': 'マーシャル諸島', Aruba: 'アルバ', Curaçao: 'キュラソー',
   Seychelles: 'セーシェル', Maldives: 'モルディブ', 'Siachen Glacier': 'シアチェン氷河', Antarctica: '南極',
 };
 
@@ -1202,7 +1207,7 @@ export const SEA_LINKS: [string, string, string][] = [
   ['pal', 'tri', 'リビア航路'],
   ['ibar', 'tir', 'オトラント海峡'],
   ['ist', 'ode', '黒海'],
-  ['nic', 'jer', '東地中海'],
+  ['nic', 'tlv', '東地中海'],
   ['sen', 'nic', '地中海航路'],
   ['mar', 'dam', 'レバント航路'],
   ['nyc', 'sen', '北大西洋航路'],
@@ -1220,7 +1225,7 @@ export const SEA_LINKS: [string, string, string][] = [
   ['mar', 'sai', '極東航路'],
   ['nap', 'asm', '紅海航路'],
   ['asm', 'mog', 'アデン湾'],
-  ['jer', 'bbr', '紅海'],
+  ['tlv', 'bbr', '紅海'],
   ['jib', 'tnr', 'インド洋'],
   ['tnr', 'lou', 'モザンビーク海峡'],
   ['dsm', 'bom', 'インド洋航路'],

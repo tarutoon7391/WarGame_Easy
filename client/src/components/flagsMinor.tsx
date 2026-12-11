@@ -44,6 +44,31 @@ const nordic = (field: string, cross: string, inner?: string): ReactNode => (
   </>
 );
 
+/** 左上の小さなユニオンジャック（15×10） */
+const unionJack = (
+  <g transform="scale(0.25 0.3333)">
+    <rect width="60" height="30" fill="#012169" />
+    <path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" strokeWidth="6" fill="none" />
+    <path d="M0,0 L60,30 M60,0 L0,30" stroke="#c8102e" strokeWidth="2" fill="none" />
+    <path d="M30,0 V30 M0,15 H60" stroke="#ffffff" strokeWidth="10" fill="none" />
+    <path d="M30,0 V30 M0,15 H60" stroke="#c8102e" strokeWidth="6" fill="none" />
+  </g>
+);
+/** 三日月（外側の円から、ずらした内側の円を引いた形）。open は開いている向き（1 = 右、-1 = 左） */
+function crescent(cx: number, cy: number, r: number, fill: string, open = 1): ReactNode {
+  const d = r * 0.28; // 内側の円のずれ
+  const ri = r * 0.82;
+  const x = (r * r - ri * ri + d * d) / (2 * d);
+  const y = Math.sqrt(Math.max(0, r * r - x * x));
+  const px = (cx + open * x).toFixed(2);
+  return (
+    <path
+      d={`M${px},${(cy - y).toFixed(2)} A${r},${r} 0 1 ${open > 0 ? 0 : 1} ${px},${(cy + y).toFixed(2)} A${ri.toFixed(2)},${ri.toFixed(2)} 0 1 ${open > 0 ? 1 : 0} ${px},${(cy - y).toFixed(2)} Z`}
+      fill={fill}
+    />
+  );
+}
+
 /** 双頭の鷲（アルバニア）。左半分を描いて、左右に写す */
 const EAGLE_HALF =
   'M15,5.2 L14.2,4.2 12.8,3.6 11.6,4.2 12.9,4.6 13.6,5.6 13.4,7 10,5.2 8.2,5.6 10.2,6.8 7.8,7.4 10.3,8.2 8.2,9.2 10.8,9.6 9.2,10.8 12.2,10.6 13.2,11.6 11,12.8 12,13.2 11.4,14.2 13.2,13.6 13.8,12.8 14.2,14.2 13.4,16 15,17 Z';
@@ -66,7 +91,13 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
   AUS: hbands('#ed2939', '#ffffff', '#ed2939'),
   HUN: hbands('#ce2939', '#ffffff', '#477050'),
   ROM: vbands('#002b7f', '#fcd116', '#ce1126'),
-  YUG: hbands('#003893', '#ffffff', '#de0000'),
+  SER: (
+    <>
+      {hbands('#c6363c', '#0c4076', '#ffffff')}
+      <path d="M8.2,6.2 h4.6 v4.2 q0,2.4 -2.3,3.2 q-2.3,-0.8 -2.3,-3.2 z" fill="#c6363c" stroke="#edb92e" strokeWidth="0.6" />
+      <path d="M10.5,7.4 v4.6 M9,9.2 h3" stroke="#ffffff" strokeWidth="0.8" />
+    </>
+  ),
   BUL: hbands('#ffffff', '#00966e', '#d62612'),
   // 陸上の国旗：青地に白い十字
   GRE: (
@@ -590,6 +621,476 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <polygon points="0,1.2 27,10 0,18.8" fill="#fcd116" />
       <polygon points="0,0 15,10 0,20" fill="#000000" />
       <polygon points="0,1.6 12.6,10 0,18.4" fill="#ce1126" />
+    </>
+  ),
+  // ---------- 今の国境で分かれた国々（国旗はいまの国旗を簡単にしたもの） ----------
+  CAN: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="7.5" height="20" fill="#d80621" />
+      <rect x="22.5" width="7.5" height="20" fill="#d80621" />
+      <polygon points="15,3.6 16.1,6 17.6,5.4 17.2,8.6 19,7.4 19.4,8.6 21.2,8.4 20.4,10.4 21.4,11 17.8,13.6 18.2,14.8 15.4,14.4 15.4,16.6 14.6,16.6 14.6,14.4 11.8,14.8 12.2,13.6 8.6,11 9.6,10.4 8.8,8.4 10.6,8.6 11,7.4 12.8,8.6 12.4,5.4 13.9,6" fill="#d80621" />
+    </>
+  ),
+  AST: (
+    <>
+      <rect width="30" height="20" fill="#012169" />
+      {unionJack}
+      {star(7.5, 15, 2.6, '#ffffff', 'c', 7, 0.5)}
+      {star(22.5, 16.4, 1.3, '#ffffff', 'a', 7, 0.5)}
+      {star(19, 9.4, 1.3, '#ffffff', 'b', 7, 0.5)}
+      {star(22.5, 3.8, 1.3, '#ffffff', 'd', 7, 0.5)}
+      {star(26, 7.6, 1.3, '#ffffff', 'e', 7, 0.5)}
+      {star(24.2, 11.2, 0.8, '#ffffff', 'f')}
+    </>
+  ),
+  NZL: (
+    <>
+      <rect width="30" height="20" fill="#012169" />
+      {unionJack}
+      {[
+        [22.5, 4.2],
+        [19.6, 9],
+        [25.6, 8.2],
+        [22.5, 15.4],
+      ].map(([x, y], i) => (
+        <g key={i}>
+          {star(x, y, 1.9, '#ffffff', 'w')}
+          {star(x, y, 1.2, '#c8102e', 'r')}
+        </g>
+      ))}
+    </>
+  ),
+  PNG: (
+    <>
+      <rect width="30" height="20" fill="#000000" />
+      <polygon points="0,0 30,0 30,20" fill="#ce1126" />
+      <path d="M17,5 q3,-2.4 6,-0.6 q-1.6,0.6 -2,2.2 q2,0.6 4,3 q-3,-0.8 -5.4,-0.2 q-1.6,-1.6 -2.6,-4.4 z" fill="#fcd116" />
+      {star(7.5, 6.6, 1.3, '#ffffff', 'a')}
+      {star(4.6, 11, 1.3, '#ffffff', 'b')}
+      {star(10.4, 11, 1.3, '#ffffff', 'c')}
+      {star(7.5, 16, 1.3, '#ffffff', 'd')}
+      {star(9.2, 13.2, 0.7, '#ffffff', 'e')}
+    </>
+  ),
+  IND: (
+    <>
+      {hbands('#ff9933', '#ffffff', '#138808')}
+      <circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" strokeWidth="0.6" />
+      <path d="M15,7.4 v5.2 M12.4,10 h5.2 M13.2,8.2 l3.6,3.6 M16.8,8.2 l-3.6,3.6" stroke="#000080" strokeWidth="0.35" />
+    </>
+  ),
+  PAK: (
+    <>
+      <rect width="30" height="20" fill="#01411c" />
+      <rect width="7.5" height="20" fill="#ffffff" />
+      {crescent(18.6, 10, 5, '#ffffff', 1)}
+      {star(21.4, 7.6, 1.6, '#ffffff', undefined, 5, 0.4, -50)}
+    </>
+  ),
+  BAN: (
+    <>
+      <rect width="30" height="20" fill="#006a4e" />
+      <circle cx="13.5" cy="10" r="6" fill="#f42a41" />
+    </>
+  ),
+  SRI: (
+    <>
+      <rect width="30" height="20" fill="#ffbe29" />
+      <rect x="1.6" y="1.6" width="3.6" height="16.8" fill="#00534e" />
+      <rect x="5.2" y="1.6" width="3.6" height="16.8" fill="#eb7400" />
+      <rect x="10.4" y="1.6" width="18" height="16.8" fill="#8d153a" />
+      <path d="M14,13.6 q0.4,-5.4 5.2,-6.2 q3,-0.2 4.4,2 l-1.6,0.6 q0.6,2.2 -0.8,3.8 h-1.6 l0.6,-2.4 q-2,0 -3.4,2.2 z M18,7 l-0.6,-2.6 l1.2,0 z" fill="#ffbe29" />
+    </>
+  ),
+  BUR: (
+    <>
+      {hbands('#fecb00', '#34b233', '#ea2839')}
+      {star(15, 10.4, 6, '#ffffff')}
+    </>
+  ),
+  MAL: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      {[0, 2, 4, 6, 8, 10, 12].map((i) => (
+        <rect key={i} y={(i * 20) / 14} width="30" height={20 / 14} fill="#cc0001" />
+      ))}
+      <rect width="15" height={(8 * 20) / 14} fill="#010066" />
+      {crescent(6.4, 5.7, 3.8, '#ffcc00', 1)}
+      {star(9.4, 5.7, 2.4, '#ffcc00', undefined, 14, 0.5)}
+    </>
+  ),
+  SIN: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="10" fill="#ed2939" />
+      {crescent(6, 5, 3.4, '#ffffff', 1)}
+      {star(8.6, 2.8, 0.8, '#ffffff', 'a')}
+      {star(6.8, 4.2, 0.8, '#ffffff', 'b')}
+      {star(10.4, 4.2, 0.8, '#ffffff', 'c')}
+      {star(7.5, 6.4, 0.8, '#ffffff', 'd')}
+      {star(9.7, 6.4, 0.8, '#ffffff', 'e')}
+    </>
+  ),
+  VIE: (
+    <>
+      <rect width="30" height="20" fill="#da251d" />
+      {star(15, 10.4, 5.4, '#ffff00')}
+    </>
+  ),
+  LAO: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <rect y="5" width="30" height="10" fill="#002868" />
+      <circle cx="15" cy="10" r="4" fill="#ffffff" />
+    </>
+  ),
+  CAB: (
+    <>
+      <rect width="30" height="20" fill="#032ea1" />
+      <rect y="5" width="30" height="10" fill="#e00025" />
+      <path d="M9.6,13.4 h10.8 v-1.6 h-1.2 v-2.2 l-1,-1.6 l-1,1.6 v1 h-0.8 v-2.4 l-1.4,-2.2 l-1.4,2.2 v2.4 h-0.8 v-1 l-1,-1.6 l-1,1.6 v2.2 h-1.2 z" fill="#ffffff" />
+    </>
+  ),
+  INS: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="10" fill="#ce1126" />
+    </>
+  ),
+  PHI: (
+    <>
+      <rect width="30" height="10" fill="#0038a8" />
+      <rect y="10" width="30" height="10" fill="#ce1126" />
+      <polygon points="0,0 17.3,10 0,20" fill="#ffffff" />
+      {star(5.8, 10, 2.9, '#fcd116', 's', 8, 0.55)}
+      <circle cx="5.8" cy="10" r="1.6" fill="#fcd116" />
+      {star(1.7, 2.6, 0.9, '#fcd116', 'a')}
+      {star(1.7, 17.4, 0.9, '#fcd116', 'b')}
+      {star(14, 10, 0.9, '#fcd116', 'c')}
+    </>
+  ),
+  PRK: (
+    <>
+      <rect width="30" height="20" fill="#024fa2" />
+      <rect y="3.4" width="30" height="13.2" fill="#ffffff" />
+      <rect y="4.2" width="30" height="11.6" fill="#ed1c27" />
+      <circle cx="10" cy="10" r="4" fill="#ffffff" />
+      {star(10, 10.2, 3.6, '#ed1c27')}
+    </>
+  ),
+  KOR: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <circle cx="15" cy="10" r="4.6" fill="#cd2e3a" />
+      <path d="M10.4,10 a4.6,4.6 0 0 0 9.2,0 a2.3,2.3 0 0 0 -4.6,0 a2.3,2.3 0 0 1 -4.6,0 z" fill="#0047a0" />
+      <g stroke="#000000" strokeWidth="0.9">
+        <path d="M5.4,5.8 l2.6,-3.4 M6.5,6.6 l2.6,-3.4 M7.6,7.4 l2.6,-3.4" />
+        <path d="M20,3.2 l2.6,3.4 M21.1,2.4 l2.6,3.4 M22.2,1.6 l2.6,3.4" />
+        <path d="M5.4,14.2 l2.6,3.4 M6.5,13.4 l2.6,3.4 M7.6,12.6 l2.6,3.4" />
+        <path d="M20,16.8 l2.6,-3.4 M21.1,17.6 l2.6,-3.4 M22.2,18.4 l2.6,-3.4" />
+      </g>
+    </>
+  ),
+  // 青天白日満地紅旗（中華民国と同じ旗）
+  TAW: (
+    <>
+      <rect width="30" height="20" fill="#fe0000" />
+      <rect width="15" height="10" fill="#000095" />
+      {star(7.5, 5, 3.6, '#ffffff', undefined, 12, 0.62)}
+      <circle cx="7.5" cy="5" r="1.9" fill="#000095" />
+      <circle cx="7.5" cy="5" r="1.6" fill="#ffffff" />
+    </>
+  ),
+  MGL: (
+    <>
+      {vbands('#da2032', '#0066b3', '#da2032')}
+      <g fill="#ffd900">
+        <circle cx="5" cy="5.6" r="1.1" />
+        <rect x="3.4" y="7.4" width="3.2" height="0.9" />
+        <circle cx="5" cy="10.6" r="1.5" />
+        <rect x="3.4" y="12.8" width="3.2" height="0.9" />
+        <rect x="2.4" y="7.4" width="0.7" height="7.6" />
+        <rect x="6.9" y="7.4" width="0.7" height="7.6" />
+        <polygon points="3.4,14.4 6.6,14.4 5,16" />
+      </g>
+    </>
+  ),
+  ICE: nordic('#02529c', '#ffffff', '#dc1e35'),
+  ISR: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect y="2.4" width="30" height="2.6" fill="#0038b8" />
+      <rect y="15" width="30" height="2.6" fill="#0038b8" />
+      <polygon points="15,6.6 17.9,11.7 12.1,11.7" fill="none" stroke="#0038b8" strokeWidth="0.7" />
+      <polygon points="15,13.4 17.9,8.3 12.1,8.3" fill="none" stroke="#0038b8" strokeWidth="0.7" />
+    </>
+  ),
+  PAL: (
+    <>
+      {hbands('#000000', '#ffffff', '#009639')}
+      <polygon points="0,0 10,10 0,20" fill="#ed2e38" />
+    </>
+  ),
+  JOR: (
+    <>
+      {hbands('#000000', '#ffffff', '#007a3d')}
+      <polygon points="0,0 15,10 0,20" fill="#ce1126" />
+      {star(5, 10, 1.7, '#ffffff', undefined, 7, 0.45)}
+    </>
+  ),
+  LEB: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="5" fill="#ed1c24" />
+      <rect y="15" width="30" height="5" fill="#ed1c24" />
+      <path d="M15,5.8 l4.2,7 h-3.4 v1.4 h-1.6 v-1.4 h-3.4 z" fill="#00a651" />
+    </>
+  ),
+  // 緑・白・黒に3つの赤い星
+  SYR: (
+    <>
+      {hbands('#007a3d', '#ffffff', '#000000')}
+      {star(9, 10, 1.6, '#ce1126', 'a')}
+      {star(15, 10, 1.6, '#ce1126', 'b')}
+      {star(21, 10, 1.6, '#ce1126', 'c')}
+    </>
+  ),
+  KUW: (
+    <>
+      {hbands('#007a3d', '#ffffff', '#ce1126')}
+      <polygon points="0,0 7.5,6.67 7.5,13.33 0,20" fill="#000000" />
+    </>
+  ),
+  UAE: (
+    <>
+      {hbands('#00732f', '#ffffff', '#000000')}
+      <rect width="7.5" height="20" fill="#ff0000" />
+    </>
+  ),
+  QAT: (
+    <>
+      <rect width="30" height="20" fill="#8a1538" />
+      <polygon points="0,0 8,0 10.6,1.1 8,2.2 10.6,3.3 8,4.4 10.6,5.6 8,6.7 10.6,7.8 8,8.9 10.6,10 8,11.1 10.6,12.2 8,13.3 10.6,14.4 8,15.6 10.6,16.7 8,17.8 10.6,18.9 8,20 0,20" fill="#ffffff" />
+    </>
+  ),
+  CYP: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <path d="M8.4,9.6 q2,-2.2 5.4,-2 l6.6,-2.4 l1.8,0.4 l-4.2,2.6 q1.2,1 0.8,2.2 q-2.4,1.6 -5.4,1.2 q-3.2,0 -5,-2 z" fill="#d57800" />
+      <path d="M10.6,14 q4.4,3 8.8,0" stroke="#4e5b31" strokeWidth="0.9" fill="none" />
+    </>
+  ),
+  AZE: (
+    <>
+      {hbands('#00b5e2', '#ef3340', '#509e2f')}
+      {crescent(14, 10, 2.6, '#ffffff', 1)}
+      {star(16.4, 10, 1.3, '#ffffff', undefined, 8, 0.5)}
+    </>
+  ),
+  GEO: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect x="13" width="4" height="20" fill="#ff0000" />
+      <rect y="8" width="30" height="4" fill="#ff0000" />
+      {[
+        [6.5, 4],
+        [23.5, 4],
+        [6.5, 16],
+        [23.5, 16],
+      ].map(([x, y], i) => (
+        <path key={i} d={`M${x - 1.6},${y} h3.2 M${x},${y - 1.6} v3.2`} stroke="#ff0000" strokeWidth="1" />
+      ))}
+    </>
+  ),
+  ARM: hbands('#d90012', '#0033a0', '#f2a800'),
+  KAZ: (
+    <>
+      <rect width="30" height="20" fill="#00afca" />
+      <rect x="2" width="1.4" height="20" fill="#fec50c" />
+      {star(16, 8.6, 4.2, '#fec50c', undefined, 16, 0.6)}
+      <circle cx="16" cy="8.6" r="2.4" fill="#fec50c" />
+      <path d="M10.6,13.4 q5.4,3.4 10.8,0 q-5.4,1.2 -10.8,0 z" fill="#fec50c" />
+    </>
+  ),
+  UZB: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <rect width="30" height="6.2" fill="#0099b5" />
+      <rect y="6.8" width="30" height="6.4" fill="#ffffff" />
+      <rect y="13.8" width="30" height="6.2" fill="#1eb53a" />
+      {crescent(4.6, 3.1, 2, '#ffffff', 1)}
+      {[0, 1, 2].flatMap((r) => [0, 1, 2].slice(0, r + 1).map((c) => star(11.6 - c * 1.8, 1.4 + r * 1.6, 0.6, '#ffffff', `${r}-${c}`)))}
+    </>
+  ),
+  TKM: (
+    <>
+      <rect width="30" height="20" fill="#00843d" />
+      <rect x="3.4" width="5" height="20" fill="#d22630" />
+      {[3, 7, 11, 15].map((y) => (
+        <rect key={y} x="4.6" y={y} width="2.6" height="2.2" fill="#ffc72c" transform={`rotate(45 5.9 ${y + 1.1})`} />
+      ))}
+      {crescent(13, 5, 2.6, '#ffffff', 1)}
+      {star(15.6, 3.4, 0.7, '#ffffff', 'a')}
+      {star(16.6, 5, 0.7, '#ffffff', 'b')}
+      {star(15.6, 6.6, 0.7, '#ffffff', 'c')}
+    </>
+  ),
+  KGZ: (
+    <>
+      <rect width="30" height="20" fill="#e8112d" />
+      {star(15, 10, 5.4, '#ffef00', undefined, 20, 0.62)}
+      <circle cx="15" cy="10" r="3" fill="#ffef00" />
+      <circle cx="15" cy="10" r="2" fill="none" stroke="#e8112d" strokeWidth="0.4" />
+    </>
+  ),
+  TJK: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="5.7" fill="#cc0000" />
+      <rect y="14.3" width="30" height="5.7" fill="#006600" />
+      <path d="M13.4,12.6 q0.2,-2 1.6,-2.8 q1.4,0.8 1.6,2.8 z" fill="#f8c300" />
+      {[-2, -1, 0, 1, 2].map((i) => star(15 + i * 1.5, 8.6 - (2 - Math.abs(i)) * 0.5, 0.5, '#f8c300', i))}
+    </>
+  ),
+  UKR: (
+    <>
+      <rect width="30" height="20" fill="#ffd700" />
+      <rect width="30" height="10" fill="#0057b7" />
+    </>
+  ),
+  BLR: (
+    <>
+      <rect width="30" height="20" fill="#007c30" />
+      <rect width="30" height="13.3" fill="#ce1720" />
+      <rect width="3.4" height="20" fill="#ffffff" />
+      {[1.4, 4.7, 8, 11.3, 14.6, 17.9].map((y) => (
+        <polygon key={y} points={`1.7,${y - 1.2} 2.9,${y} 1.7,${y + 1.2} 0.5,${y}`} fill="#ce1720" />
+      ))}
+    </>
+  ),
+  MOL: (
+    <>
+      {vbands('#0046ae', '#ffd200', '#cc092f')}
+      <path d="M15,6.4 l2.6,2 l-1,4.6 h-3.2 l-1,-4.6 z" fill="#b07e5b" />
+      <rect x="14" y="9.4" width="2" height="2.6" fill="#cc092f" />
+    </>
+  ),
+  SVK: (
+    <>
+      {hbands('#ffffff', '#0b4ea2', '#ee1c25')}
+      <path d="M6.6,5.4 h6 v5.4 q0,3 -3,4.2 q-3,-1.2 -3,-4.2 z" fill="#ee1c25" stroke="#ffffff" strokeWidth="0.6" />
+      <path d="M9.6,6.6 v6 M8.2,8.2 h2.8 M7.8,10 h3.6" stroke="#ffffff" strokeWidth="0.8" />
+    </>
+  ),
+  CRO: (
+    <>
+      {hbands('#ff0000', '#ffffff', '#171796')}
+      <path d="M12.2,6 h5.6 v5 q0,2.6 -2.8,3.6 q-2.8,-1 -2.8,-3.6 z" fill="#ffffff" stroke="#ff0000" strokeWidth="0.5" />
+      <path d="M12.2,6 h1.4 v1.6 h-1.4 z M15,6 h1.4 v1.6 h-1.4 z M13.6,7.6 h1.4 v1.6 h-1.4 z M16.4,7.6 h1.4 v1.6 h-1.4 z M12.2,9.2 h1.4 v1.6 h-1.4 z M15,9.2 h1.4 v1.6 h-1.4 z M13.6,10.8 h1.4 v1.6 h-1.4 z" fill="#ff0000" />
+    </>
+  ),
+  SLO: (
+    <>
+      {hbands('#ffffff', '#0000ff', '#ff0000')}
+      <path d="M5,3.6 h5 v4.6 q0,2.4 -2.5,3.2 q-2.5,-0.8 -2.5,-3.2 z" fill="#0000ff" stroke="#ff0000" strokeWidth="0.5" />
+      <path d="M5.6,8.6 l1.2,-2 l0.7,1 l0.7,-1.6 l0.7,1.6 l0.7,-1 l0.8,2 z" fill="#ffffff" />
+    </>
+  ),
+  BOS: (
+    <>
+      <rect width="30" height="20" fill="#002395" />
+      <polygon points="8,0 23,0 23,20" fill="#fecb00" />
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => star(5.8 + i * 2.5, 1.2 + i * 3.33, 1, '#ffffff', i))}
+    </>
+  ),
+  MNT: (
+    <>
+      <rect width="30" height="20" fill="#d4af3a" />
+      <rect x="1.2" y="1.2" width="27.6" height="17.6" fill="#c40308" />
+      <path d={EAGLE_HALF} fill="#d4af3a" transform="translate(4.5 3) scale(0.7)" />
+      <path d={EAGLE_HALF} fill="#d4af3a" transform="translate(25.5 3) scale(-0.7 0.7)" />
+    </>
+  ),
+  MKD: (
+    <>
+      <rect width="30" height="20" fill="#d20000" />
+      <path d="M0,0 L4.5,0 L15,10 Z M12.6,0 L17.4,0 L15,10 Z M25.5,0 L30,0 L15,10 Z M30,8 L30,12 L15,10 Z M30,20 L25.5,20 L15,10 Z M17.4,20 L12.6,20 L15,10 Z M4.5,20 L0,20 L15,10 Z M0,12 L0,8 L15,10 Z" fill="#ffe600" />
+      <circle cx="15" cy="10" r="3.3" fill="#d20000" />
+      <circle cx="15" cy="10" r="2.6" fill="#ffe600" />
+    </>
+  ),
+  KOS: (
+    <>
+      <rect width="30" height="20" fill="#244aa5" />
+      <path d="M12.4,8.6 l2,-1.4 l2.8,0.6 l1.4,1.6 l-0.6,2.2 l-2,0.6 l-0.8,2.4 l-2,-1.4 l-0.2,-2 l-1.4,-1.4 z" fill="#d0a650" />
+      {[0, 1, 2, 3, 4, 5].map((i) => star(10.5 + i * 1.8, 5.6 - Math.sin((i / 5) * Math.PI) * 1.2, 0.7, '#ffffff', i))}
+    </>
+  ),
+  NAM: (
+    <>
+      <rect width="30" height="20" fill="#009a44" />
+      <polygon points="0,0 30,0 0,20" fill="#001489" />
+      <polygon points="0,20 0,14.6 22,0 30,0 30,5.4 8,20" fill="#ffffff" />
+      <polygon points="0,20 0,16 24,0 30,0 30,4 6,20" fill="#c8102e" />
+      {star(6, 5.6, 3, '#ffcd00', undefined, 12, 0.55)}
+      <circle cx="6" cy="5.6" r="1.6" fill="#ffcd00" />
+    </>
+  ),
+  BOT: (
+    <>
+      <rect width="30" height="20" fill="#6da9d2" />
+      <rect y="7.4" width="30" height="5.2" fill="#ffffff" />
+      <rect y="8.2" width="30" height="3.6" fill="#000000" />
+    </>
+  ),
+  MLW: (
+    <>
+      {hbands('#000000', '#ce1126', '#339e35')}
+      <path d="M11.4,6.4 a3.6,3.6 0 0 1 7.2,0 z" fill="#ce1126" />
+      <path d="M15,1 v1.4 M11.4,2 l0.8,1.2 M18.6,2 l-0.8,1.2 M9.6,4.4 l1.2,0.7 M20.4,4.4 l-1.2,0.7" stroke="#ce1126" strokeWidth="0.6" />
+    </>
+  ),
+  DJI: (
+    <>
+      <rect width="30" height="10" fill="#6ab2e7" />
+      <rect y="10" width="30" height="10" fill="#12ad2b" />
+      <polygon points="0,0 14,10 0,20" fill="#ffffff" />
+      {star(4.6, 10, 2.2, '#d7141a')}
+    </>
+  ),
+  SSD: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="30" height="6" fill="#000000" />
+      <rect y="7" width="30" height="6" fill="#da121a" />
+      <rect y="14" width="30" height="6" fill="#078930" />
+      <polygon points="0,0 12,10 0,20" fill="#0f47af" />
+      {star(4.2, 10, 2.4, '#fcdd09', undefined, 5, 0.4, 0)}
+    </>
+  ),
+  MRT: (
+    <>
+      <rect width="30" height="20" fill="#00a95c" />
+      <rect width="30" height="3.6" fill="#d01c1f" />
+      <rect y="16.4" width="30" height="3.6" fill="#d01c1f" />
+      <path d="M9.6,8.4 a5.4,5.4 0 0 0 10.8,0 a6,4.4 0 0 1 -10.8,0 z" fill="#ffd700" />
+      {star(15, 7.4, 1.7, '#ffd700')}
+    </>
+  ),
+  BFA: (
+    <>
+      <rect width="30" height="10" fill="#ef2b2d" />
+      <rect y="10" width="30" height="10" fill="#009e49" />
+      {star(15, 10.2, 3, '#fcd116')}
+    </>
+  ),
+  JAM: (
+    <>
+      <rect width="30" height="20" fill="#009b3a" />
+      <polygon points="0,0 15,10 0,20" fill="#000000" />
+      <polygon points="30,0 15,10 30,20" fill="#000000" />
+      <path d="M0,0 L30,20 M30,0 L0,20" stroke="#fed100" strokeWidth="3" />
     </>
   ),
 };

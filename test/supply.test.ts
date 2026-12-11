@@ -24,9 +24,9 @@ test('開始時はすべての州・すべての師団に補給が届いてい�
   assert.deepEqual(cut.map((s) => s.id), []);
   advance(state, 2);
   assert.equal(Object.values(state.divisions).filter((d) => d.unsupplied > 0).length, 0);
-  // 首都は必ず拠点。本国から離れた土地にも拠点がある（イギリスならインドなど）
+  // 首都は必ず拠点。本国から離れた土地にも拠点がある（アメリカならアラスカ・ハワイなど）
   for (const c of Object.values(state.countries)) assert.ok(state.supplyBases[c.id].includes(c.capital), c.id);
-  assert.ok(state.supplyBases.ENG.length > 5);
+  assert.ok(state.supplyBases.USA.length > 3);
 });
 
 test('味方の州づたいに拠点とつながっていない師団は補給が切れ、弱って、やがて消える', () => {
@@ -109,18 +109,18 @@ test('海上ルートでつながっていれば補給は届く（港から海�
   assert.equal(state.divisions[id].unsupplied, 0);
 });
 
-test('本国から切り離された植民地でも、その土地の拠点があれば補給は届く', () => {
+test('本国から切り離された飛び地でも、その土地の拠点があれば補給は届く', () => {
   const state = quietState();
   clearDivisions(state);
-  const delhi = Object.values(state.states).find((s) => s.name === 'デリー')!;
-  assert.ok(state.supplyBases.ENG.includes(delhi.id));
-  // イギリス本国をまるごと他国領にしても、インドの師団は困らない
+  const honolulu = Object.values(state.states).find((s) => s.name === 'ホノルル')!;
+  assert.equal(honolulu.owner, 'USA');
+  assert.ok(state.supplyBases.USA.includes(honolulu.id));
+  // アメリカ本土をまるごと他国領にしても、ハワイの師団は困らない
+  const cap = state.states[state.countries.USA.capital];
   for (const s of Object.values(state.states)) {
-    if (s.owner === 'ENG' && Math.abs(s.x - state.states[state.countries.ENG.capital].x) < 250 && Math.abs(s.y - state.states[state.countries.ENG.capital].y) < 250 && !s.isCapital) {
-      s.owner = 'FRA';
-    }
+    if (s.owner === 'USA' && Math.abs(s.x - cap.x) < 900 && Math.abs(s.y - cap.y) < 400 && !s.isCapital) s.owner = 'FRA';
   }
-  const [id] = spawn(state, 'ENG', 'infantry', delhi.id);
+  const [id] = spawn(state, 'USA', 'infantry', honolulu.id);
   advance(state, 3);
   assert.equal(state.divisions[id].unsupplied, 0);
 });

@@ -3204,6 +3204,10 @@ body {
 .np-ct b.xlong {
   font-size: 10.5px;
 }
+.np-ct b.xxlong {
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
+}
 .np-ct .flag {
   width: 15px;
   height: 10px;
@@ -3682,6 +3686,9 @@ body {
   }
   .np-ct b.xlong {
     font-size: 10px;
+  }
+  .np-ct b.xxlong {
+    font-size: 9px;
   }
   .np-ct {
     overflow: hidden;

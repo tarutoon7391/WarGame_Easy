@@ -5,6 +5,8 @@ export type WarPlan = {
   target: CountryId;
   earliest: string; // この日以降に考える
   minRatio: number; // 自陣営/相手陣営の戦力比がこれ以上なら
+  /** 自分の国だけ/相手の国だけの戦力比がこれ以上なら（同盟国を当てにして、ずっと大きな国へ無理に攻め込まないため） */
+  minOwn?: number;
   requiresFocus?: string; // この国家方針を終えていたら
   whenTargetAtWarWith?: CountryId; // 相手がこの国と戦争中なら（火事場泥棒）
   /** 勢力均衡：相手の勝利点が開始時のこの倍を超えたら（大きくなりすぎた国を叩く） */
@@ -31,7 +33,7 @@ export type Personality = {
 export const PERSONALITIES: Record<CountryId, Personality> = {
   GER: {
     text:
-      '1936年のドイツ。ヴェルサイユ体制の打破と再軍備を急ぐ全体主義国家。まずオーストリア・チェコスロバキア・ポーランドを手に入れ、' +
+      '1936年のドイツ。ヴェルサイユ体制の打破と再軍備を急ぐ全体主義国家。まずオーストリア・チェコ・ポーランドを手に入れ、' +
       '西のフランス・イギリスを警戒しつつ、将来は東方（ソ連）での「生存圏」獲得を狙う。日本・イタリアとは接近している。準備が整う前の二正面戦争は避けたい。',
     focusOrder: ['ger_rearm', 'ger_four_year', 'ger_blitz', 'ger_rhineland', 'ger_autobahn', 'ger_west', 'ger_total_war', 'ger_east'],
     warPlans: [
@@ -54,6 +56,9 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
     focusOrder: ['sov_fyp', 'sov_army', 'sov_heavy', 'sov_defend', 'sov_siberia', 'sov_deep', 'sov_west'],
     warPlans: [
       { target: 'JAP', earliest: '1938-08-01', minRatio: 1.5 },
+      // 今の国境ではウクライナ・ベラルーシは独立国。まわりの国を取り戻しにいく
+      { target: 'BLR', earliest: '1938-09-01', minRatio: 1.3 },
+      { target: 'UKR', earliest: '1939-03-01', minRatio: 1.3 },
       { target: 'POL', earliest: '1939-01-01', minRatio: 1, whenTargetAtWarWith: 'GER' },
       { target: 'EST', earliest: '1939-10-01', minRatio: 1.5 },
       { target: 'LAT', earliest: '1939-10-01', minRatio: 1.5 },
@@ -68,7 +73,7 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
   },
   ENG: {
     text:
-      '1936年のイギリス。世界中に植民地を持つ大英帝国。宥和政策をとりつつ再軍備を始めたばかり。' +
+      '1936年のイギリス。海に守られた島国で、工業と海軍の国。宥和政策をとりつつ再軍備を始めたばかり。' +
       'ヨーロッパの勢力均衡を重視し、フランスとは協調関係。インド・マレー・香港の防衛も気にかけている。自分から侵略戦争は始めない。',
     focusOrder: ['eng_rearm', 'eng_empire', 'eng_shadow', 'eng_air', 'eng_far_east', 'eng_entente', 'eng_armor'],
     // 小国を守る約束はない。ドイツが大きくなりすぎたら（勢力均衡）、または史実の開戦の時期に、自分の判断で戦う
@@ -99,14 +104,25 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
   },
   JAP: {
     text:
-      '1936年の日本。満州を勢力圏に置き、資源を求めて中国大陸と南方への進出を狙う軍国主義国家。' +
-      '陸軍は北のソ連（北進論）、海軍は南の英仏植民地（南進論）を重視して対立している。ドイツとは反共産主義で接近している。',
+      '1936年の日本。資源を求めて、海の向こうの朝鮮・台湾から大陸と南方への進出を狙う軍国主義国家。' +
+      '陸軍は北のソ連（北進論）、海軍は南の島々（南進論）を重視して対立している。ドイツとは反共産主義で接近している。',
     focusOrder: ['jap_army', 'jap_manchuria', 'CHOICE', 'jap_landing', 'jap_mobilize', 'jap_tairiku', 'jap_new_order'],
     focusChoice: ['jap_north', 'jap_south'],
     warPlans: [
-      { target: 'CHI', earliest: '1937-07-01', minRatio: 0.6 },
-      { target: 'SOV', earliest: '1938-06-01', minRatio: 0.9, requiresFocus: 'jap_north' },
-      { target: 'ENG', earliest: '1938-01-01', minRatio: 0.8, requiresFocus: 'jap_south' },
+      // 今の国境では日本は島国。まず海を渡って朝鮮・台湾を取り、南へ広げる。
+      // 中国やソ連はずっと大きいので、自分の力が相手を上回ったときだけ攻める（同盟国を当てにして攻め込むと負ける）
+      { target: 'KOR', earliest: '1936-06-01', minRatio: 0.5 },
+      { target: 'TAW', earliest: '1936-10-01', minRatio: 0.5 },
+      { target: 'PRK', earliest: '1937-01-01', minRatio: 0.5 },
+      { target: 'PHI', earliest: '1937-07-01', minRatio: 0.5 },
+      { target: 'VIE', earliest: '1938-01-01', minRatio: 0.5 },
+      { target: 'SOV', earliest: '1938-06-01', minRatio: 0.9, minOwn: 0.8, requiresFocus: 'jap_north' },
+      { target: 'CAB', earliest: '1938-06-01', minRatio: 0.5 },
+      { target: 'LAO', earliest: '1938-09-01', minRatio: 0.5 },
+      { target: 'SIA', earliest: '1938-12-01', minRatio: 0.5 },
+      { target: 'MAL', earliest: '1939-04-01', minRatio: 0.5, requiresFocus: 'jap_south' },
+      { target: 'SIN', earliest: '1939-07-01', minRatio: 0.5, requiresFocus: 'jap_south' },
+      { target: 'CHI', earliest: '1938-06-01', minRatio: 0.6, minOwn: 1.3 },
     ],
     preferredAllies: [{ country: 'GER', from: '1936-11-25' }],
     friendly: ['GER', 'ITA'],
@@ -144,7 +160,7 @@ export const PERSONALITIES: Record<CountryId, Personality> = {
   },
   CHI: {
     text:
-      '1936年の中華民国。蒋介石の国民政府が南京を首都に治めるが、北の満州は日本に取られ、国内には共産党や地方の軍閥も残る。' +
+      '1936年の中華民国。蒋介石の国民政府が南京を首都に治めるが、国内には共産党や地方の軍閥も残る。' +
       '工業は弱いが人口は世界一で、広い国土を盾に日本の侵攻に耐える。ソ連・アメリカ・イギリスの支援を期待している。',
     focusOrder: [
       'chi_national_army',

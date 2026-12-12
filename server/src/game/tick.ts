@@ -11,7 +11,7 @@ import type { TickContext } from './events';
 import { applyFocusEffects } from './focus';
 import { planFronts, runOffensives } from './fronts';
 import { advanceGoals, clearStaleHalts, updateAfloat } from './orders';
-import { activeMajors, addNews, victoryPointsOf } from './helpers';
+import { activeContenders, addNews, victoryPointsOf } from './helpers';
 import { processMovement } from './movement';
 import { updateSupply } from './supply';
 
@@ -56,17 +56,18 @@ export function scores(state: GameState): Record<CountryId, number> {
 
 export function checkVictory(state: GameState): void {
   if (state.gameOver) return;
-  // 勝敗は主要国だけで決める（小国は数えない）
-  const active = activeMajors(state);
+  // 勝敗は主要国と、人が動かしている小国で決める（AIの小国は数えない）
+  const active = activeContenders(state);
+  const others = rankedIds(state).length > MAJOR_IDS.length ? 'ほかの主要国とプレイヤーの国' : 'ほかの主要国';
   if (active.length === 1) {
     const winner = active[0].id;
     state.gameOver = { winner, reason: 'conquest', scores: scores(state), day: state.day };
-    addNews(state, 'game', `ほかの主要国がすべて降伏した。${active[0].name}の勝利！`, [winner]);
+    addNews(state, 'game', `${others}がすべて降伏した。${active[0].name}の勝利！`, [winner]);
     state.paused = true;
     return;
   }
   if (state.suddenDeath) {
-    // サドンデス：残った主要国がすべて同じ陣営になったら終わり（同盟なしなら最後の1国）
+    // サドンデス：残った国（主要国と人の小国）がすべて同じ陣営になったら終わり（同盟なしなら最後の1国）
     const sideOf = (c: (typeof active)[number]) => c.faction ?? c.id;
     if (active.length > 0 && active.every((c) => sideOf(c) === sideOf(active[0]))) {
       const sc = scores(state);
@@ -82,7 +83,7 @@ export function checkVictory(state: GameState): void {
   } else if (state.day < END_DAY) return;
   {
     const sc = scores(state);
-    const winner = [...MAJOR_IDS].sort((a, b) => sc[b] - sc[a] || (a < b ? -1 : 1))[0];
+    const winner = rankedIds(state).sort((a, b) => sc[b] - sc[a] || (a < b ? -1 : 1))[0];
     state.gameOver = { winner, reason: 'victoryPoints', scores: sc, day: state.day };
     const when = state.suddenDeath ? `${dayToJapanese(state.day)}、決着がつかないまま打ち切り` : '1939年12月31日、終戦';
     addNews(state, 'game', `${when}。勝利点${sc[winner]}で${state.countries[winner].name}の勝利！`, [winner]);

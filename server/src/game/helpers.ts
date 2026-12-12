@@ -1,5 +1,5 @@
 // 状態を読むための小さな関数群（関係・乱数・ニュース・ID）
-import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, MAJOR_IDS, rankedIds } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, NewsKind } from '../../../shared/types';
 import { loadGameData } from '../data';
 
@@ -68,6 +68,11 @@ export function activeCountries(state: GameState): Country[] {
 /** 降伏していない主要国 */
 export function activeMajors(state: GameState): Country[] {
   return MAJOR_IDS.map((id) => state.countries[id]).filter((c) => !c.capitulated);
+}
+
+/** 勝ち負けを争っている国：降伏していない主要国と、人が動かしている小国 */
+export function activeContenders(state: GameState): Country[] {
+  return rankedIds(state).map((id) => state.countries[id]).filter((c) => !c.capitulated);
 }
 
 export function atWar(state: GameState, a: CountryId, b: CountryId): boolean {

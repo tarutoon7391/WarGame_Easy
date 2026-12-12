@@ -256,7 +256,7 @@ export type GameState = {
   ifRoutes: boolean;
   /** 同盟あり（false なら同盟は結べない。どの国も1国だけで戦う） */
   alliances: boolean;
-  /** サドンデス：1939年末で終わらず、主要国が1つの陣営だけになるまで続ける */
+  /** サドンデス：1939年末で終わらず、主要国と人が選んだ小国が1つの陣営だけになるまで続ける */
   suddenDeath: boolean;
   /** 国 → 選ばれた道のID。明かされるまで画面には送らない（サーバーだけが持つ） */
   routes: Record<CountryId, string>;

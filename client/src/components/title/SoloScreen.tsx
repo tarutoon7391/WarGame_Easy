@@ -31,7 +31,7 @@ export function SuddenDeathToggle({ value, onChange, disabled }: { value: boolea
       </div>
       <span className="muted small">
         {value
-          ? '1939年が終わっても続き、主要国が1つの陣営だけになるまで戦います。1940年からは全員が敵です。'
+          ? '1939年が終わっても続き、主要国と人が選んだ小国が1つの陣営だけになるまで戦います。1940年からは全員が敵です。'
           : '1939年12月31日に、勝利点がいちばん多い国の勝ち。'}
       </span>
     </div>

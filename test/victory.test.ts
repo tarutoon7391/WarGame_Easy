@@ -39,6 +39,43 @@ test('サドンデスは1939年末では終わらず、主要国が1つの陣営
   assert.ok(s.news.some((n) => n.text.includes('サドンデス決着')));
 });
 
+test('人が選んだ小国も勝ち負けに数える：小国が残っていれば終わらず、同じ陣営に入るか降伏したら終わる', () => {
+  const s = createInitialState({ roomId: 't', humanCountries: ['FIN'], seed: 1, suddenDeath: true });
+  s.day = END_DAY + 30;
+  for (const c of ['SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA', 'CHI']) s.countries[c].capitulated = true;
+  checkVictory(s);
+  assert.equal(s.gameOver, null, '人のフィンランドが残っているのに終わった');
+  // 同じ陣営に入れば、その陣営の勝ちで終わる
+  s.factions.push({ id: 'north', name: '北方同盟', members: ['GER', 'FIN'] });
+  s.countries.GER.faction = 'north';
+  s.countries.FIN.faction = 'north';
+  checkVictory(s);
+  assert.equal((s.gameOver as GameOver | null)?.reason, 'suddenDeath');
+});
+
+test('人が選んだ小国が最後の1国になれば、その小国の勝ち。AIの小国は数えない', () => {
+  const s = createInitialState({ roomId: 't', humanCountries: ['FIN'], seed: 1, suddenDeath: false });
+  for (const c of ['SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA', 'CHI', 'GER']) s.countries[c].capitulated = true;
+  checkVictory(s);
+  const over = s.gameOver as GameOver | null;
+  assert.equal(over?.reason, 'conquest');
+  assert.equal(over?.winner, 'FIN');
+  // AIだけの試合では、小国がいくつ残っていても主要国が1つになれば終わる
+  const t = make(false);
+  for (const c of ['SOV', 'ENG', 'FRA', 'ITA', 'JAP', 'USA', 'CHI']) t.countries[c].capitulated = true;
+  checkVictory(t);
+  assert.equal((t.gameOver as GameOver | null)?.winner, 'GER');
+});
+
+test('人が選んだ小国は、終了日の勝利点でも1位になれる', () => {
+  const s = createInitialState({ roomId: 't', humanCountries: ['FIN'], seed: 1, suddenDeath: false });
+  for (const st of Object.values(s.states)) st.owner = 'FIN';
+  s.day = END_DAY;
+  checkVictory(s);
+  assert.equal(s.gameOver?.reason, 'victoryPoints');
+  assert.equal(s.gameOver?.winner, 'FIN');
+});
+
 test('サドンデスでも、打ち切りの日を過ぎたら勝利点で終わる', () => {
   const s = make(true);
   s.day = isoToDay(BALANCE.SUDDEN_DEATH_LIMIT);

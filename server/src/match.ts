@@ -2,8 +2,8 @@
 // ソケットには触らない（index.ts がつなぐ）ので、テストでそのまま動かせる。
 import crypto from 'node:crypto';
 import { MATCH_SETTINGS } from '../../shared/constants';
-import type { CountryId, MatchPhase, MatchView, PlayerInfo } from '../../shared/types';
-import { isPlayableId } from './game/helpers';
+import type { ChatChannel, ChatMessage, CountryId, MatchPhase, MatchView, PlayerInfo } from '../../shared/types';
+import { isPlayableId, sameFaction } from './game/helpers';
 import type { Room } from './room';
 
 export type Player = {
@@ -52,6 +52,10 @@ export class Match {
   /** 1人用の「自分で決める」で指定された道（国 → 道のID か 'historical'） */
   fixedRoutes: Record<CountryId, string> = {};
   readonly createdAt = Date.now();
+  /** チャットの記録。to は読める人（プレイヤーID）。null なら全員 */
+  private chatLog: { msg: ChatMessage; to: string[] | null }[] = [];
+  private chatSeq = 0;
+  private chatLast = new Map<string, number>();
 
   constructor(code: string) {
     this.code = code;
@@ -187,6 +191,48 @@ export class Match {
     if (playerId === this.hostId) return true;
     const host = this.byId(this.hostId ?? undefined);
     return !host || !host.connected;
+  }
+
+  // ---- チャット ----
+
+  /**
+   * チャットを送る。ally は送った時点で同じ同盟の人（と自分）にだけ届く。
+   * 返す to は届ける相手（null なら全員）
+   */
+  postChat(playerId: string, channel: unknown, rawText: unknown): { msg: ChatMessage; to: string[] | null } | MatchError {
+    const p = this.byId(playerId);
+    if (!p) return 'ルームにいません';
+    if (channel !== 'all' && channel !== 'ally') return 'チャンネルが正しくありません';
+    const text = typeof rawText === 'string' ? [...rawText.replace(/[\r\n\t]+/g, ' ').trim()].slice(0, MATCH_SETTINGS.CHAT_MAX).join('') : '';
+    if (!text) return 'メッセージが空です';
+    const now = Date.now();
+    if (now - (this.chatLast.get(playerId) ?? 0) < MATCH_SETTINGS.CHAT_INTERVAL_MS) return '少し待ってから送ってください';
+    let to: string[] | null = null;
+    if (channel === 'ally') {
+      const state = this.room?.state;
+      const mine = p.countryId;
+      if (!state || !mine || !state.countries[mine].faction) return '同盟を結んでいないので、同盟チャットは使えません';
+      to = this.players.filter((x) => x.countryId && sameFaction(state, mine, x.countryId)).map((x) => x.id);
+    }
+    this.chatLast.set(playerId, now);
+    const msg: ChatMessage = {
+      id: ++this.chatSeq,
+      channel: channel as ChatChannel,
+      from: p.id,
+      name: p.name,
+      countryId: p.countryId,
+      text,
+      at: now,
+      day: this.room ? this.room.state.day : null,
+    };
+    this.chatLog.push({ msg, to });
+    if (this.chatLog.length > MATCH_SETTINGS.CHAT_KEEP) this.chatLog.splice(0, this.chatLog.length - MATCH_SETTINGS.CHAT_KEEP);
+    return { msg, to };
+  }
+
+  /** その人が読めるこれまでのチャット */
+  chatHistory(playerId: string): ChatMessage[] {
+    return this.chatLog.filter((x) => !x.to || x.to.includes(playerId)).map((x) => x.msg);
   }
 
   // ---- 画面に送る形 ----

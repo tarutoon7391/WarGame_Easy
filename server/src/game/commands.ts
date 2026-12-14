@@ -3,7 +3,8 @@ import { BALANCE, DIVISION_STATS, FACTORY_COST } from '../../../shared/constants
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
 import { revealIfRouteDriven } from '../ai/routes';
-import { beginDeclaration, canAlly, cancelLeaveAlliance, exitOf, formAlliance, noticeLeaveAlliance, proposeAlliance } from './diplomacy';
+import { answerJoinRequest, beginDeclaration, canAlly, cancelLeaveAlliance, cancelPact, exitOf, formAlliance, noticeLeaveAlliance, proposeAlliance, proposeWarPact, respondPact } from './diplomacy';
+import { lend, recallLoan } from './loans';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
 
@@ -84,7 +85,8 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (!isCountryId(state, t)) return '相手国が正しくありません';
       // 小国が入る同盟は、人間が動かす小国から申し込むときだけ（AIの小国は申し込まない。主要国から小国へも申し込めない）
       if (!country.major && country.controller !== 'human') return 'AIの小国は同盟を申し込みません';
-      if (country.major && !state.countries[t].major) return '主要国から小国へは同盟を申し込めません';
+      // 主要国から小国へは、人間が動かす主要国だけ（AIの主要国は今までどおり小国へは申し込まない）
+      if (country.major && !state.countries[t].major && country.controller !== 'human') return 'AIの主要国は小国へ同盟を申し込みません';
       const reason = canAlly(state, cmd.countryId, t);
       if (reason) return reason;
       if (state.proposals.some((p) => (p.from === cmd.countryId && p.to === t) || (p.from === t && p.to === cmd.countryId))) {
@@ -124,6 +126,20 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       };
       return null;
     }
+    case 'respondJoinWar':
+      return answerJoinRequest(state, ctx, cmd.countryId, cmd.requestId, !!cmd.join);
+    case 'proposeWar': {
+      if (!isCountryId(state, cmd.targetCountryId) || !isCountryId(state, cmd.toCountryId)) return '相手国が正しくありません';
+      return proposeWarPact(state, cmd.countryId, cmd.toCountryId, cmd.targetCountryId);
+    }
+    case 'respondWarPact':
+      return respondPact(state, cmd.pactId, cmd.countryId, !!cmd.accept);
+    case 'cancelWarPact':
+      return cancelPact(state, cmd.pactId, cmd.countryId);
+    case 'lend':
+      return lend(state, cmd.countryId, cmd.toCountryId, cmd.civ, cmd.mil, cmd.manpower);
+    case 'recallLoan':
+      return recallLoan(state, cmd.countryId, cmd.loanId);
     default:
       return '知らない命令です';
   }
@@ -248,16 +264,24 @@ function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assig
       d.front = null;
       d.frontStateId = null;
       d.hold = false;
+      d.frontLine = undefined;
     }
     return null;
   }
   if (state.countries[t].capitulated) return '相手はすでに降伏しています';
   if (sameFaction(state, cmd.countryId, t)) return '同盟国との国境には割り当てられません';
+  let line: string[] | undefined;
+  if (Array.isArray(cmd.line) && cmd.line.length) {
+    line = [...new Set(cmd.line.filter((x): x is string => typeof x === 'string' && Object.hasOwn(state.states, x)))].slice(0, 300).sort();
+    if (!line.length) line = undefined;
+  }
+  const key = (l: string[] | undefined) => (l ?? []).join(',');
   for (const d of divs) {
-    if (d.front !== t) {
+    if (d.front !== t || key(d.frontLine) !== key(line)) {
       d.front = t;
       d.frontStateId = null;
       d.hold = false;
+      d.frontLine = line;
     }
   }
   return null;

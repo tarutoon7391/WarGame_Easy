@@ -46,6 +46,11 @@ export function beginDeclaration(state: GameState, ctx: TickContext, from: Count
     [from, to],
   );
   ctx.events.push({ kind: 'declarationReceived', country: to, from });
+  for (const p of state.warPacts ?? []) {
+    if (p.agreed && p.from === from && p.target === to) {
+      addNews(state, 'info', `${countryName(state, p.to)}は約束どおり、開戦と同時に${countryName(state, from)}と共に参戦する。`, [p.to, from]);
+    }
+  }
 }
 
 export function advanceDeclarations(state: GameState, ctx: TickContext): void {
@@ -118,10 +123,32 @@ export function mobilizeMinor(state: GameState, c: CountryId, enemy?: CountryId)
   return n;
 }
 
-/** 開戦。同盟国は自動で参戦する（小国を攻めるときは、攻める側の同盟国は加わらない） */
+/**
+ * 開戦。AIの同盟国は自動で参戦する（小国を攻めるときは、攻める側の同盟国は加わらない）。
+ * 人間が動かす同盟国には「参加しますか？」と聞く（参加しなければ、その相手とは戦争にならない）。
+ * 攻める側と「戦争の約束」をして賛成していた国は、聞かずにそのまま参戦する
+ */
 export function startWar(state: GameState, ctx: TickContext, attacker: CountryId, defender: CountryId): void {
-  const atkSide = state.countries[defender].major ? [attacker, ...alliesOf(state, attacker)] : [attacker];
-  const defSide = [defender, ...alliesOf(state, defender)];
+  // 戦争の約束：この開戦で使い切る
+  const pacts = (state.warPacts ?? []).filter((p) => p.agreed && p.from === attacker && p.target === defender);
+  if (pacts.length) state.warPacts = state.warPacts.filter((p) => !pacts.includes(p));
+  const partners = new Set(
+    pacts.map((p) => p.to).filter((c) => !state.countries[c].capitulated && !sameFaction(state, c, defender) && c !== attacker),
+  );
+  const human = (c: CountryId) => state.countries[c].controller === 'human';
+  const asks: { country: CountryId; ally: CountryId; enemy: CountryId }[] = [];
+  const atkSide = [attacker];
+  for (const x of state.countries[defender].major ? alliesOf(state, attacker) : []) {
+    if (partners.has(x) || !human(x)) atkSide.push(x);
+    else asks.push({ country: x, ally: attacker, enemy: defender });
+  }
+  for (const x of partners) if (!atkSide.includes(x)) atkSide.push(x);
+  const defSide = [defender];
+  for (const y of alliesOf(state, defender)) {
+    if (partners.has(y)) continue;
+    if (!human(y)) defSide.push(y);
+    else asks.push({ country: y, ally: defender, enemy: attacker });
+  }
   const joined = new Set<CountryId>();
   for (const x of atkSide) {
     for (const y of defSide) {
@@ -132,8 +159,139 @@ export function startWar(state: GameState, ctx: TickContext, attacker: CountryId
     }
   }
   for (const c of joined) {
-    addNews(state, 'war', `${countryName(state, c)}が同盟に従って参戦した。`, [c]);
+    const text = partners.has(c) ? `${countryName(state, c)}が約束どおり${countryName(state, attacker)}と共に参戦した。` : `${countryName(state, c)}が同盟に従って参戦した。`;
+    addNews(state, 'war', text, [c]);
   }
+  for (const a of asks) askToJoin(state, a.country, a.ally, a.enemy);
+}
+
+// ---- 参戦の確認（人間の同盟国へ） ----
+
+/** 人間が動かす同盟国に「参加しますか？」と聞く（同じ相手への確認がもうあれば足さない） */
+export function askToJoin(state: GameState, country: CountryId, ally: CountryId, enemy: CountryId): void {
+  state.joinRequests ??= [];
+  if (country === enemy || atWar(state, country, enemy) || sameFaction(state, country, enemy)) return;
+  if (state.joinRequests.some((r) => r.country === country && r.enemy === enemy)) return;
+  const days = BALANCE.JOIN_WAR_DAYS;
+  state.joinRequests.push({ id: newId(state, 'j'), country, ally, enemy, day: state.day, daysLeft: days });
+  addNews(state, 'war', `${countryName(state, ally)}が${countryName(state, country)}に、${countryName(state, enemy)}との戦争への参戦を求めた。`, [
+    country,
+    ally,
+  ]);
+}
+
+/** 敵の側（同盟国 ally と戦っている、enemy とその同盟国） */
+function opposingSide(state: GameState, country: CountryId, ally: CountryId, enemy: CountryId): CountryId[] {
+  return [enemy, ...alliesOf(state, enemy)].filter((y) => atWar(state, ally, y) && !sameFaction(state, country, y) && y !== country);
+}
+
+/** 参戦の確認に答える。参加する → 敵の側と戦争になる。参加しない → 戦争にならない */
+export function answerJoinRequest(state: GameState, ctx: TickContext, country: CountryId, requestId: string, join: boolean): string | null {
+  const req = (state.joinRequests ?? []).find((r) => r.id === requestId && r.country === country);
+  if (!req) return 'その参戦の確認はありません';
+  state.joinRequests = state.joinRequests.filter((r) => r !== req);
+  if (!join) {
+    addNews(state, 'war', `${countryName(state, country)}は${countryName(state, req.enemy)}との戦争に加わらなかった。`, [country, req.ally]);
+    return null;
+  }
+  const side = opposingSide(state, country, req.ally, req.enemy);
+  if (!side.length || state.countries[req.ally].capitulated) return 'その戦争はもう終わっています';
+  let any = false;
+  for (const y of side) if (addWar(state, ctx, country, y)) any = true;
+  if (any) addNews(state, 'war', `${countryName(state, country)}が同盟に従って参戦した。`, [country]);
+  return null;
+}
+
+/** 参戦の確認の日数を進める。答えがないまま期限が来たら参加しない。戦争が終わった・同盟でなくなったら消す */
+export function advanceJoinRequests(state: GameState): void {
+  if (!state.joinRequests?.length) return;
+  state.joinRequests = state.joinRequests.filter((r) => {
+    const c = state.countries[r.country];
+    if (c.capitulated || state.countries[r.ally].capitulated || state.countries[r.enemy].capitulated) return false;
+    if (!sameFaction(state, r.country, r.ally) || !atWar(state, r.ally, r.enemy) || atWar(state, r.country, r.enemy)) return false;
+    r.daysLeft -= 1;
+    if (r.daysLeft > 0) return true;
+    addNews(state, 'war', `${c.name}は答えなかったため、${countryName(state, r.enemy)}との戦争に加わらなかった。`, [r.country, r.ally]);
+    return false;
+  });
+}
+
+// ---- 戦争の提案（約束） ----
+
+/** 戦争の約束ができるか（from が to を、target を攻めようと誘う） */
+export function canPactWar(state: GameState, from: CountryId, to: CountryId, target: CountryId): string | null {
+  if (from === to || from === target || to === target) return '相手が正しくありません';
+  for (const c of [from, to, target]) if (state.countries[c].capitulated) return '降伏した国とはできません';
+  if (atWar(state, from, target)) return 'もうその国と戦争中です';
+  if (sameFaction(state, from, target) && !exitOf(state, from) && !exitOf(state, target)) return '同盟国は攻められません';
+  if (sameFaction(state, to, target)) return '誘う相手はその国の同盟国です';
+  if (atWar(state, to, target)) return '誘う相手はもうその国と戦争中です';
+  if (atWar(state, from, to)) return '戦争中の国は誘えません';
+  return null;
+}
+
+/** 戦争を提案する。AIの国はその場で答える（もともと攻めるつもりの相手なら賛成） */
+export function proposeWarPact(state: GameState, from: CountryId, to: CountryId, target: CountryId): string | null {
+  const reason = canPactWar(state, from, to, target);
+  if (reason) return reason;
+  state.warPacts ??= [];
+  if (state.warPacts.some((p) => p.from === from && p.to === to && p.target === target)) return 'すでに提案しています';
+  const pact = { id: newId(state, 'p'), from, to, target, day: state.day, agreed: false };
+  state.warPacts.push(pact);
+  const tc = state.countries[to];
+  if (tc.controller === 'ai') {
+    const keen =
+      tc.policy.warTargets.includes(target) || state.declarations.some((d) => d.from === to && d.to === target) || sameFaction(state, to, from);
+    respondPact(state, pact.id, to, keen);
+  }
+  return null;
+}
+
+/** 戦争の提案に答える */
+export function respondPact(state: GameState, pactId: string, country: CountryId, accept: boolean): string | null {
+  const pact = (state.warPacts ?? []).find((p) => p.id === pactId && p.to === country && !p.agreed);
+  if (!pact) return 'その提案はありません';
+  if (!accept) {
+    state.warPacts = state.warPacts.filter((p) => p !== pact);
+    addNews(state, 'info', `${countryName(state, country)}は${countryName(state, pact.from)}からの、${countryName(state, pact.target)}を攻める提案を断った。`, [
+      pact.from,
+      country,
+    ]);
+    return null;
+  }
+  const reason = canPactWar(state, pact.from, pact.to, pact.target);
+  if (reason) {
+    state.warPacts = state.warPacts.filter((p) => p !== pact);
+    return reason;
+  }
+  pact.agreed = true;
+  addNews(
+    state,
+    'info',
+    `${countryName(state, country)}が${countryName(state, pact.from)}の提案に賛成した。${countryName(state, pact.from)}が${countryName(state, pact.target)}と開戦すると共に参戦する。`,
+    [pact.from, country],
+  );
+  return null;
+}
+
+/** 戦争の約束をやめる（どちらからでも） */
+export function cancelPact(state: GameState, pactId: string, country: CountryId): string | null {
+  const pact = (state.warPacts ?? []).find((p) => p.id === pactId && (p.from === country || p.to === country));
+  if (!pact) return 'その約束はありません';
+  state.warPacts = state.warPacts.filter((p) => p !== pact);
+  if (pact.agreed) {
+    addNews(state, 'info', `${countryName(state, country)}が、${countryName(state, pact.target)}を攻める約束を取り消した。`, [pact.from, pact.to]);
+  }
+  return null;
+}
+
+/** 答えのない提案は期限で消える。成り立たなくなった約束も消す */
+export function advanceWarPacts(state: GameState): void {
+  if (!state.warPacts?.length) return;
+  state.warPacts = state.warPacts.filter((p) => {
+    if (canPactWar(state, p.from, p.to, p.target)) return false;
+    return p.agreed || state.day - p.day < BALANCE.WAR_PACT_EXPIRE_DAYS;
+  });
 }
 
 export function proposeAlliance(state: GameState, ctx: TickContext, from: CountryId, to: CountryId): void {
@@ -295,7 +453,13 @@ export function formAlliance(state: GameState, ctx: TickContext, a: CountryId, b
     // 小国との戦争は、その国だけの戦争（同盟国は加わらない）
     for (const x of faction.members) for (const e of enemiesOf(state, x)) if (state.countries[e].major) enemies.add(e);
     for (const e of enemies) {
-      if (faction.members.includes(e)) continue;
+      if (faction.members.includes(e) || atWar(state, m, e)) continue;
+      // 人間が動かす国（今回同盟を結んだ2国のほか）には参戦するか聞く
+      if (m !== a && m !== b && state.countries[m].controller === 'human') {
+        const ally = faction.members.find((x) => atWar(state, x, e));
+        if (ally) askToJoin(state, m, ally, e);
+        continue;
+      }
       if (addWar(state, ctx, m, e)) {
         addNews(state, 'war', `${countryName(state, m)}が同盟に従って${countryName(state, e)}と戦争状態に入った。`, [m, e]);
       }
@@ -402,6 +566,8 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   state.declarations = state.declarations.filter((d) => d.from !== loser && d.to !== loser);
   state.proposals = state.proposals.filter((p) => p.from !== loser && p.to !== loser);
   state.allianceExits = (state.allianceExits ?? []).filter((e) => e.country !== loser);
+  state.joinRequests = (state.joinRequests ?? []).filter((r) => r.country !== loser && r.ally !== loser && r.enemy !== loser);
+  state.warPacts = (state.warPacts ?? []).filter((p) => p.from !== loser && p.to !== loser && p.target !== loser);
   if (c.faction) {
     const f = state.factions.find((x) => x.id === c.faction);
     if (f) {

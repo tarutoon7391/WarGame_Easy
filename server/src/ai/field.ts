@@ -132,21 +132,27 @@ function planMinorProduction(state: GameState, id: CountryId, idx: AiIndex, cmds
 }
 
 /**
- * AIの小国への同盟の申し込み（人間の小国から来る）に答える。
- * 同じ敵と戦っているなら受ける。相手が戦争中なら巻き込まれないよう断る。どちらも平和なら、国境を接していれば受ける
+ * AIの小国への同盟の申し込み（人間の小国・人間の主要国から来る）に答える。
+ * 同じ敵と戦っているなら受ける。宣戦を通告された・攻められている小国は、その敵と組んでいない国の申し込みを受ける（守ってもらう）。
+ * 相手だけが戦争中なら巻き込まれないよう断る。どちらも平和なら、国境を接しているか相手が主要国なら受ける
  */
 function planMinorAllianceResponses(state: GameState, id: CountryId, cmds: Command[]): void {
   for (const pr of state.proposals.filter((x) => x.to === id)) {
     if (state.day - pr.day < 3) continue;
     const enemies = enemiesOf(state, id);
+    const threats = [...enemies, ...state.declarations.filter((d) => d.to === id).map((d) => d.from)];
     const theirs = enemiesOf(state, pr.from);
+    const threatFriends = threats.some((t) => t === pr.from || sameFaction(state, t, pr.from));
     let accept: boolean;
-    if (theirs.some((e) => enemies.includes(e))) accept = true;
-    else if (theirs.length > 0) accept = false;
+    if (theirs.some((e) => threats.includes(e))) accept = true;
+    else if (threats.length > 0 && !threatFriends) accept = true;
+    else if (theirs.length > 0 || threatFriends) accept = false;
     else {
-      accept = Object.values(state.states).some(
-        (s) => s.owner === id && neighbors(state, s.id).some((n) => !n.edge.sea && state.states[n.id].owner === pr.from),
-      );
+      accept =
+        state.countries[pr.from].major ||
+        Object.values(state.states).some(
+          (s) => s.owner === id && neighbors(state, s.id).some((n) => !n.edge.sea && state.states[n.id].owner === pr.from),
+        );
     }
     cmds.push({ type: 'respondAlliance', countryId: id, fromCountryId: pr.from, accept });
   }

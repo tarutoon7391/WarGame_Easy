@@ -17,8 +17,9 @@ test('宣戦布告は準備日数のあとに開戦する', () => {
   assert.equal(state.declarations.length, 0);
 });
 
-test('同盟は提案→受諾で成立し、同盟国は戦争に自動で参加する', () => {
+test('同盟は提案→受諾で成立し、AIの同盟国は戦争に自動で参加する', () => {
   const state = quietState();
+  state.countries.ENG.controller = 'ai';
   const ctx = newContext();
   assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'FRA', targetCountryId: 'ENG' }), null);
   assert.equal(applyCommand(state, ctx, { type: 'respondAlliance', countryId: 'ENG', fromCountryId: 'FRA', accept: true }), null);
@@ -52,6 +53,7 @@ test('首都を取られると降伏し、州は占領国と主導国に分か�
 
 test('占領している州は占領国のまま、残りは主導国へ', () => {
   const state = quietState();
+  state.countries.JAP.controller = 'ai';
   const ctx = newContext();
   formAlliance(state, ctx, 'GER', 'JAP');
   startWar(state, ctx, 'GER', 'FRA');

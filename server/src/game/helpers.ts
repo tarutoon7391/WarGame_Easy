@@ -132,13 +132,53 @@ export function victoryPointsOf(state: GameState, c: CountryId): number {
   return sum;
 }
 
-export function factoryTotals(state: GameState, c: CountryId): { civ: number; mil: number } {
+/** 自国の州にある工場（貸し借りを入れない） */
+export function ownFactoryTotals(state: GameState, c: CountryId): { civ: number; mil: number } {
   let civ = 0;
   let mil = 0;
   for (const s of Object.values(state.states)) {
     if (s.owner !== c) continue;
     civ += s.civFactories;
     mil += s.milFactories;
+  }
+  return { civ, mil };
+}
+
+/** 貸し出している工場の合計（約束の数。持っている数より多ければ、持っている分しか貸せていない） */
+export function lentFactories(state: GameState, c: CountryId): { civ: number; mil: number } {
+  let civ = 0;
+  let mil = 0;
+  for (const l of state.loans ?? []) {
+    if (l.from !== c) continue;
+    civ += l.civ;
+    mil += l.mil;
+  }
+  return { civ, mil };
+}
+
+/**
+ * 使える工場の数（貸し借りを入れる）。貸した工場は借りた国のものとして数える。
+ * 貸した国が州を失って工場が足りなくなったら、貸している分を同じ割合で減らす
+ */
+export function factoryTotals(state: GameState, c: CountryId): { civ: number; mil: number } {
+  const own = ownFactoryTotals(state, c);
+  const loans = state.loans ?? [];
+  if (!loans.some((l) => l.from === c || l.to === c)) return own;
+  const out = lentFactories(state, c);
+  let civ = own.civ - Math.min(own.civ, out.civ);
+  let mil = own.mil - Math.min(own.mil, out.mil);
+  const scales = new Map<CountryId, { civ: number; mil: number }>();
+  for (const l of loans) {
+    if (l.to !== c) continue;
+    let sc = scales.get(l.from);
+    if (!sc) {
+      const o = ownFactoryTotals(state, l.from);
+      const lent = lentFactories(state, l.from);
+      sc = { civ: lent.civ > o.civ ? o.civ / lent.civ : 1, mil: lent.mil > o.mil ? o.mil / lent.mil : 1 };
+      scales.set(l.from, sc);
+    }
+    civ += Math.floor(l.civ * sc.civ);
+    mil += Math.floor(l.mil * sc.mil);
   }
   return { civ, mil };
 }

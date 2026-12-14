@@ -41,6 +41,16 @@ function countryTotals(state: GameState): Map<CountryId, { civ: number; mil: num
     t.mil += s.milFactories;
     t.manpower += s.manpower * manpowerFactor(state, s.core, s.owner);
   }
+  // 同盟国への貸し出し：工場は借りた国の分として数える
+  const involved = new Set<CountryId>();
+  for (const l of state.loans ?? []) involved.add(l.from).add(l.to);
+  for (const c of involved) {
+    let t = out.get(c);
+    if (!t) out.set(c, (t = { civ: 0, mil: 0, manpower: 0 }));
+    const f = factoryTotals(state, c);
+    t.civ = f.civ;
+    t.mil = f.mil;
+  }
   return out;
 }
 

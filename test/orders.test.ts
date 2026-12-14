@@ -144,3 +144,21 @@ test('隣の敵の州を指したときは、遠回りせずまっすぐ攻め�
   assert.equal(state.divisions[id].moveTo, to);
   void neighbors;
 });
+
+test('割り当てでラインを引くと、ラインの近くの国境にだけ置く。引かなければ国境全体', async () => {
+  const { borderStates, lineBorder, planFronts } = await import('../server/src/game/fronts');
+  const state = quietState();
+  clearDivisions(state);
+  const border = borderStates(state, 'GER', 'FRA');
+  assert.ok(border.length >= 3);
+  const one = border[0];
+  const ids = spawn(state, 'GER', 'infantry', state.countries.GER.capital, 6);
+  assert.equal(applyCommand(state, newContext(), { type: 'assignFront', countryId: 'GER', divisionIds: ids, targetCountryId: 'FRA', line: [one] }), null);
+  planFronts(state);
+  const allowed = new Set(lineBorder(state, border, [one]));
+  assert.ok(allowed.size < border.length, 'ラインで絞れていない');
+  for (const id of ids) assert.ok(allowed.has(state.divisions[id].frontStateId!), 'ラインの外に置かれた');
+  // ラインなしで割り当て直すと国境全体
+  applyCommand(state, newContext(), { type: 'assignFront', countryId: 'GER', divisionIds: ids, targetCountryId: 'FRA' });
+  assert.equal(state.divisions[ids[0]].frontLine, undefined);
+});

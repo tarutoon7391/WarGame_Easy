@@ -37,7 +37,8 @@ export type Edge = { a: string; b: string; sea: boolean; length?: number; name?:
  */
 export type Command =
   | { type: 'move'; countryId: CountryId; divisionIds: string[]; toStateId: string }
-  | { type: 'assignFront'; countryId: CountryId; divisionIds: string[]; targetCountryId: CountryId } // 自国IDを指定すると割り当て解除
+  // 自国IDを指定すると割り当て解除。line：地図に引いたライン（なぞった州）。あればその近くの国境だけに置く。なければ国境全体
+  | { type: 'assignFront'; countryId: CountryId; divisionIds: string[]; targetCountryId: CountryId; line?: string[] }
   // attackerIds：攻勢に使う師団（その国境に割り当てた師団のうち、ほかは守りに残る）。省くと今の選び方のまま
   | { type: 'setOffensive'; countryId: CountryId; targetCountryId: CountryId; on: boolean; attackerIds?: string[] }
   | { type: 'build'; countryId: CountryId; item: BuildItem; stateId?: string }
@@ -52,7 +53,17 @@ export type Command =
   // divisionIds：集結させる師団。省くと全師団
   | { type: 'rallyCapital'; countryId: CountryId; divisionIds?: string[] }
   | { type: 'cancelRally'; countryId: CountryId }
-  | { type: 'setAutoBuild'; countryId: CountryId; factories?: boolean; divisions?: boolean };
+  | { type: 'setAutoBuild'; countryId: CountryId; factories?: boolean; divisions?: boolean }
+  /** 同盟国が始めた戦争に加わるか（人間の同盟国だけに届く「参加しますか？」への答え） */
+  | { type: 'respondJoinWar'; countryId: CountryId; requestId: string; join: boolean }
+  /** 戦争の提案：targetCountryId を一緒に攻めようと toCountryId を誘う。賛成されると、自分が宣戦して開戦したときに相手も自動で参戦する */
+  | { type: 'proposeWar'; countryId: CountryId; targetCountryId: CountryId; toCountryId: CountryId }
+  | { type: 'respondWarPact'; countryId: CountryId; pactId: string; accept: boolean }
+  /** 戦争の約束をやめる（誘った側・誘われた側のどちらからでも） */
+  | { type: 'cancelWarPact'; countryId: CountryId; pactId: string }
+  /** 同盟国へ工場・人的資源を貸す。同盟でなくなる（解除・降伏）か、recallLoan で返ってくる */
+  | { type: 'lend'; countryId: CountryId; toCountryId: CountryId; civ: number; mil: number; manpower: number }
+  | { type: 'recallLoan'; countryId: CountryId; loanId: string };
 
 export type Division = {
   id: string;
@@ -84,6 +95,8 @@ export type Division = {
   rallyFrom: { front: CountryId | null; stateId: string } | null;
   /** 攻勢に加わらず、国境の守りに残る（攻勢で使う数を決めたときに、選ばれなかった師団）。国境が変わると外れる */
   hold?: boolean;
+  /** 地図に引いたライン（なぞった州）。国境のうち、この州とその隣の州だけに置く。なければ国境全体 */
+  frontLine?: string[];
 };
 
 export type ProductionItem = { id: string; item: 'infantry' | 'tank'; progress: number; cost: number };
@@ -185,6 +198,21 @@ export type AllianceProposal = { from: CountryId; to: CountryId; day: number };
 /** 同盟の解除通告。daysLeft 日たつと、その国は同盟から抜ける（それまでは同盟国のまま） */
 export type AllianceExit = { country: CountryId; daysLeft: number; total: number };
 export type Faction = { id: string; name: string; members: CountryId[] };
+/**
+ * 参戦の確認。同盟国（ally）が enemy と開戦したとき、人間が動かす同盟国（country）に届く。
+ * 参加する → enemy の側と戦争になる。参加しない・期限切れ → 戦争にならない
+ */
+export type JoinRequest = { id: string; country: CountryId; ally: CountryId; enemy: CountryId; day: number; daysLeft: number };
+/**
+ * 戦争の約束。from が to を「target を一緒に攻めよう」と誘う。
+ * agreed になったあと、from が target に宣戦して開戦すると、to も自動で参戦する
+ */
+export type WarPact = { id: string; from: CountryId; to: CountryId; target: CountryId; day: number; agreed: boolean };
+/**
+ * 同盟国への貸し出し。工場は貸している間、借りた国の工場として数える（貸した国からは減る）。
+ * 人的資源は渡しておき、同盟でなくなると返ってくる（借りた国に残っている分だけ）
+ */
+export type Loan = { id: string; from: CountryId; to: CountryId; civ: number; mil: number; manpower: number; day: number };
 
 export type Battle = {
   stateId: string;
@@ -247,6 +275,12 @@ export type GameState = {
   declarations: WarDeclaration[];
   proposals: AllianceProposal[];
   allianceExits: AllianceExit[];
+  /** 参戦の確認（人間の同盟国への「参加しますか？」） */
+  joinRequests: JoinRequest[];
+  /** 戦争の提案・約束 */
+  warPacts: WarPact[];
+  /** 同盟国への貸し出し */
+  loans: Loan[];
   /** 人間が選んで始めた国（途中で抜けてAIになっても残る）。小国でもランキングに出す */
   playerCountries: CountryId[];
   factions: Faction[];
@@ -341,6 +375,22 @@ export type MatchView = {
   suddenDeath: boolean;
 };
 
+// ---- チャット ----
+/** all＝世界（全員）、ally＝同盟（送った時点で同じ同盟の人だけ） */
+export type ChatChannel = 'all' | 'ally';
+export type ChatMessage = {
+  id: number;
+  channel: ChatChannel;
+  /** 送った人（プレイヤーID）と名前・国 */
+  from: string;
+  name: string;
+  countryId: CountryId | null;
+  text: string;
+  /** 送った時刻（ミリ秒）とゲーム内の日 */
+  at: number;
+  day: number | null;
+};
+
 // ---- Socket.io イベント ----
 export type ServerToClient = {
   welcome: (data: { countries: CountryMeta[]; llmMode: 'llm' | 'mock'; routes: RouteInfo[] }) => void;
@@ -352,6 +402,9 @@ export type ServerToClient = {
   joined: (data: { roomId: string; countryId: CountryId; static: StaticData }) => void;
   state: (view: GameView) => void;
   commandRejected: (data: { command: Command; reason: string }) => void;
+  /** チャット（1件ずつ届く）。chatHistory はゲームに入ったときにまとめて届く、自分が読めるこれまでの分 */
+  chat: (msg: ChatMessage) => void;
+  chatHistory: (msgs: ChatMessage[]) => void;
   /** ちょっとしたお知らせ（断られた操作・誰かの切断など）。画面はそのまま */
   notice: (data: { text: string; kind: 'error' | 'info' }) => void;
   /** ルームから外れた → タイトルへ。keepSave=true なら保存した再接続情報は消さない（別タブで開いたときなど） */
@@ -381,4 +434,6 @@ export type ClientToServer = {
   command: (command: Command) => void;
   setSpeed: (data: { seconds: number }) => void;
   setPaused: (data: { paused: boolean }) => void;
+  /** チャットを送る。ally は同じ同盟の人だけに届く */
+  chat: (data: { channel: ChatChannel; text: string }) => void;
 };

@@ -190,6 +190,7 @@ function attach(socket: GameSocket, match: Match, player: Player): void {
     socket.emit('joined', { roomId: match.code, countryId: player.countryId, static: buildStaticData(match.room.state) });
     socket.emit('state', buildView(match.room.state, player.countryId));
   }
+  socket.emit('chatHistory', match.chatHistory(player.id));
   broadcastMatch(match);
   if (!wasConnected) noticeOthers(match, player.id, `${player.name}さんが戻ってきました`);
 }
@@ -375,6 +376,17 @@ io.on('connection', (socket: GameSocket) => {
 
   socket.on('setPaused', (data) => {
     if (data) control((room) => room.setPaused(!!data.paused));
+  });
+
+  socket.on('chat', (data) => {
+    const cur = currentPlayer(socket);
+    if (!cur || !data || typeof data !== 'object') return;
+    const r = cur.match.postChat(cur.player.id, data.channel, data.text);
+    if (typeof r === 'string') return notice(socket, r);
+    lastActive.set(cur.match.code, Date.now());
+    for (const s of socketsOf(cur.match.code)) {
+      if (s.data.playerId && (!r.to || r.to.includes(s.data.playerId))) s.emit('chat', r.msg);
+    }
   });
 
   socket.on('disconnect', () => {

@@ -22,11 +22,14 @@ test('小国への宣戦は準備10日で開戦する', () => {
   assert.equal(atWar(state, 'GER', 'AUS'), true);
 });
 
-test('小国とは同盟できない', () => {
+test('AIの主要国は小国へ同盟を申し込めない。人間の主要国は申し込める', () => {
   const state = quietState();
   const ctx = newContext();
+  state.countries.FRA.controller = 'ai';
   assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'FRA', targetCountryId: 'POL' }));
   assert.equal(state.proposals.length, 0);
+  assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'GER', targetCountryId: 'POL' }), null);
+  assert.equal(state.proposals.length, 1);
 });
 
 test('小国を攻めるときは、攻める側の同盟国は加わらない', () => {

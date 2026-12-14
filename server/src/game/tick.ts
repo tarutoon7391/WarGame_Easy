@@ -5,7 +5,8 @@ import type { Command, CountryId, GameState } from '../../../shared/types';
 import { revealRoutes } from '../ai/routes';
 import { processCombat } from './combat';
 import { processCommands } from './commands';
-import { advanceAllianceExits, advanceDeclarations, checkCapitulations, expireProposals, relocateStranded } from './diplomacy';
+import { advanceAllianceExits, advanceDeclarations, advanceJoinRequests, advanceWarPacts, checkCapitulations, expireProposals, relocateStranded } from './diplomacy';
+import { settleLoans } from './loans';
 import { processEconomy, processFocus } from './economy';
 import type { TickContext } from './events';
 import { applyFocusEffects } from './focus';
@@ -26,7 +27,10 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   processCommands(state, ctx, queue);
   revealRoutes(state); // IF世界線：その日が来たら、AIの国が選んだ道を明かす
   advanceAllianceExits(state); // 同盟の解除通告：期限が来たら抜ける（同じ日の開戦より先に）
+  settleLoans(state); // 同盟でなくなった国への貸し出しは返ってくる
   advanceDeclarations(state, ctx);
+  advanceJoinRequests(state); // 参戦の確認：答えがないまま期限が来たら参加しない
+  advanceWarPacts(state);
   expireProposals(state);
   planFronts(state);
   runOffensives(state);

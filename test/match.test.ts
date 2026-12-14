@@ -204,3 +204,28 @@ it('サドンデスの設定：最初はなし。ホストだけがロビーで�
   assert.equal(m.setOption(host.id, { suddenDeath: true }), null);
   assert.equal(m.view(guest.id).suddenDeath, true);
 });
+
+describe('チャット', () => {
+  it('世界は全員に、同盟は同じ同盟の人だけに届く', async () => {
+  const { formAlliance } = await import('../server/src/game/diplomacy');
+  const { newContext } = await import('../server/src/game/events');
+  const m = new Match('CHAT1');
+  const a = m.addPlayer('あ') as { id: string };
+  const b = m.addPlayer('い') as { id: string };
+  const c = m.addPlayer('う') as { id: string };
+  m.pick(a.id, 'GER');
+  m.pick(b.id, 'ITA');
+  m.pick(c.id, 'FRA');
+  m.start(a.id, (humans) => new Room({ id: 'CHAT1', humanCountries: humans, llm: null }));
+  m.room!.dispose();
+  assert.equal(typeof m.postChat(a.id, 'ally', 'やあ'), 'string', '同盟がないと同盟チャットは使えない');
+  formAlliance(m.room!.state, newContext(), 'GER', 'ITA');
+  const r = m.postChat(a.id, 'ally', '一緒に行こう');
+  assert.notEqual(typeof r, 'string');
+  assert.deepEqual((r as { to: string[] }).to.sort(), [a.id, b.id].sort());
+  await new Promise((res) => setTimeout(res, 450));
+  m.postChat(c.id, 'all', 'こんにちは');
+  assert.equal(m.chatHistory(c.id).length, 1, 'フランスには同盟チャットが見えない');
+  assert.equal(m.chatHistory(b.id).length, 2);
+});
+});

@@ -44,13 +44,14 @@ test('ロビーで小国を選べる（同じ小国は2人で取れない）', (
   assert.ok(m.pick(b.id, 'ZZZ' as never));
 });
 
-test('人間の小国は、小国にも主要国にも同盟を申し込める。AIの小国と主要国からは申し込めない', () => {
+test('人間の小国は、小国にも主要国にも同盟を申し込める。AIの小国からと、AIの主要国から小国へは申し込めない', () => {
   const state = createInitialState({ roomId: 't', humanCountries: ['LIT', 'GER'], seed: 1 });
   const ctx = newContext();
   assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'LIT', targetCountryId: 'LAT' }), null);
   assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'LIT', targetCountryId: 'ENG' }), null);
   assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'EST', targetCountryId: 'LAT' }), 'AIの小国は申し込めない');
-  assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'GER', targetCountryId: 'POL' }), '主要国から小国へは申し込めない');
+  assert.ok(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'FRA', targetCountryId: 'POL' }), 'AIの主要国から小国へは申し込めない');
+  assert.equal(applyCommand(state, ctx, { type: 'proposeAlliance', countryId: 'GER', targetCountryId: 'POL' }), null, '人間の主要国からは申し込める');
 });
 
 test('AIの小国は、国境を接する平和な小国の申し込みを受ける。主要国は（共通の敵がなければ）断る', () => {

@@ -99,6 +99,10 @@ export const BALANCE = {
   ALLIANCE_PROPOSAL_EXPIRE_DAYS: 30,
   /** 同盟の解除を通告してから、実際に抜けるまでの日数（その間は同盟国の領土を通れる） */
   ALLIANCE_EXIT_DAYS: 20,
+  /** 同盟国の開戦に「参加しますか？」と聞いて待つ日数（答えがなければ参加しない） */
+  JOIN_WAR_DAYS: 15,
+  /** 戦争の提案に答えを待つ日数（賛成された約束は、使うか取り消すまで続く） */
+  WAR_PACT_EXPIRE_DAYS: 30,
   /** 人間が選んだ小国の人的資源の上乗せ（弱さの倍率 1〜6 をかける）：はじめに一度・毎日 */
   MINOR_PLAYER_MANPOWER_START: 10000,
   MINOR_PLAYER_MANPOWER_DAILY: 25,
@@ -169,4 +173,8 @@ export const MATCH_SETTINGS = {
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
   /** プレイヤー名の最大文字数 */
   NAME_MAX: 12,
+  /** チャット：1回の最大文字数・取っておく件数・続けて送れる間隔（ミリ秒） */
+  CHAT_MAX: 200,
+  CHAT_KEEP: 100,
+  CHAT_INTERVAL_MS: 400,
 };

@@ -70,9 +70,10 @@ export function planFronts(state: GameState): void {
       d.front = null;
       d.frontStateId = null;
       d.hold = false;
+      d.frontLine = undefined;
       continue;
     }
-    const key = `${d.owner}>${d.front}`;
+    const key = `${d.owner}>${d.front}>${(d.frontLine ?? []).join(',')}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(d);
   }
@@ -82,7 +83,7 @@ export function planFronts(state: GameState): void {
   for (const [key, divs] of groups) {
     const [owner, target] = key.split('>') as [CountryId, CountryId];
     if (!borders.has(owner)) borders.set(owner, borderMap(state, owner));
-    const border = borders.get(owner)!.get(target) ?? [];
+    const border = lineBorder(state, borders.get(owner)!.get(target) ?? [], divs[0].frontLine);
     if (border.length === 0) {
       for (const d of divs) d.frontStateId = null;
       continue;
@@ -90,6 +91,18 @@ export function planFronts(state: GameState): void {
     distribute(state, owner, target, border, divs, counts);
     for (const d of divs) routeTo(state, d, d.frontStateId);
   }
+}
+
+/**
+ * ラインを引いた割り当て：国境の州のうち、なぞった州か、その隣の州だけ（前線が進んでもラインの近くを追う）。
+ * 1つもなければ国境全体
+ */
+export function lineBorder(state: GameState, border: string[], line: string[] | undefined): string[] {
+  if (!line?.length || border.length === 0) return border;
+  const near = new Set(line);
+  for (const id of line) for (const n of neighbors(state, id)) if (!n.edge.sea) near.add(n.id);
+  const picked = border.filter((sid) => near.has(sid));
+  return picked.length ? picked : border;
 }
 
 function distribute(

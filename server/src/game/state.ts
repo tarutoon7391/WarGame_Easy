@@ -46,6 +46,7 @@ export function createInitialState(opts: {
       const scale = minorFocusScale(
         owned.reduce((a, s) => a + s.civFactories + s.milFactories, 0),
         c.divisions.reduce((a, d) => a + d.count, 0),
+        c.id,
       );
       bonusPool = Math.round(BALANCE.MINOR_PLAYER_MANPOWER_START * scale);
       manpowerDaily = BALANCE.MINOR_PLAYER_MANPOWER_DAILY * scale;

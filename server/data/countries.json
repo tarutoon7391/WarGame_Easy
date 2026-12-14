@@ -115,6 +115,7 @@
     {"id": "TAW", "name": "台湾", "color": "#6fae9a", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 5000, "divisions": [{"type": "infantry", "stateId": "tai", "count": 1}]},
     {"id": "MGL", "name": "モンゴル", "color": "#b89a6a", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 9500, "divisions": [{"type": "infantry", "stateId": "mon", "count": 1}]},
     {"id": "ICE", "name": "アイスランド", "color": "#8fb3d0", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 3500, "divisions": [{"type": "infantry", "stateId": "rey", "count": 1}]},
+    {"id": "GRL", "name": "グリーンランド", "color": "#9fc9c4", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 2000, "divisions": [{"type": "infantry", "stateId": "goh", "count": 1}]},
     {"id": "ISR", "name": "イスラエル", "color": "#637da5", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 3500, "divisions": [{"type": "infantry", "stateId": "tlv", "count": 1}]},
     {"id": "PAL", "name": "パレスチナ", "color": "#7fa37a", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 3500, "divisions": [{"type": "infantry", "stateId": "jer", "count": 1}]},
     {"id": "JOR", "name": "ヨルダン", "color": "#9a8ac5", "textColor": "#111111", "minor": true, "summary": "", "manpowerPool": 3500, "divisions": [{"type": "infantry", "stateId": "amm", "count": 1}]},

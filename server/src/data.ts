@@ -70,16 +70,23 @@ export function loadGameData(): GameData {
     cap.factorySlots = Math.max(cap.factorySlots, cap.civFactories + cap.milFactories);
     const factories = owned.reduce((a, x) => a + x.civFactories + x.milFactories, 0);
     const divisions = c.divisions.reduce((a, d) => a + d.count, 0);
-    focuses.push(...minorFocuses(c.id, c.name, minorFocusScale(factories, divisions)));
+    focuses.push(...minorFocuses(c.id, c.name, minorFocusScale(factories, divisions, c.id)));
   }
   cache = { states: map.states, edges: map.edges, countries, focuses, wars: cj.wars ?? [] };
   return cache;
 }
 
-/** 小国の方針の強さの倍率：弱い小国ほど大きい（ポーランドで1倍、いちばん小さい国で6倍） */
-export function minorFocusScale(factories: number, divisions: number): number {
+/**
+ * 強めの小国と大国に囲まれて動きにくい国の上乗せ（方針の効果と、人が選んだときの人的資源に、さらにかける）。
+ * ネパール・ブータンはインドや中国に、モンゴルは中国とソ連に挟まれている。
+ */
+export const MINOR_SCALE_BONUS: Record<string, number> = { NEP: 1.3, BHU: 1.3, MGL: 1.4 };
+
+/** 小国の方針の強さの倍率：弱い小国ほど大きい（ポーランドで1倍、いちばん小さい国で6倍。上乗せのある国はさらにその分） */
+export function minorFocusScale(factories: number, divisions: number, id?: string): number {
   const power = Math.max(1, factories + divisions);
-  return Math.min(6, Math.max(1, Math.pow(32 / power, 0.65)));
+  const base = Math.min(6, Math.max(1, Math.pow(32 / power, 0.65)));
+  return base * ((id && MINOR_SCALE_BONUS[id]) || 1);
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -118,7 +125,7 @@ function minorFocuses(c: CountryId, name: string, scale: number): Focus[] {
   const names = flavor?.f.length === 16 ? flavor.f : GENERIC_NAMES;
   const w = KIND_WEIGHTS[flavor?.kind ?? 'balanced'];
   const id = (k: string) => `${c.toLowerCase()}_m_${k}`;
-  const kPct = Math.min(scale, 4); // 攻撃・防御などの割合は上げすぎない
+  const kPct = Math.min(scale, 4 * (MINOR_SCALE_BONUS[c] ?? 1)); // 攻撃・防御などの割合は上げすぎない
   const n = (v: number) => Math.max(1, Math.round(v * scale * w.factories));
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const scaled = (e: Focus['effects']): Focus['effects'] => {

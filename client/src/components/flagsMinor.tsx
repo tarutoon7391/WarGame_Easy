@@ -817,6 +817,15 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
     </>
   ),
   ICE: nordic('#02529c', '#ffffff', '#dc1e35'),
+  // 白と赤の横二色に、色を入れ替えた丸（いまのグリーンランドの旗を簡略に）
+  GRL: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect y="10" width="30" height="10" fill="#d00c33" />
+      <path d="M5,10 a6,6 0 0 1 12,0 z" fill="#d00c33" />
+      <path d="M5,10 a6,6 0 0 0 12,0 z" fill="#ffffff" />
+    </>
+  ),
   ISR: (
     <>
       <rect width="30" height="20" fill="#ffffff" />

@@ -55,7 +55,7 @@ function minorMeta(id: string, factories: number, divisions: number): Partial<Co
     region: MINOR_REGIONS.find((r) => r.ids.includes(id))?.name ?? 'その他',
     kind: flavor ? KIND_WEIGHTS[flavor.kind].label : undefined,
     kindShort: flavor ? KIND_WEIGHTS[flavor.kind].short : undefined,
-    focusScale: Math.round(minorFocusScale(factories, divisions) * 10) / 10,
+    focusScale: Math.round(minorFocusScale(factories, divisions, id) * 10) / 10,
     // その国らしい方針（要塞・精鋭・祖国防衛・兵器工場・総動員）
     focusNames: [3, 6, 7, 12, 14].map((i) => names[i]).filter(Boolean),
   };

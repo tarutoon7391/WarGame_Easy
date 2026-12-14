@@ -4593,16 +4593,3 @@ body {
 .fight-icon {
   pointer-events: none;
 }
-.fight-vs {
-  fill: #fff;
-  font-size: 9.5px;
-  font-weight: 800;
-  text-anchor: middle;
-  letter-spacing: -0.3px;
-}
-.fight-bang {
-  fill: #0c0f13;
-  font-size: 14px;
-  font-weight: 900;
-  text-anchor: middle;
-}

@@ -355,6 +355,12 @@ type CityProps = {
   base: boolean;
   /** 師団数の札： 色|文字色|数|自国か を ; でつないだもの */
   badges: string;
+  /** 攻め込んでいる側の札（badges と同じ形）。あれば守る側と左右に分け、間に戦いの印を出す */
+  fight: string;
+  /** 左に出すのが攻める側か（自国・味方の側を左にする） */
+  fightAtkLeft: boolean;
+  /** 戦いの印の形（1〜10） */
+  fightStyle: number;
   tip: string;
 };
 
@@ -385,6 +391,117 @@ function heads(heading: number, ext: number, color: string, mine: boolean) {
   return <path transform={`rotate(${heading})`} d={`M${ext + 1},-6 l9,6 l-9,6z`} fill={color} className={`moving-tip ${mine ? 'mine' : ''}`} />;
 }
 
+/** 札の文字列（色|文字色|歩兵|戦車|自国|遠い を ; でつないだもの）を、印の並びにする */
+function parseBadges(badges: string) {
+  const out: { kind: 'inf' | 'tank'; n: string; color: string; textColor: string; mine: boolean; far: boolean }[] = [];
+  if (!badges) return out;
+  for (const b of badges.split(';')) {
+    const [color, textColor, infS, tankS, mine, far] = b.split('|');
+    if (infS !== '0') out.push({ kind: 'inf', n: infS, color, textColor, mine: !!mine, far: !!far });
+    if (tankS !== '0') out.push({ kind: 'tank', n: tankS, color, textColor, mine: !!mine, far: !!far });
+  }
+  return out;
+}
+
+/** 戦いの印の幅の半分 */
+const FIGHT_HALF = 11;
+
+/** 戦っている両軍の間に出す印（中心が原点・幅22くらい）。形は1〜10の候補から選ぶ */
+function FightIcon({ style }: { style: number }) {
+  switch (style) {
+    case 2: // 爆発
+      return (
+        <g className="fight-icon">
+          <path d="M0,-11 L3,-4 L10,-6 L5,0 L11,5 L3,4 L1,11 L-2,4 L-10,7 L-5,0 L-11,-5 L-3,-4Z" fill="#ffb02e" stroke="#c0281c" strokeWidth={1.6} />
+          <path d="M0,-5 L1.6,-1.6 L5,-2 L2,0.8 L3.6,4 L0,2 L-3,4 L-2,0.6 L-5,-2 L-1.6,-1.6Z" fill="#fff3b0" />
+        </g>
+      );
+    case 3: // 稲妻
+      return (
+        <g className="fight-icon">
+          <path d="M3,-12 L-6,1 L-0.5,1 L-3,12 L7,-2 L1.5,-2 L4,-12Z" fill="#ffd23f" stroke="#1a1208" strokeWidth={1.4} strokeLinejoin="round" />
+        </g>
+      );
+    case 4: // VS
+      return (
+        <g className="fight-icon">
+          <circle r={11} fill="#c0281c" stroke="#0c0f13" strokeWidth={1.4} />
+          <text y={4} className="fight-vs">
+            VS
+          </text>
+        </g>
+      );
+    case 5: // ぶつかり合う三角
+      return (
+        <g className="fight-icon">
+          <path d="M-11,-7 L-1.5,0 L-11,7Z" fill="#ff5a4a" stroke="#0c0f13" strokeWidth={1.2} />
+          <path d="M11,-7 L1.5,0 L11,7Z" fill="#ff5a4a" stroke="#0c0f13" strokeWidth={1.2} />
+          <path d="M0,-9 L0,-5 M0,5 L0,9 M-4,-8 L-2.5,-5 M4,-8 L2.5,-5 M-4,8 L-2.5,5 M4,8 L2.5,5" stroke="#ffd23f" strokeWidth={1.4} strokeLinecap="round" />
+        </g>
+      );
+    case 6: // 赤丸の中に交差した剣
+      return (
+        <g className="fight-icon">
+          <circle r={11} fill="#c0281c" stroke="#0c0f13" strokeWidth={1.4} />
+          <g stroke="#fff" strokeWidth={2} strokeLinecap="round">
+            <path d="M-6,-6 L6,6 M6,-6 L-6,6" />
+            <path d="M-6.5,3 L-3,6.5 M6.5,3 L3,6.5" strokeWidth={1.6} />
+          </g>
+        </g>
+      );
+    case 7: // 衝撃の線
+      return (
+        <g className="fight-icon">
+          <circle r={4} fill="#ffd23f" stroke="#c0281c" strokeWidth={1.4} />
+          <path
+            d="M0,-11 L0,-7 M0,7 L0,11 M-11,0 L-7,0 M7,0 L11,0 M-8,-8 L-5,-5 M8,-8 L5,-5 M-8,8 L-5,5 M8,8 L5,5"
+            stroke="#ff5a4a"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </g>
+      );
+    case 8: // ！の札
+      return (
+        <g className="fight-icon">
+          <path d="M0,-12 L11,0 L0,12 L-11,0Z" fill="#ffd23f" stroke="#0c0f13" strokeWidth={1.4} />
+          <text y={5} className="fight-bang">
+            !
+          </text>
+        </g>
+      );
+    case 9: // 炎
+      return (
+        <g className="fight-icon">
+          <path d="M0,-12 C4,-6 10,-3 8,4 C7,9 3,11 0,11 C-3,11 -8,9 -8,3 C-8,-2 -4,-3 -3,-7 C-1,-4 0,-3 0,-12Z" fill="#ff6a2e" stroke="#7a1608" strokeWidth={1.3} />
+          <path d="M0,-2 C2,1 4,3 3,6 C2.4,8 1,9 0,9 C-1.5,9 -3.5,7.5 -3,5 C-2.5,2.5 -0.5,2 0,-2Z" fill="#ffd23f" />
+        </g>
+      );
+    case 10: // ぎざぎざの前線
+      return (
+        <g className="fight-icon">
+          <path d="M-1,-12 L3,-7 L-3,-3 L3,1 L-3,5 L2,9 L-1,12" fill="none" stroke="#0c0f13" strokeWidth={4.4} strokeLinejoin="round" strokeLinecap="round" />
+          <path d="M-1,-12 L3,-7 L-3,-3 L3,1 L-3,5 L2,9 L-1,12" fill="none" stroke="#ff5a4a" strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />
+        </g>
+      );
+    default: // 1：交差した剣
+      return (
+        <g className="fight-icon">
+          <g stroke="#0c0f13" strokeWidth={4.6} strokeLinecap="round">
+            <path d="M-8,-9 L8,9 M8,-9 L-8,9" />
+          </g>
+          <g stroke="#e8edf3" strokeWidth={2.4} strokeLinecap="round">
+            <path d="M-8,-9 L8,9 M8,-9 L-8,9" />
+          </g>
+          <g stroke="#d9a441" strokeWidth={2.4} strokeLinecap="round">
+            <path d="M-9,4 L-4,9 M9,4 L4,9" />
+            <path d="M-8,9 L-10,11 M8,9 L10,11" />
+          </g>
+        </g>
+      );
+  }
+}
+
 /** 州の印（都市）・名前・師団数。中身が変わった州だけ描き直す */
 const CityMark = memo(function CityMark(p: CityProps) {
   const g = GEO.states[p.id];
@@ -405,7 +522,47 @@ const CityMark = memo(function CityMark(p: CityProps) {
       <text className={`state-label ll${p.labelLevel}`} y={r + 14}>
         {p.name}
       </text>
-      {p.badges &&
+      {p.fight ? (
+        (() => {
+          // 戦っている州：守る側と攻める側を左右に分け、間に戦いの印を出す（自国・味方の側を左）
+          const atk = parseBadges(p.fight);
+          const def = parseBadges(p.badges);
+          const left = p.fightAtkLeft ? atk : def;
+          const right = p.fightAtkLeft ? def : atk;
+          const top = Math.max(10, ...atk.concat(def).map((m) => unitHalf(m.kind, m.n)));
+          // 首都は★の上に出す
+          const cy = -r - 4 - top - (p.capital ? 13 : 0);
+          const out: React.ReactNode[] = [];
+          let lx = -FIGHT_HALF - 2;
+          left.forEach((m, i) => {
+            const half = unitHalf(m.kind, m.n);
+            out.push(
+              <g key={`l${i}`} transform={`translate(${lx - half},${cy})`} className={`unit-mark ${m.kind} ${m.far ? 'far-hide' : ''}`}>
+                <UnitMark kind={m.kind} n={m.n} color={m.color} textColor={m.textColor} mine={m.mine} />
+              </g>,
+            );
+            lx -= half * 2 + 1.5;
+          });
+          let rx = FIGHT_HALF + 2;
+          right.forEach((m, i) => {
+            const half = unitHalf(m.kind, m.n);
+            out.push(
+              <g key={`r${i}`} transform={`translate(${rx + half},${cy})`} className={`unit-mark ${m.kind} ${m.far ? 'far-hide' : ''}`}>
+                <UnitMark kind={m.kind} n={m.n} color={m.color} textColor={m.textColor} mine={m.mine} />
+              </g>,
+            );
+            rx += half * 2 + 1.5;
+          });
+          return (
+            <g className="fight-group">
+              {out}
+              <g transform={`translate(0,${cy})`}>
+                <FightIcon style={p.fightStyle} />
+              </g>
+            </g>
+          );
+        })()
+      ) : p.badges &&
         p.badges.split(';').map((b, i) => {
           // 師団の印：歩兵は丸、戦車はひし形（中に数）。同じ国に両方いれば並べる
           const [color, textColor, infS, tankS, mine, far] = b.split('|');
@@ -1129,6 +1286,7 @@ export function MapView({
     for (const d of Object.values(view.divisions)) {
       if (d.afloat) continue; // 沖にいる師団は、相手の州の沖に別の印で出す
       if (d.moveTo && !d.attacking) continue; // 移動中の師団は、矢印の上に同じ形の印で出す
+      if (d.attacking) continue; // 攻撃中の師団は、攻め込んでいる州の上に相手と並べて出す
       if (!m.has(d.stateId)) m.set(d.stateId, new Map());
       const byOwner = m.get(d.stateId)!;
       if (!byOwner.has(d.owner)) byOwner.set(d.owner, []);
@@ -1136,6 +1294,24 @@ export function MapView({
     }
     return m;
   }, [view.divisions]);
+
+  // 攻撃中の師団（陸から攻め込んでいるもの）：攻め込んでいる州 → 国 → 師団
+  const attackers = useMemo(() => {
+    const m = new Map<string, Map<CountryId, Division[]>>();
+    for (const d of Object.values(view.divisions)) {
+      if (d.afloat || !d.attacking) continue;
+      if (!m.has(d.attacking)) m.set(d.attacking, new Map());
+      const byOwner = m.get(d.attacking)!;
+      if (!byOwner.has(d.owner)) byOwner.set(d.owner, []);
+      byOwner.get(d.owner)!.push(d);
+    }
+    return m;
+  }, [view.divisions]);
+  // 戦いの印の形（候補を見比べるあいだ、localStorage の wgFight で切り替える）
+  const fightStyle = (() => {
+    const n = Number(typeof localStorage !== 'undefined' ? localStorage.getItem('wgFight') : 1);
+    return n >= 1 && n <= 10 ? n : 1;
+  })();
 
   // 移動中の矢印（出発州→行き先州、国ごと）
   const arrows = useMemo(() => {
@@ -1229,6 +1405,9 @@ export function MapView({
       `工場 民${s.civFactories}/軍${s.milFactories}（枠${s.factorySlots}）` +
       (baseSet.has(id) ? '\n補給の拠点' : '') +
       (stack ? '\n' + [...stack.entries()].map(([c, ds]) => `${view.countries[c].name} ${divSummary(ds)}`).join('\n') : '') +
+      (attackers.has(id)
+        ? '\n攻め込んでいる：' + [...attackers.get(id)!.entries()].map(([c, ds]) => `${view.countries[c].name} ${divSummary(ds)}`).join('、')
+        : '') +
       (cutStates.has(id) ? '\n補給が切れている師団がいます' : '')
     );
   };
@@ -1465,8 +1644,24 @@ export function MapView({
                 })
                 .join(';');
             }
+            // 攻め込んでいる側（多い国から2つまで）。自国・味方が攻めていれば左に出す
+            const atk = attackers.get(s.id);
+            let fight = '';
+            let fightAtkLeft = false;
+            if (atk) {
+              const list = [...atk.entries()].sort((a, b) => (a[0] === me ? -1 : b[0] === me ? 1 : b[1].length - a[1].length)).slice(0, 2);
+              fight = list
+                .map(([c, ds]) => {
+                  const rel = related(c);
+                  if (rel) relatedHere = true;
+                  const inf = ds.filter((d) => d.type === 'infantry').length;
+                  return `${countries[c].color}|${countries[c].textColor}|${inf}|${ds.length - inf}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
+                })
+                .join(';');
+              fightAtkLeft = isFriendly(view, me, list[0][0]);
+            }
             const selected = selectedState === s.id;
-            const battle = battleStates.has(s.id);
+            const battle = battleStates.has(s.id) || !!atk;
             const important = s.isCapital || selected;
             const vp = s.victoryPoints;
             return (
@@ -1484,6 +1679,9 @@ export function MapView({
                 cut={cutStates.has(s.id)}
                 base={baseSet.has(s.id)}
                 badges={badges}
+                fight={fight}
+                fightAtkLeft={fightAtkLeft}
+                fightStyle={fightStyle}
                 tip={hover === s.id ? hoverTip : ''}
               />
             );

@@ -170,6 +170,26 @@ export function GameScreen(props: Props) {
     return set;
   }, [selectedState, selectedDivs, adjacency, view, me]);
 
+  /**
+   * 命令を送る。師団や州を選んで動かした・割り当てた・攻勢や宣戦をした・州に建てたあとは、選んでいた州と師団の選択を外す
+   * （続けて別の州を押したときに、さっきの師団がまた動かないように）
+   */
+  const command = (cmd: Command) => {
+    onCommand(cmd);
+    const acted =
+      cmd.type === 'move' ||
+      cmd.type === 'assignFront' ||
+      cmd.type === 'setOffensive' ||
+      cmd.type === 'rallyCapital' ||
+      cmd.type === 'declareWar' ||
+      (cmd.type === 'build' && !!cmd.stateId);
+    if (!acted) return;
+    setConfirm(null);
+    setGroup(null);
+    setSelectedState(null);
+    setSelectedDivs([]);
+    setOffshore(null);
+  };
   /** 師団 ids を州 to へ送る（離れた州でも道は自動で探す）。送れたら true */
   const orderTo = (ids: string[], to: string): boolean => {
     if (ids.length === 0) {
@@ -182,7 +202,7 @@ export function GameScreen(props: Props) {
       pushToast('戦争中でない国の州には入れません');
       return false;
     }
-    onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: to });
+    command({ type: 'move', countryId: me, divisionIds: ids, toStateId: to });
     pushToast(`${ids.length}師団に「${view.states[to].name}」への${hostile ? '進軍' : '移動'}を命令`, 'info');
     return true;
   };
@@ -214,10 +234,10 @@ export function GameScreen(props: Props) {
       // 範囲で選んだ：囲んだ自国の師団を全部その国境へ割り当てる。攻勢なら、それまで攻めていた師団に加えて攻め込ませる
       const t = area.target;
       const tn = view.countries[t].name;
-      onCommand({ type: 'assignFront', countryId: me, divisionIds: ids, targetCountryId: t });
+      command({ type: 'assignFront', countryId: me, divisionIds: ids, targetCountryId: t });
       if (area.kind === 'offensive') {
         const before = view.countries[me].offensives.includes(t) ? offensiveAttackers(view, me, t).map((d) => d.id) : [];
-        onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: true, attackerIds: [...new Set([...before, ...ids])] });
+        command({ type: 'setOffensive', countryId: me, targetCountryId: t, on: true, attackerIds: [...new Set([...before, ...ids])] });
         pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当てて、攻勢に使います`, 'info');
       } else pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当て`, 'info');
       return;
@@ -273,7 +293,7 @@ export function GameScreen(props: Props) {
       }
     }
     if (selectedState && id !== selectedState && selectedDivs.length > 0 && moveTargets.has(id)) {
-      onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
+      command({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
       const hostile = atWar(view, me, view.states[id].owner);
       const what = offshore && id === offshore ? 'もう一度上陸' : hostile ? '攻撃' : '移動';
       pushToast(`${selectedDivs.length}師団に「${view.states[id].name}」への${what}を命令`, 'info');
@@ -281,7 +301,7 @@ export function GameScreen(props: Props) {
     }
     if (offshore && id === selectedState && selectedDivs.length > 0) {
       // 沖の師団を選んで出発地を押した → 帰還
-      onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
+      command({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
       pushToast(`${selectedDivs.length}師団に「${view.states[id].name}」への帰還を命令`, 'info');
       return;
     }
@@ -385,7 +405,7 @@ export function GameScreen(props: Props) {
     const go = () => {
       const send = divs.filter((d) => d.stateId !== confirm.to).map((d) => d.id);
       if (send.length > 0) {
-        onCommand({ type: 'move', countryId: me, divisionIds: send, toStateId: confirm.to });
+        command({ type: 'move', countryId: me, divisionIds: send, toStateId: confirm.to });
         pushToast(`${send.length}師団に「${toName}」への${kind}を命令`, 'info');
       }
       confirm.then?.();
@@ -423,7 +443,7 @@ export function GameScreen(props: Props) {
       pushToast('下げられる味方の州が隣にありません');
       return false;
     }
-    for (const m of moves) onCommand({ type: 'move', countryId: me, divisionIds: m.ids, toStateId: m.to });
+    for (const m of moves) command({ type: 'move', countryId: me, divisionIds: m.ids, toStateId: m.to });
     const n = moves.reduce((a, m) => a + m.ids.length, 0);
     const where = moves.length === 1 ? `${view.states[moves[0].from].name}から${view.states[moves[0].to].name}へ` : `${moves.length}州から隣の州へ`;
     pushToast(`${n}師団を${where}撤退${skipped.length ? `（${skipped.length}州は下げ先がありません）` : ''}`, 'info');
@@ -436,7 +456,7 @@ export function GameScreen(props: Props) {
       const sid = view.divisions[id].stateId;
       byState.set(sid, [...(byState.get(sid) ?? []), id]);
     }
-    for (const [sid, ids] of byState) onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: sid });
+    for (const [sid, ids] of byState) command({ type: 'move', countryId: me, divisionIds: ids, toStateId: sid });
     pushToast(`${groupIds.length}師団を${[...byState.keys()].map((sid) => view.states[sid].name).join('・')}へ戻しました`, 'info');
     setGroup(null);
   };
@@ -521,7 +541,7 @@ export function GameScreen(props: Props) {
       onPickMove,
       pickedMove: group?.kind === 'move' ? (group.key ?? null) : null,
     },
-    onCommand,
+    onCommand: command,
     onSpeed,
     onPause,
     onMenu: () => setMenu(true),

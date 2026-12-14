@@ -52,6 +52,8 @@ export type Command =
   | { type: 'cancelLeaveAlliance'; countryId: CountryId }
   // divisionIds：集結させる師団。省くと全師団。toStateId：集結させる自国の州。省くと首都
   | { type: 'rallyCapital'; countryId: CountryId; divisionIds?: string[]; toStateId?: string }
+  /** 州の守備に割り当てる（stateId が null なら守備を解く） */
+  | { type: 'assignGarrison'; countryId: CountryId; divisionIds: string[]; stateId: string | null }
   | { type: 'cancelRally'; countryId: CountryId }
   | { type: 'setAutoBuild'; countryId: CountryId; factories?: boolean; divisions?: boolean }
   /** 同盟国が始めた戦争に加わるか（人間の同盟国だけに届く「参加しますか？」への答え） */
@@ -95,6 +97,8 @@ export type Division = {
   rallyFrom: { front: CountryId | null; stateId: string } | null;
   /** 攻勢に加わらず、国境の守りに残る（攻勢で使う数を決めたときに、選ばれなかった師団）。国境が変わると外れる */
   hold?: boolean;
+  /** 守備に割り当てた自国の州。国境の割り当て・範囲選択・集結では動かさず、離れたらこの州へ戻る。手で移動させると外れる */
+  garrison?: string | null;
   /** 地図に引いたライン（なぞった州）。国境のうち、この州とその隣の州だけに置く。なければ国境全体 */
   frontLine?: string[];
 };

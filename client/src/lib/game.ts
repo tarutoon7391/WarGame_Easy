@@ -204,6 +204,7 @@ function divisionAction(v: GameView, d: Division): string {
   }
   if (d.haltedAt) return `立て直し中 → ${name(d.haltedAt)}`;
   if (d.goal) return `進軍 → ${name(d.goal)}`;
+  if (d.garrison) return `守備：${name(d.garrison)}`;
   if (d.front) return `国境：${v.countries[d.front].name}`;
   return '待機';
 }

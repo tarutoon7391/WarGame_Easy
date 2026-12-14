@@ -359,6 +359,8 @@ type CityProps = {
   fight: string;
   /** 左に出すのが攻める側か（自国・味方の側を左にする） */
   fightAtkLeft: boolean;
+  /** 自国の守備の師団がいる（盾の印を出す） */
+  guard: boolean;
   tip: string;
 };
 
@@ -505,6 +507,13 @@ const CityMark = memo(function CityMark(p: CityProps) {
             </g>
           );
         })}
+      {p.guard && (
+        <g transform={`translate(${-r - 7},${p.cut ? 6 : 0})`} className="guard-mark">
+          <title>守備の師団がいます</title>
+          <path d="M0,-6.5 L5.5,-4.2 L5.5,0.8 C5.5,4 2.6,6.2 0,7.2 C-2.6,6.2 -5.5,4 -5.5,0.8 L-5.5,-4.2 Z" />
+          <path className="guard-in" d="M0,-3.6 L0,4.4 M-3,-0.4 L3,-0.4" />
+        </g>
+      )}
       {p.cut && (
         <g transform={`translate(${-r - 9},${-r - 6})`} className="cut-mark">
           <circle r={7} />
@@ -1215,6 +1224,13 @@ export function MapView({
     return m;
   }, [view.divisions]);
 
+  // 自国の守備の師団がいる州
+  const guarded = useMemo(() => {
+    const m = new Set<string>();
+    for (const d of Object.values(view.divisions)) if (d.owner === me && d.garrison && d.stateId === d.garrison && !d.afloat) m.add(d.stateId);
+    return m;
+  }, [view.divisions, me]);
+
   // 攻撃中の師団（陸から攻め込んでいるもの）：攻め込んでいる州 → 国 → 師団
   const attackers = useMemo(() => {
     const m = new Map<string, Map<CountryId, Division[]>>();
@@ -1596,6 +1612,7 @@ export function MapView({
                 badges={badges}
                 fight={fight}
                 fightAtkLeft={fightAtkLeft}
+                guard={guarded.has(s.id)}
                 tip={hover === s.id ? hoverTip : ''}
               />
             );

@@ -678,6 +678,19 @@ select {
   vector-effect: non-scaling-stroke;
   cursor: pointer;
 }
+/* 自国の守備の師団がいる州（盾） */
+.guard-mark path {
+  fill: #d9a441;
+  stroke: #0c0f13;
+  stroke-width: 1.3;
+  pointer-events: none;
+}
+.guard-mark path.guard-in {
+  fill: none;
+  stroke: #0c0f13;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
 /* 補給が切れている師団のいる州 */
 .cut-mark circle {
   fill: #d6402f;

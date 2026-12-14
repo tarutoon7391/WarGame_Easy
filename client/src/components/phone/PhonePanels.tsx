@@ -34,7 +34,7 @@ export function PhoneMilitary({ view, me, onCommand, staticData }: Base & { stat
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const divs = divisionsOf(view, me);
   const inf = divs.filter((d) => d.type === 'infantry').length;
-  const unassigned = divs.filter((d) => !d.front);
+  const unassigned = divs.filter((d) => !d.front && !d.garrison);
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const mine = view.countries[me];
   const targets = frontTargets(view, me, adjacency);

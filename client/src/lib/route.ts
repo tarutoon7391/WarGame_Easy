@@ -173,7 +173,7 @@ export function planRetreat(view: GameView, adjacency: Adjacency, me: CountryId,
  * 戦闘中・移動中でない師団を先に、その中では行き先の戦線（相手国 to）に近い師団から。
  */
 export function pickTransfer(view: GameView, me: CountryId, from: CountryId | null, to: CountryId | null, n: number): string[] {
-  const pool = Object.values(view.divisions).filter((d) => d.owner === me && (d.front ?? null) === from);
+  const pool = Object.values(view.divisions).filter((d) => d.owner === me && (d.front ?? null) === from && (from !== null || !d.garrison));
   const targets = to ? Object.values(view.states).filter((s) => s.owner === to) : [];
   const near = (d: Division) => {
     const at = view.states[d.stateId];

@@ -183,6 +183,7 @@ export function GameScreen(props: Props) {
       cmd.type === 'assignFront' ||
       cmd.type === 'setOffensive' ||
       cmd.type === 'rallyCapital' ||
+      cmd.type === 'assignGarrison' ||
       cmd.type === 'declareWar' ||
       (cmd.type === 'build' && !!cmd.stateId);
     if (!acted) return;
@@ -219,19 +220,20 @@ export function GameScreen(props: Props) {
   useEffect(() => {
     if (group && groupIds.length === 0) setGroup(null);
   });
-  /** 範囲選択：四角の中に中心がある州の、自国の師団（沖にいる師団を除く）をまとめて選ぶ */
+  /** 範囲選択：四角の中に中心がある州の、自国の師団（沖にいる師団・守備の師団を除く）をまとめて選ぶ */
   const onBoxSelect = (b: { x0: number; y0: number; x1: number; y1: number }) => {
     const W = MAP_WIDTH;
     const inBox = (x: number, y: number) => y >= b.y0 && y <= b.y1 && [x, x + W, x - W].some((v) => v >= b.x0 && v <= b.x1);
-    const ids = Object.values(view.divisions)
-      .filter((d) => d.owner === me && !d.afloat && view.states[d.stateId] && inBox(view.states[d.stateId].x, view.states[d.stateId].y))
-      .map((d) => d.id);
+    const boxed = Object.values(view.divisions).filter((d) => d.owner === me && !d.afloat && view.states[d.stateId] && inBox(view.states[d.stateId].x, view.states[d.stateId].y));
+    const ids = boxed.filter((d) => !d.garrison).map((d) => d.id);
+    const guards = boxed.length - ids.length;
     const area = areaPick;
     if (area) setAreaPick(null);
     if (ids.length === 0) {
-      pushToast('囲んだところに自国の師団がいません');
+      pushToast(guards > 0 ? '囲んだところには守備の師団しかいません（守備の師団は州を押して選べます）' : '囲んだところに自国の師団がいません');
       return;
     }
+    const kept = guards > 0 ? `（守備の${guards}師団はそのまま）` : '';
     if (area) {
       // 範囲で選んだ：囲んだ自国の師団を全部その国境へ割り当てる。攻勢なら、それまで攻めていた師団に加えて攻め込ませる
       const t = area.target;
@@ -240,12 +242,12 @@ export function GameScreen(props: Props) {
       if (area.kind === 'offensive') {
         const before = view.countries[me].offensives.includes(t) ? offensiveAttackers(view, me, t).map((d) => d.id) : [];
         command({ type: 'setOffensive', countryId: me, targetCountryId: t, on: true, attackerIds: [...new Set([...before, ...ids])] });
-        pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当てて、攻勢に使います`, 'info');
-      } else pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当て`, 'info');
+        pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当てて、攻勢に使います${kept}`, 'info');
+      } else pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当て${kept}`, 'info');
       return;
     }
     const n = new Set(ids.map((id) => view.divisions[id].stateId)).size;
-    setGroup({ ids, label: `${ids.length}師団（${n}州）`, kind: 'box' });
+    setGroup({ ids, label: `${ids.length}師団（${n}州）${kept}`, kind: 'box' });
     setSelectedState(null);
     setSelectedDivs([]);
     setOffshore(null);

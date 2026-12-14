@@ -60,6 +60,22 @@ function isIdle(d: Division): boolean {
   return !d.moveTo && !d.attacking && d.path.length === 0 && !d.afloat && !d.goal;
 }
 
+/**
+ * 守備の師団：守る州が取られたら守備を外す。州から離れていて手が空いたら（押し戻された・逃げたなど）、その州へ戻す
+ */
+export function keepGarrisons(state: GameState): void {
+  for (const d of Object.values(state.divisions)) {
+    if (!d.garrison) continue;
+    const s = state.states[d.garrison];
+    if (!s || s.owner !== d.owner) {
+      d.garrison = null;
+      continue;
+    }
+    if (d.front) d.front = null;
+    if (d.stateId !== d.garrison) routeTo(state, d, d.garrison);
+  }
+}
+
 /** 前線の割り当てに従って師団を国境の州へ振り分け、移動させる */
 export function planFronts(state: GameState): void {
   const groups = new Map<string, Division[]>();

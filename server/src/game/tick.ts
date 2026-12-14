@@ -10,7 +10,7 @@ import { settleLoans } from './loans';
 import { processEconomy, processFocus } from './economy';
 import type { TickContext } from './events';
 import { applyFocusEffects } from './focus';
-import { planFronts, runOffensives } from './fronts';
+import { keepGarrisons, planFronts, runOffensives } from './fronts';
 import { advanceGoals, clearStaleHalts, updateAfloat } from './orders';
 import { activeContenders, addNews, victoryPointsOf } from './helpers';
 import { processMovement } from './movement';
@@ -32,6 +32,7 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   advanceJoinRequests(state); // 参戦の確認：答えがないまま期限が来たら参加しない
   advanceWarPacts(state);
   expireProposals(state);
+  keepGarrisons(state);
   planFronts(state);
   runOffensives(state);
   updateAfloat(state); // 沖で待機している師団：再上陸・帰還

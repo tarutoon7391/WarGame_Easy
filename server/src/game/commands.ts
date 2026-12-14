@@ -35,11 +35,21 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
 
   switch (cmd.type) {
     case 'move':
-      for (const d of ownDivisions(state, cmd.countryId, cmd.divisionIds)) d.rallyFrom = null;
+      // 手で動かすと、集結の戻り先と守備の割り当てが外れる
+      for (const d of ownDivisions(state, cmd.countryId, cmd.divisionIds)) {
+        d.rallyFrom = null;
+        d.garrison = null;
+      }
       return applyMove(state, cmd);
-    case 'assignFront':
-      for (const d of ownDivisions(state, cmd.countryId, cmd.divisionIds)) d.rallyFrom = null;
-      return applyAssignFront(state, cmd);
+    case 'assignFront': {
+      // 守備の師団は国境の割り当てでは動かさない（先に守備を解く）
+      const free = ownDivisions(state, cmd.countryId, cmd.divisionIds).filter((d) => !d.garrison);
+      if (Array.isArray(cmd.divisionIds) && cmd.divisionIds.length > 0 && free.length === 0) return '守備の師団は国境へ割り当てられません（先に守備を解いてください）';
+      for (const d of free) d.rallyFrom = null;
+      return applyAssignFront(state, { ...cmd, divisionIds: free.map((d) => d.id) });
+    }
+    case 'assignGarrison':
+      return applyGarrison(state, cmd.countryId, cmd.divisionIds, cmd.stateId);
     case 'setOffensive': {
       if (!isCountryId(state, cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
       if (cmd.on && country.controller === 'human' && !sharesOwnBorder(state, cmd.countryId, cmd.targetCountryId)) return '自国が接していない国には攻勢をかけられません';
@@ -224,14 +234,41 @@ function applyRally(state: GameState, countryId: CountryId, divisionIds?: string
     if (!capital || state.states[capital]?.owner !== countryId) return '首都がありません';
     to = capital;
   }
+  // 守備の師団は集結では動かさない
   const divs = (divisionIds ? ownDivisions(state, countryId, divisionIds) : Object.values(state.divisions).filter((d) => d.owner === countryId)).filter(
-    (d) => toStateId === undefined || d.stateId !== to || d.afloat,
+    (d) => !d.garrison && (toStateId === undefined || d.stateId !== to || d.afloat),
   );
   if (divs.length === 0) return '師団がいません';
   const before = new Map(divs.map((d) => [d.id, d.rallyFrom ?? { front: d.front, stateId: d.stateId }]));
   const reason = applyMove(state, { type: 'move', countryId, divisionIds: divs.map((d) => d.id), toStateId: to });
   for (const d of divs) if (state.divisions[d.id]) d.rallyFrom = before.get(d.id)!;
   return reason;
+}
+
+/**
+ * 守備：師団をその自国の州の守備にする。州にいなければそこへ向かわせる（国境の割り当て・集結の戻り先は外す）。
+ * stateId が null なら守備を解く（その場にとどまる）
+ */
+function applyGarrison(state: GameState, countryId: CountryId, divisionIds: unknown, stateId: unknown): string | null {
+  const divs = ownDivisions(state, countryId, divisionIds);
+  if (divs.length === 0) return '自国の師団が指定されていません';
+  if (stateId === null) {
+    for (const d of divs) d.garrison = null;
+    return null;
+  }
+  if (typeof stateId !== 'string' || !state.states[stateId]) return '州が正しくありません';
+  if (state.states[stateId].owner !== countryId) return '自国の州にしか守備を置けません';
+  for (const d of divs) {
+    d.front = null;
+    d.frontStateId = null;
+    d.hold = false;
+    d.frontLine = undefined;
+    d.rallyFrom = null;
+    d.garrison = stateId;
+  }
+  // 州にいない（沖にいる）師団はそこへ向かわせ、州にいる師団はその場で止める（道がない師団は、道ができたら戻る）
+  applyMove(state, { type: 'move', countryId, divisionIds: divs.map((d) => d.id), toStateId: stateId });
+  return null;
 }
 
 /** 集結を解除：集結した師団を、集結の前の国境・州へ戻す */

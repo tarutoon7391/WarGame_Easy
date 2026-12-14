@@ -23,7 +23,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const tank = divs.length - inf;
   const avgStr = divs.length ? divs.reduce((a, d) => a + d.strength, 0) / divs.length : 0;
   const avgOrg = divs.length ? divs.reduce((a, d) => a + orgRatio(d), 0) / divs.length : 0;
-  const unassigned = divs.filter((d) => !d.front);
+  const unassigned = divs.filter((d) => !d.front && !d.garrison);
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const me_ = view.countries[me];
 

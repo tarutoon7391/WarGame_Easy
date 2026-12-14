@@ -217,7 +217,7 @@ export function FrontBar({
   // スマホは全部の戦線を横にスライドして見る。PCは数を絞って「+N」
   const shown = phone ? rows : rows.slice(0, max);
   const scroller = useRef<HTMLDivElement>(null);
-  const unassigned = divs.filter((d) => !d.front).length;
+  const unassigned = divs.filter((d) => !d.front && !d.garrison).length;
   // 引っぱっている最中のカード（どこから・今どこの上か・指の位置）
   const drag = useRef<{ from: string; x: number; y: number; active: boolean; over: string | null } | null>(null);
   const [dragState, setDragState] = useState<{ from: string; over: string | null; x: number; y: number } | null>(null);
@@ -330,7 +330,7 @@ export function FrontBar({
 function TransferPop({ p, from, to: to0, onDone }: { p: HqProps; from: CountryId | null; to?: CountryId | null; onDone: () => void }) {
   const { view, me, onCommand, pushToast } = p;
   const { targets, touching } = useFronts(view, me, p.staticData);
-  const pool = divisionsOf(view, me).filter((d) => (d.front ?? null) === from);
+  const pool = divisionsOf(view, me).filter((d) => (d.front ?? null) === from && (from !== null || !d.garrison));
   const dests: (CountryId | null)[] = [...targets.filter((t) => t !== from && touching.has(t)), ...(from === null ? [] : [null])];
   const [to, setTo] = useState<CountryId | null | undefined>(to0 !== undefined ? to0 : dests.length === 1 ? dests[0] : undefined);
   const [n, setN] = useState(() => Math.max(1, Math.ceil(pool.length / 2)));
@@ -401,7 +401,13 @@ export function useOrders(p: HqProps, setPop: (pop: Pop | null) => void) {
   const lineDraw = useLineDraw();
   const name = (t: CountryId) => view.countries[t].name;
 
-  const assign = (t: CountryId, ids: string[], line?: string[]) => {
+  const assign = (t: CountryId, all: string[], line?: string[]) => {
+    // 守備の師団は国境へ回さない
+    const ids = all.filter((id) => !view.divisions[id]?.garrison);
+    if (ids.length === 0) {
+      pushToast('守備の師団は国境へ割り当てられません（先に守備を解いてください）');
+      return;
+    }
     onCommand({ type: 'assignFront', countryId: me, divisionIds: ids, targetCountryId: t, line });
     pushToast(`${ids.length}師団を${name(t)}の国境${line ? `（ライン${line.length}州）` : ''}へ割り当て`, 'info');
   };
@@ -428,9 +434,13 @@ export function useOrders(p: HqProps, setPop: (pop: Pop | null) => void) {
     else setPop({ kind: 'pick', action, targets: cand, ids });
   };
   const rally = () => {
-    if (p.selectedDivs.length === 0) return;
-    onCommand({ type: 'rallyCapital', countryId: me, divisionIds: p.selectedDivs });
-    pushToast(`${p.selectedDivs.length}師団を首都${view.states[view.countries[me].capital]?.name ?? ''}へ集結`, 'info');
+    const ids = p.selectedDivs.filter((id) => !view.divisions[id]?.garrison);
+    if (ids.length === 0) {
+      if (p.selectedDivs.length > 0) pushToast('守備の師団は集結では動きません（先に守備を解いてください）');
+      return;
+    }
+    onCommand({ type: 'rallyCapital', countryId: me, divisionIds: ids });
+    pushToast(`${ids.length}師団を首都${view.states[view.countries[me].capital]?.name ?? ''}へ集結`, 'info');
   };
   return { run, doAction, rally, adjacency, touching };
 }
@@ -502,6 +512,16 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       title: `ほかの州にいる自国の師団を、数を選んで${s.name}に集める（集結を解除すると元の国境・州へ戻ります）`,
       on: () => setPop(gatherOn ? null : { kind: 'amount', mode: { kind: 'rally', to: s.id } }),
       toggled: gatherOn,
+    });
+    // この州の守備：数を選んで割り当てる（守備の師団は、ほかの割り当てでは動かない）
+    const guardOn = pop?.kind === 'amount' && pop.mode.kind === 'guard' && pop.mode.to === s.id;
+    const guards = divisionsOf(view, me).filter((d) => d.garrison === s.id).length;
+    acts.splice(acts.findIndex((a) => a.key === 'gather'), 0, {
+      key: 'guard',
+      label: `${phone ? '守備' : '守備…'}${guards > 0 ? ` ${guards}` : ''}`,
+      title: `${s.name}の守備に師団を割り当てる（国境の割り当て・範囲で選ぶ・集結では動かなくなります）`,
+      on: () => setPop(guardOn ? null : { kind: 'amount', mode: { kind: 'guard', to: s.id } }),
+      toggled: guardOn || guards > 0,
     });
   }
   acts.push(
@@ -669,7 +689,7 @@ export function PopPanel({ p, pop, setPop, phone }: { p: HqProps; pop: Pop; setP
     return () => window.removeEventListener('keydown', onKey);
   });
   const title =
-    pop.kind === 'news' ? 'ニュース' : pop.kind === 'pick' ? ACTION_LABEL[pop.action] : pop.kind === 'front' ? '戦線' : pop.kind === 'transfer' ? '戦線から戦線へ移す' : pop.mode.kind === 'rally' ? (pop.mode.to ? `${p.view.states[pop.mode.to]?.name ?? ''}に集結` : '首都に集結') : pop.mode.kind === 'offensive' ? '攻勢' : '割り当て';
+    pop.kind === 'news' ? 'ニュース' : pop.kind === 'pick' ? ACTION_LABEL[pop.action] : pop.kind === 'front' ? '戦線' : pop.kind === 'transfer' ? '戦線から戦線へ移す' : pop.mode.kind === 'guard' ? `${p.view.states[pop.mode.to]?.name ?? ''}の守備` : pop.mode.kind === 'rally' ? (pop.mode.to ? `${p.view.states[pop.mode.to]?.name ?? ''}に集結` : '首都に集結') : pop.mode.kind === 'offensive' ? '攻勢' : '割り当て';
   return (
     // ラインをなぞっている間は隠す（中身は残して、なぞった結果を受け取る）
     <section className={`hq-pop k-${pop.kind} ${phone ? 'ph' : ''} ${lineDraw.active ? 'drawing' : ''}`} aria-label={title}>

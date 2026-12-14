@@ -5,7 +5,7 @@ import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } 
 import { usePhone } from '../lib/usePhone';
 import { LineDrawContext, type LineDraw } from '../lib/lineDraw';
 import { daysLabel, movingGroups, planFor, planRetreat } from '../lib/route';
-import type { MapMove, RoutePreview } from './MapView';
+import type { MapMove, MoveConfirm, RoutePreview } from './MapView';
 import { Breaking } from './Breaking';
 import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
@@ -54,6 +54,8 @@ export function GameScreen(props: Props) {
   };
   /** まとめて選んだ師団（範囲選択・「遠くへ移動」）。次に押した州へ送る */
   // kind：box＝範囲選択、far＝「移動」ボタン、move＝地図の「移動中の師団」の印から選んだ（key はそのまとまり）
+  /** 州を押して出す移動の確認（送る師団・行き先・送る数） */
+  const [confirm, setConfirm] = useState<{ ids: string[]; to: string; n: number; then?: () => void } | null>(null);
   const [group, setGroup] = useState<{ ids: string[]; label: string; kind?: 'box' | 'far' | 'move'; key?: string } | null>(null);
   // 割り当てのライン（地図をなぞって国境の一部を選ぶ）
   const [lineActive, setLineActive] = useState<LineDraw['active']>(null);
@@ -135,6 +137,7 @@ export function GameScreen(props: Props) {
       } else if (e.key >= '1' && e.key <= '4') {
         onSpeed(staticData.speedOptions[Number(e.key) - 1]);
       } else if (e.key === 'Escape') {
+        setConfirm(null);
         setGroup(null);
         setSelectedState(null);
         setSelectedDivs([]);
@@ -214,11 +217,35 @@ export function GameScreen(props: Props) {
     if (selectedState && id !== selectedState && selectedDivs.length > 0) orderTo(selectedDivs, id);
   };
 
+  /** 州を押して移動：すぐには動かさず、日数と師団数の確認を出す。入れない州なら false */
+  const askMove = (ids: string[], to: string, then?: () => void): boolean => {
+    if (ids.length === 0) return false;
+    const owner = view.states[to].owner;
+    if (!isFriendly(view, me, owner) && !atWar(view, me, owner)) {
+      pushToast('戦争中でない国の州には入れません');
+      return false;
+    }
+    setConfirm({ ids, to, n: ids.length, then });
+    return true;
+  };
+
   const onStateClick = (id: string) => {
-    if (group) {
-      // まとめて選んだ師団の行き先
-      if (orderTo(groupIds, id)) setGroup(null);
+    if (confirm) {
+      // 確認を出している間に別の州を押した：行き先をその州に変える
+      if (id !== confirm.to) askMove(confirm.ids, id, confirm.then);
       return;
+    }
+    if (group) {
+      // まとめて選んだ師団の行き先（確認してから送る）
+      askMove(groupIds, id, () => setGroup(null));
+      return;
+    }
+    if (!offshore && selectedState && id !== selectedState && selectedDivs.length > 0) {
+      const owner = view.states[id].owner;
+      if (isFriendly(view, me, owner) || atWar(view, me, owner)) {
+        askMove(selectedDivs, id);
+        return;
+      }
     }
     if (selectedState && id !== selectedState && selectedDivs.length > 0 && moveTargets.has(id)) {
       onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
@@ -301,6 +328,69 @@ export function GameScreen(props: Props) {
     setOffshore(null);
     setGroup({ ids, label: `${where}へ移動中の${ids.length}師団`, kind: 'move', key });
   };
+  /** 移動の確認に出す中身：送る数・歩兵と戦車の内訳・通る道・かかる日数（いちばん遅い師団に合わせる） */
+  const moveConfirm: MoveConfirm | undefined = (() => {
+    if (!confirm) return undefined;
+    const all = confirm.ids.map((id) => view.divisions[id]).filter((d) => d && d.owner === me);
+    if (all.length === 0) return undefined;
+    const n = Math.max(1, Math.min(confirm.n, all.length));
+    const divs = all.slice(0, n);
+    const byFrom = new Map<string, typeof divs>();
+    for (const d of divs) byFrom.set(d.stateId, [...(byFrom.get(d.stateId) ?? []), d]);
+    let days = 0;
+    let path: string[] = [];
+    let hostile = 0;
+    let reachable = 0;
+    for (const [from, ds] of byFrom) {
+      if (from === confirm.to) continue;
+      const plan = planFor(view, adjacency, me, from, confirm.to, ds);
+      if (!plan) continue;
+      reachable += ds.length;
+      if (plan.days >= days) {
+        days = plan.days;
+        path = [from, ...plan.path];
+        hostile = plan.hostile;
+      }
+    }
+    const inf = divs.filter((d) => d.type === 'infantry').length;
+    const froms = [...byFrom.keys()];
+    const fromName = froms.length === 1 ? view.states[froms[0]].name : `${froms.length}州`;
+    const toName = view.states[confirm.to].name;
+    const kind = atWar(view, me, view.states[confirm.to].owner) ? '進軍' : '移動';
+    const go = () => {
+      const send = divs.filter((d) => d.stateId !== confirm.to).map((d) => d.id);
+      if (send.length > 0) {
+        onCommand({ type: 'move', countryId: me, divisionIds: send, toStateId: confirm.to });
+        pushToast(`${send.length}師団に「${toName}」への${kind}を命令`, 'info');
+      }
+      confirm.then?.();
+      setConfirm(null);
+    };
+    return {
+      title: `${fromName}から${toName}へ${kind}`,
+      route: reachable > 0 ? `${Math.max(0, path.length - 1)}州・約${daysLabel(days)}${hostile > 0 ? `（敵の州${hostile}・戦闘の日数は別）` : ''}` : '道がありません',
+      mix: [inf > 0 ? `歩兵${inf}` : '', n - inf > 0 ? `戦車${n - inf}` : ''].filter(Boolean).join('・'),
+      n,
+      max: all.length,
+      path,
+      to: confirm.to,
+      hostile: hostile > 0 || kind === '進軍',
+      ok: reachable > 0,
+      onN: (v: number) => setConfirm({ ...confirm, n: Math.max(1, Math.min(all.length, v)) }),
+      onGo: go,
+      onCancel: () => setConfirm(null),
+      onSelect:
+        !group && confirm.to !== selectedState
+          ? () => {
+              const to = confirm.to;
+              setConfirm(null);
+              setSelectedState(to);
+              setOffshore(null);
+              setSelectedDivs(myDivsIn(to).map((d) => d.id));
+            }
+          : undefined,
+    };
+  })();
   /** 撤退：師団を、いまいる州の隣のいちばん安全な味方の州へ下げる（州ごとに下げ先を選ぶ） */
   const retreat = (ids: string[]): boolean => {
     const { moves, skipped } = planRetreat(view, adjacency, me, ids);
@@ -341,11 +431,26 @@ export function GameScreen(props: Props) {
       }
     : undefined;
   const clearAll = () => {
+    setConfirm(null);
     setGroup(null);
     setSelectedState(null);
     setSelectedDivs([]);
     setOffshore(null);
   };
+
+  /** 地図で点線で囲む州：確認中の行き先、または選んだ移動中の師団の行き先（隣の州の点線はもう出さない） */
+  const outlined = useMemo(() => {
+    const set = new Set<string>();
+    if (confirm) set.add(confirm.to);
+    else if (group?.kind === 'move')
+      for (const id of groupIds) {
+        const d = view.divisions[id];
+        const to = d?.goal ?? d?.moveTo;
+        if (to) set.add(to);
+      }
+    return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirm, group, view.divisions]);
 
   const myCountry = view.countries[me];
   const endKind = view.gameOver ? 'over' : myCountry.capitulated ? 'capitulated' : null;
@@ -363,7 +468,7 @@ export function GameScreen(props: Props) {
     selectedDivs,
     setSelectedDivs,
     offshore,
-    moveTargets,
+    moveTargets: outlined,
     onStateClick,
     onBackgroundClick: clearAll,
     onPickOffshore,
@@ -371,13 +476,21 @@ export function GameScreen(props: Props) {
     onDragOrder,
     onBoxSelect,
     onStateContext,
-    groupStates,
+    // 動いている師団を選んだときは、いまいる州ではなく行き先の州だけを囲む
+    groupStates: group?.kind === 'move' ? [] : groupStates,
     orderHint,
     onFarMove: startFarMove,
     onRetreat: retreat,
     map: {
       routePreview,
-      hoverRouteFrom: group && group.kind !== 'move' && groupStates.length === 1 ? groupStates[0] : null,
+      hoverRouteFrom: confirm
+        ? null
+        : group && group.kind !== 'move' && groupStates.length === 1
+          ? groupStates[0]
+          : !group && !offshore && selectedState && selectedDivs.length > 0
+            ? selectedState
+            : null,
+      moveConfirm,
       moves: mapMoves,
       onPickMove,
       pickedMove: group?.kind === 'move' ? (group.key ?? null) : null,

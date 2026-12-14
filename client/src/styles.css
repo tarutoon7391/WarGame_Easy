@@ -4507,3 +4507,115 @@ body {
   cursor: pointer;
   pointer-events: stroke;
 }
+
+/* ---------- 州を押して出す移動の確認 ---------- */
+.map-move-confirm {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 16;
+  min-width: 260px;
+  max-width: min(440px, 80%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(14, 20, 27, 0.95);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.map-move-confirm.hostile {
+  border-color: #ff9f7a;
+}
+.mmc-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.mmc-route {
+  font-size: 13px;
+  color: #ffe6a6;
+}
+.mmc-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.mmc-count b {
+  min-width: 1.6em;
+  text-align: center;
+  font-size: 18px;
+}
+.mmc-of {
+  color: var(--muted, #9aa7b4);
+}
+.mmc-mix {
+  margin-left: 4px;
+  color: var(--muted, #9aa7b4);
+  font-size: 12px;
+}
+.mmc-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mmc-go {
+  flex: 1;
+}
+.game.phone .map-move-confirm {
+  top: 6px;
+  min-width: 0;
+  max-width: 60%;
+  padding: 6px 10px;
+  gap: 4px;
+}
+.game.phone .map-move-confirm .btn {
+  min-height: 36px;
+}
+.game.phone .mmc-title {
+  font-size: 13px;
+}
+.game.phone .mmc-route {
+  font-size: 12px;
+}
+.route-preview.confirm {
+  stroke-dasharray: none;
+  display: inline;
+}
+.moving-tip.mine {
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+.moving-chev {
+  fill: none;
+  stroke: #0c0f13;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.moving-chev + .moving-chev,
+.moving-chev {
+  paint-order: stroke;
+}
+.moving-chev.mine {
+  stroke: var(--accent);
+}
+.moving-shaft {
+  stroke: #0c0f13;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.moving-shaft.mine {
+  stroke: var(--accent);
+}
+.moving-shaft.small {
+  stroke-width: 2.5;
+}
+.moving-chev-fg {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

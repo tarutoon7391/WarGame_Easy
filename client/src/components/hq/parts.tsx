@@ -12,7 +12,7 @@ import { Icon, type IconName } from '../Icon';
 import { NewsFeed } from '../NewsFeed';
 import { FrontRow } from '../panels/MilitaryPanel';
 import { PlayerTag } from '../PlayerTag';
-import type { MapMove, OrderHint, RoutePreview } from '../MapView';
+import type { MapMove, MoveConfirm, OrderHint, RoutePreview } from '../MapView';
 
 export type HqProps = {
   view: GameView;
@@ -49,6 +49,7 @@ export type HqProps = {
     moves: MapMove[];
     onPickMove: (key: string) => void;
     pickedMove: string | null;
+    moveConfirm?: MoveConfirm;
   };
   onCommand: (cmd: Command) => void;
   onSpeed: (s: number) => void;
@@ -213,7 +214,9 @@ export function FrontBar({
   const me_ = view.countries[me];
   const rows = targets.map((t) => ({ t, n: divs.filter((d) => d.front === t).length, war: atWar(view, me, t), attack: me_.offensives.includes(t) }));
   rows.sort((a, b) => Number(b.war) - Number(a.war) || b.n - a.n);
-  const shown = rows.slice(0, max);
+  // スマホは全部の戦線を横にスライドして見る。PCは数を絞って「+N」
+  const shown = phone ? rows : rows.slice(0, max);
+  const scroller = useRef<HTMLDivElement>(null);
   const unassigned = divs.filter((d) => !d.front).length;
   // 引っぱっている最中のカード（どこから・今どこの上か・指の位置）
   const drag = useRef<{ from: string; x: number; y: number; active: boolean; over: string | null } | null>(null);
@@ -248,6 +251,13 @@ export function FrontBar({
     }
     d.over = overAt(d.from, e.clientX, e.clientY);
     setDragState({ from: d.from, over: d.over, x: e.clientX, y: e.clientY });
+    // スマホ：引っぱったまま列の端に寄せると、隠れているカードが出てくるよう列を送る
+    const sc = scroller.current;
+    if (sc) {
+      const r = sc.getBoundingClientRect();
+      if (e.clientX < r.left + 36) sc.scrollLeft -= 14;
+      else if (e.clientX > r.right - 36) sc.scrollLeft += 14;
+    }
   };
   const up = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -272,9 +282,10 @@ export function FrontBar({
     <div className={`hq-frontbar ${phone ? 'ph' : ''} ${dragState ? 'dragging' : ''}`}>
       {!phone && <div className="hq-fb-title">戦線</div>}
       {shown.length === 0 && <span className="hq-front empty muted">接している国がありません</span>}
-      {shown.map((r) => {
-        const c = view.countries[r.t];
-        return (
+      {(() => {
+        const cards = shown.map((r) => {
+          const c = view.countries[r.t];
+          return (
           <button
             key={r.t}
             className={`hq-front ${r.war ? 'war' : ''} ${r.attack ? 'attack' : ''} ${cardCls(r.t)}`}
@@ -287,9 +298,18 @@ export function FrontBar({
             <b className="hq-front-n">{r.n}</b>
             <span className={`hq-front-st ${r.attack ? 'atk' : r.war ? 'def' : ''}`}>{r.attack ? '攻勢' : r.war ? '守り' : '平時'}</span>
           </button>
+          );
+        });
+        // スマホ：横に指を滑らせると列が流れる（上へ引き出すとカードを別の戦線へ移せる）
+        return phone ? (
+          <div className="hq-fb-scroll" ref={scroller}>
+            {cards}
+          </div>
+        ) : (
+          cards
         );
-      })}
-      {rows.length > max && (
+      })()}
+      {!phone && rows.length > max && (
         <button className="hq-front more" onClick={onMore} title="すべての戦線（軍の欄）">
           +{rows.length - max}
         </button>
@@ -429,6 +449,8 @@ type CmdProps = {
 export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
   const { view, me, selectedState, selectedDivs, offshore } = p;
   const orders = useOrders(p, setPop);
+  // 宣戦布告の確かめ中の国（もう一度押すと通告する）
+  const [warAsk, setWarAsk] = useState<CountryId | null>(null);
   const s = selectedState ? view.states[selectedState] : null;
   const newsOpen = pop?.kind === 'news';
   const toggleNews = () => setPop(newsOpen ? null : { kind: 'news' });
@@ -462,7 +484,8 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
   // 撤退先（自国の師団がいる、味方の州のときだけ）と、負けそうか
   const retreatTo = has && isFriendly(view, me, s.owner) ? retreatTarget(view, orders.adjacency, me, s.id) : null;
   const losing = losingAt(view, me, s.id);
-  const acts: { key: string; label: string; title: string; on: () => void; disabled?: boolean; primary?: boolean; danger?: boolean; alert?: boolean }[] = [
+  type Act = { key: string; label: string; title: string; on: () => void; disabled?: boolean; primary?: boolean; danger?: boolean; alert?: boolean; toggled?: boolean };
+  const acts: Act[] = [
     { key: 'move', label: '移動', title: '選んだ師団の行き先を、次に押した州にする（遠くても道を探します）', on: p.onFarMove, disabled: !has, primary: true },
     { key: 'box', label: '範囲', title: '地図を引っぱって四角で囲むと、中の自国の師団をまとめて選びます', on: onBox },
     { key: 'line', label: 'ライン', title: '国境をなぞって、その近くだけに選んだ師団を割り当てる', on: () => orders.run('line'), disabled: !has },
@@ -479,7 +502,80 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       alert: has && !!retreatTo && losing,
     },
   ];
-  const shown = narrow ? acts.slice(0, 1) : phone ? acts.filter((a) => a.key !== 'attack' && a.key !== 'rally' && (a.key !== 'box' || !has)) : acts;
+  // ほかの国（味方でない）の州を押したとき：その国への宣戦布告・割り当て・攻勢のオンオフをここで出す
+  const other = s.owner;
+  const foreign = !offshore && mine.length === 0 && other !== me && !isFriendly(view, me, other);
+  const cActs: Act[] = [];
+  let cTag: { text: string; cls: string } | null = null;
+  if (foreign) {
+    const oc = view.countries[other];
+    const war = atWar(view, me, other);
+    const decl = view.declarations.find((d) => (d.from === me && d.to === other) || (d.from === other && d.to === me));
+    // 割り当て・攻勢は戦線バーと同じく、国境（海の道を含む）が接している国だけ
+    const touch = orders.touching.has(other);
+    const assigned = divisionsOf(view, me).filter((d) => d.front === other);
+    const on = view.countries[me].offensives.includes(other);
+    const dead = !!oc.capitulated || !!view.countries[me].capitulated;
+    cTag = war ? { text: '戦争中', cls: 'danger' } : decl ? { text: `開戦まで${decl.daysLeft}日`, cls: 'warn' } : { text: '平時', cls: '' };
+    if (!war && !decl && !dead) {
+      if (warAsk === other) {
+        cActs.push({
+          key: 'war-yes',
+          label: '本当に宣戦する',
+          title: `${oc.name}に宣戦を通告する`,
+          on: () => {
+            p.onCommand({ type: 'declareWar', countryId: me, targetCountryId: other });
+            setWarAsk(null);
+            p.pushToast(`${oc.name}に宣戦を通告しました`, 'info');
+          },
+          danger: true,
+          alert: true,
+        });
+        cActs.push({ key: 'war-no', label: 'やめる', title: '宣戦布告をやめる', on: () => setWarAsk(null) });
+      } else {
+        cActs.push({ key: 'war', label: '宣戦布告', title: `${oc.name}に宣戦布告する（押したあと、もう一度確かめます）`, on: () => setWarAsk(other), danger: true });
+      }
+    }
+    cActs.push({
+      key: 'c-assign',
+      label: phone ? '割当' : '割り当て…',
+      title: touch ? `数を選んで、${oc.name}の国境へ師団を割り当てる` : `${oc.name}とは国境（海の道を含む）が接していないので割り当てられません`,
+      on: () => setPop({ kind: 'amount', mode: { kind: 'assign', target: other } }),
+      disabled: !touch || dead,
+    });
+    cActs.push({
+      key: 'c-attack',
+      label: `攻勢 ${on ? 'ON' : 'OFF'}`,
+      title: on
+        ? `${oc.name}への攻勢をやめる`
+        : !touch
+          ? `${oc.name}とは国境が接していないので攻勢をかけられません`
+          : assigned.length === 0
+            ? `先に${oc.name}の国境へ師団を割り当ててください`
+            : war
+              ? '使う師団の数を選んで、自動で攻め込ませる'
+              : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む',
+      on: () => {
+        if (on) {
+          p.onCommand({ type: 'setOffensive', countryId: me, targetCountryId: other, on: false });
+          p.pushToast(`${oc.name}への攻勢をやめました`, 'info');
+        } else setPop({ kind: 'amount', mode: { kind: 'offensive', target: other } });
+      },
+      disabled: dead || (!on && (!touch || assigned.length === 0)),
+      toggled: on,
+    });
+  }
+  const shown = foreign
+    ? narrow
+      ? cActs.slice(0, 1)
+      : phone
+        ? cActs
+        : [...acts.filter((a) => a.key === 'box'), ...cActs]
+    : narrow
+      ? acts.slice(0, 1)
+      : phone
+        ? acts.filter((a) => a.key !== 'attack' && a.key !== 'rally' && (a.key !== 'box' || !has))
+        : acts;
   return (
     <div className={`hq-cmdbar ${phone ? 'ph' : ''}`}>
       <div className="hq-cmd-sel">
@@ -489,6 +585,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
           {s.name}
         </b>
         <PlayerTag countryId={s.owner} humanOnly />
+        {cTag && <span className={`tag ${cTag.cls}`}>{cTag.text}</span>}
         {offshore && mine.length > 0 && <span className="hq-accent">{view.states[offshore]?.name}の沖</span>}
         {!phone && mine.length === 0 && (
           <span className="muted">
@@ -508,7 +605,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       ) : (
         <div className="hq-cmd-acts">
           {shown.map((a) => (
-            <button key={a.key} className={`hq-act ${a.primary ? 'primary' : ''} ${a.danger ? 'danger' : ''} ${a.alert ? 'alert' : ''}`} onClick={a.on} disabled={a.disabled} title={a.title}>
+            <button key={a.key} className={`hq-act ${a.primary ? 'primary' : ''} ${a.danger ? 'danger' : ''} ${a.alert ? 'alert' : ''} ${a.toggled ? 'on' : ''}`} onClick={a.on} disabled={a.disabled} title={a.title}>
               {a.label}
             </button>
           ))}

@@ -65,11 +65,29 @@ type Props = {
   onPickMove?: (key: string) => void;
   /** 選んでいる移動中の師団のまとまり */
   pickedMove?: string | null;
+  /** 州を押して出した移動の確認 */
+  moveConfirm?: MoveConfirm;
 };
 
 export type OrderHint = { text: string; onCancel: () => void; actions?: { label: string; on: () => void; danger?: boolean; title?: string }[] };
 export type RoutePreview = { path: string[]; label: string; hostile: boolean };
 export type MapMove = { key: string; route: string[]; count: number; progress: number; title: string };
+/** 州を押して出す移動の確認（日数と師団数を見せて、送るかどうか決めてもらう） */
+export type MoveConfirm = {
+  title: string;
+  route: string;
+  mix: string;
+  n: number;
+  max: number;
+  path: string[];
+  to: string;
+  hostile: boolean;
+  ok: boolean;
+  onN: (n: number) => void;
+  onGo: () => void;
+  onCancel: () => void;
+  onSelect?: () => void;
+};
 
 /** 右ボタンをこの時間押し続ける（または押したまま動かす）と、範囲選択になる。短く押して離せば今までどおり行き先へ送る */
 const RIGHT_HOLD_MS = 300;
@@ -362,6 +380,32 @@ function UnitMark({ kind, n, color, textColor, mine }: { kind: 'inf' | 'tank'; n
   );
 }
 
+/** 移動中の印の向きの矢印（a：前の縁に三角、b：前に離して二重の山形、c：印を貫く矢、d：印の上に小さな矢）。いまはbを使う */
+const ARROW_STYLE: string = 'b';
+function heads(style: string, heading: number, ext: number, color: string, mine: boolean, up = ext) {
+  const cls = `moving-tip ${mine ? 'mine' : ''}`;
+  if (style === 'b')
+    return (
+      <g transform={`rotate(${heading})`}>
+        {[ext + 4, ext + 10].map((x) => (
+          <g key={x}>
+            <path d={`M${x},-6 l6,6 l-6,6`} className={`moving-chev ${mine ? 'mine' : ''}`} />
+            <path d={`M${x},-6 l6,6 l-6,6`} stroke={color} className="moving-chev-fg" />
+          </g>
+        ))}
+      </g>
+    );
+  if (style === 'c') return <path transform={`rotate(${heading})`} d={`M${ext + 3},-6 l10,6 l-10,6z`} fill={color} className={cls} />;
+  if (style === 'd')
+    return (
+      <g transform={`translate(0,${-up - 9}) rotate(${heading})`}>
+        <line x1={-7} y1={0} x2={3} y2={0} className={`moving-shaft small ${mine ? 'mine' : ''}`} />
+        <path d="M2,-5 l8,5 l-8,5z" fill={color} className={cls} />
+      </g>
+    );
+  return <path transform={`rotate(${heading})`} d={`M${ext + 1},-6 l9,6 l-9,6z`} fill={color} className={cls} />;
+}
+
 /** 州の印（都市）・名前・師団数。中身が変わった州だけ描き直す */
 const CityMark = memo(function CityMark(p: CityProps) {
   const g = GEO.states[p.id];
@@ -499,6 +543,7 @@ export function MapView({
   moves,
   onPickMove,
   pickedMove,
+  moveConfirm,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -1290,6 +1335,18 @@ export function MapView({
           })}
         </g>
 
+        {/* 確認中の移動の道すじ */}
+        {moveConfirm &&
+          moveConfirm.path.length > 1 &&
+          wrapShifts(routePoints(moveConfirm.path)).map((dx) => (
+            <polyline
+              key={`mc@${dx}`}
+              points={polyPoints(routePoints(moveConfirm.path))}
+              transform={shift(dx)}
+              className={`route-preview confirm ${moveConfirm.hostile ? 'hostile' : ''}`}
+              markerEnd="url(#arrow)"
+            />
+          ))}
         {/* 自国の師団が向かっている行き先（遠くまで命令したとき）：通る道すじの矢印と、押すと止めたり行き先を変えたりできる印 */}
         {moves && (
           <g className="my-moves">
@@ -1474,6 +1531,9 @@ export function MapView({
             const [px, py] = pointAlong(pts, at);
             const [qx, qy] = pointAlong(pts, Math.min(1, at + 0.05));
             const heading = (Math.atan2(qy - py, qx - px) * 180) / Math.PI;
+            // 向きの方向に見た印の端までの長さ（横に2つ並ぶときは横に長い）
+            const rad = (heading * Math.PI) / 180;
+            const ext = Math.abs(Math.cos(rad)) * (total / 2) + Math.abs(Math.sin(rad)) * Math.max(...halves);
             const legKey = `leg:${a.from}>${a.to}`;
             const picked = mine && !!pickedMove && (pickedMove === legKey || pickedMove.startsWith(`${a.from}>${a.to}>`));
             let bx = -total / 2;
@@ -1490,6 +1550,11 @@ export function MapView({
               >
                 <title>{tip}</title>
                 <g className="ms">
+                  {ARROW_STYLE === 'c' && (
+                    <g transform={`rotate(${heading})`}>
+                      <line x1={-ext - 9} y1={0} x2={ext + 6} y2={0} className={`moving-shaft ${mine ? 'mine' : ''}`} />
+                    </g>
+                  )}
                   {click && <circle r={total / 2 + 3} className="moving-hit" />}
                   {marks.map((m, i) => {
                     const cx = bx + halves[i];
@@ -1500,8 +1565,7 @@ export function MapView({
                       </g>
                     );
                   })}
-                  {/* 進む向きを示す小さな三角 */}
-                  <path transform={`rotate(${heading})`} d={`M${total / 2 + 2},-4 l6,4 l-6,4z`} fill={c.color} className="moving-tip" />
+                  {heads(ARROW_STYLE, heading, ext, c.color, mine, Math.max(...halves))}
                 </g>
               </g>
             ));
@@ -1558,7 +1622,37 @@ export function MapView({
           </button>
         )}
       </div>
-      {orderHint && !lineMode && (
+      {moveConfirm && !lineMode && (
+        <div className={`map-move-confirm ${moveConfirm.hostile ? 'hostile' : ''}`} role="dialog" aria-label="移動の確認">
+          <div className="mmc-title">{moveConfirm.title}</div>
+          <div className="mmc-route">{moveConfirm.route}</div>
+          <div className="mmc-count">
+            <button className="btn sm" onClick={() => moveConfirm.onN(moveConfirm.n - 1)} disabled={moveConfirm.n <= 1} aria-label="1師団へらす">
+              −
+            </button>
+            <b>{moveConfirm.n}</b>
+            <span className="mmc-of">/{moveConfirm.max}師団</span>
+            <button className="btn sm" onClick={() => moveConfirm.onN(moveConfirm.n + 1)} disabled={moveConfirm.n >= moveConfirm.max} aria-label="1師団ふやす">
+              ＋
+            </button>
+            {moveConfirm.mix && <span className="mmc-mix">{moveConfirm.mix}</span>}
+          </div>
+          <div className="mmc-actions">
+            <button className="btn primary mmc-go" onClick={moveConfirm.onGo} disabled={!moveConfirm.ok}>
+              {moveConfirm.hostile ? '進軍する' : '移動する'}
+            </button>
+            {moveConfirm.onSelect && (
+              <button className="btn sm" onClick={moveConfirm.onSelect} title="送らずに、押した州を選び直す">
+                この州を選ぶ
+              </button>
+            )}
+            <button className="btn sm" onClick={moveConfirm.onCancel}>
+              やめる
+            </button>
+          </div>
+        </div>
+      )}
+      {orderHint && !lineMode && !moveConfirm && (
         <div className="map-order-hint" role="status">
           <span>{orderHint.text}</span>
           {orderHint.actions?.map((a) => (

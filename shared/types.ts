@@ -50,8 +50,8 @@ export type Command =
   /** 自分が同盟（陣営）から抜ける。抜けたあとは元の同盟国にも宣戦できる */
   | { type: 'leaveAlliance'; countryId: CountryId }
   | { type: 'cancelLeaveAlliance'; countryId: CountryId }
-  // divisionIds：集結させる師団。省くと全師団
-  | { type: 'rallyCapital'; countryId: CountryId; divisionIds?: string[] }
+  // divisionIds：集結させる師団。省くと全師団。toStateId：集結させる自国の州。省くと首都
+  | { type: 'rallyCapital'; countryId: CountryId; divisionIds?: string[]; toStateId?: string }
   | { type: 'cancelRally'; countryId: CountryId }
   | { type: 'setAutoBuild'; countryId: CountryId; factories?: boolean; divisions?: boolean }
   /** 同盟国が始めた戦争に加わるか（人間の同盟国だけに届く「参加しますか？」への答え） */

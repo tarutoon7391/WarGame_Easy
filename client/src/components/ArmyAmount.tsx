@@ -7,7 +7,7 @@ import { useLineDraw } from '../lib/lineDraw';
 import { DivCount } from './DivCount';
 import { Chip } from './ui';
 
-export type AmountMode = { kind: 'assign'; target: CountryId } | { kind: 'offensive'; target: CountryId } | { kind: 'rally' };
+export type AmountMode = { kind: 'assign'; target: CountryId } | { kind: 'offensive'; target: CountryId } | { kind: 'rally'; to?: string };
 
 type Props = {
   view: GameView;
@@ -31,6 +31,7 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
   let candidates: Division[];
   if (mode.kind === 'assign') candidates = divs.filter((d) => !d.front);
   else if (mode.kind === 'offensive') candidates = divs.filter((d) => d.front === mode.target);
+  else if (mode.to) candidates = divs.filter((d) => d.stateId !== mode.to || d.afloat);
   else candidates = divs.filter((d) => d.stateId !== capital || d.front);
   // 首都にいない師団を先に選ぶ（首都が空にならないように）
   const rank = mode.kind === 'assign' ? (d: Division) => (d.stateId === capital ? 1 : 0) : undefined;
@@ -80,6 +81,7 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
   const live = selected.filter((id) => candidates.some((d) => d.id === id));
 
   const capitalName = view.states[view.countries[me].capital]?.name ?? '';
+  const rallyTo = mode.kind === 'rally' && mode.to ? mode.to : null;
   const title =
     mode.kind === 'assign' ? (
       <>
@@ -92,13 +94,13 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
         <span>への攻勢に使う</span>
       </>
     ) : (
-      <span>首都{capitalName}に集結させる</span>
+      <span>{rallyTo ? `${view.states[rallyTo]?.name ?? ''}に集結させる` : `首都${capitalName}に集結させる`}</span>
     );
 
   const confirm = () => {
     if (mode.kind === 'assign') onCommand({ type: 'assignFront', countryId: me, divisionIds: live, targetCountryId: mode.target, line: line ?? undefined });
     else if (mode.kind === 'offensive') onCommand({ type: 'setOffensive', countryId: me, targetCountryId: mode.target, on: true, attackerIds: live });
-    else onCommand({ type: 'rallyCapital', countryId: me, divisionIds: live });
+    else onCommand({ type: 'rallyCapital', countryId: me, divisionIds: live, toStateId: rallyTo ?? undefined });
     onClose();
   };
 
@@ -106,7 +108,7 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
     mode.kind === 'offensive'
       ? '選ばなかった師団は国境の守りに残ります。'
       : mode.kind === 'rally'
-        ? '元気な師団から選びます。集結を解除すると元の国境・州へ戻ります。'
+        ? `${rallyTo ? 'この州にいない師団の中から、' : ''}元気な師団から選びます。集結を解除すると元の国境・州へ戻ります。`
         : '割り当てていない師団から、首都にいない元気な師団を先に選びます。ラインを引くと、国境のうちその近くだけに置きます（引かなければ国境全体）。';
 
   return (

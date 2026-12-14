@@ -468,7 +468,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
               範囲
             </button>
             {!phone && (
-              <button className={`hq-act ${pop?.kind === 'amount' && pop.mode.kind === 'rally' ? 'on' : ''}`} onClick={() => setPop({ kind: 'amount', mode: { kind: 'rally' } })} title="自国の師団を首都へ向かわせる（数を選べる）">
+              <button className={`hq-act ${pop?.kind === 'amount' && pop.mode.kind === 'rally' && !pop.mode.to ? 'on' : ''}`} onClick={() => setPop({ kind: 'amount', mode: { kind: 'rally' } })} title="自国の師団を首都へ向かわせる（数を選べる）">
                 首都に集結…
               </button>
             )}
@@ -492,6 +492,19 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
     { key: 'assign', label: '割当', title: '選んだ師団を、この州が接している国境に割り当てる', on: () => orders.run('assign'), disabled: !has },
     { key: 'attack', label: '攻勢', title: 'この州が接している国境に攻勢をかける（使う師団の数を選ぶ）', on: () => orders.run('offensive') },
     { key: 'rally', label: '集結', title: '選んだ師団を首都へ向かわせる', on: orders.rally, disabled: !has },
+  ];
+  // 自国の州を押したとき：ほかの州にいる自国の師団を、この州に集める（数を選ぶ）
+  if (!offshore && s.owner === me) {
+    const gatherOn = pop?.kind === 'amount' && pop.mode.kind === 'rally' && pop.mode.to === s.id;
+    acts.splice(acts.findIndex((a) => a.key === 'rally'), 0, {
+      key: 'gather',
+      label: phone ? 'ここに集結' : 'ここに集結…',
+      title: `ほかの州にいる自国の師団を、数を選んで${s.name}に集める（集結を解除すると元の国境・州へ戻ります）`,
+      on: () => setPop(gatherOn ? null : { kind: 'amount', mode: { kind: 'rally', to: s.id } }),
+      toggled: gatherOn,
+    });
+  }
+  acts.push(
     {
       key: 'retreat',
       label: '撤退',
@@ -501,7 +514,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       danger: true,
       alert: has && !!retreatTo && losing,
     },
-  ];
+  );
   // ほかの国（味方でない）の州を押したとき：その国への宣戦布告・割り当て・攻勢のオンオフをここで出す
   const other = s.owner;
   const foreign = !offshore && mine.length === 0 && other !== me && !isFriendly(view, me, other);
@@ -656,7 +669,7 @@ export function PopPanel({ p, pop, setPop, phone }: { p: HqProps; pop: Pop; setP
     return () => window.removeEventListener('keydown', onKey);
   });
   const title =
-    pop.kind === 'news' ? 'ニュース' : pop.kind === 'pick' ? ACTION_LABEL[pop.action] : pop.kind === 'front' ? '戦線' : pop.kind === 'transfer' ? '戦線から戦線へ移す' : pop.mode.kind === 'rally' ? '首都に集結' : pop.mode.kind === 'offensive' ? '攻勢' : '割り当て';
+    pop.kind === 'news' ? 'ニュース' : pop.kind === 'pick' ? ACTION_LABEL[pop.action] : pop.kind === 'front' ? '戦線' : pop.kind === 'transfer' ? '戦線から戦線へ移す' : pop.mode.kind === 'rally' ? (pop.mode.to ? `${p.view.states[pop.mode.to]?.name ?? ''}に集結` : '首都に集結') : pop.mode.kind === 'offensive' ? '攻勢' : '割り当て';
   return (
     // ラインをなぞっている間は隠す（中身は残して、なぞった結果を受け取る）
     <section className={`hq-pop k-${pop.kind} ${phone ? 'ph' : ''} ${lineDraw.active ? 'drawing' : ''}`} aria-label={title}>

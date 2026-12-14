@@ -117,7 +117,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
     case 'cancelLeaveAlliance':
       return cancelLeaveAlliance(state, cmd.countryId);
     case 'rallyCapital':
-      return applyRally(state, cmd.countryId, cmd.divisionIds);
+      return applyRally(state, cmd.countryId, cmd.divisionIds, cmd.toStateId);
     case 'cancelRally':
       return applyCancelRally(state, cmd.countryId);
     case 'setAutoBuild': {
@@ -209,14 +209,27 @@ function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): s
   return moved > 0 ? null : 'その州へ行ける道がありません';
 }
 
-/** 首都に集結：自国の師団をすべて首都へ向かわせる。前にいた場所（国境の割り当て・州）を覚えておく */
-function applyRally(state: GameState, countryId: CountryId, divisionIds?: string[]): string | null {
-  const capital = state.countries[countryId].capital;
-  if (!capital || state.states[capital]?.owner !== countryId) return '首都がありません';
-  const divs = divisionIds ? ownDivisions(state, countryId, divisionIds) : Object.values(state.divisions).filter((d) => d.owner === countryId);
+/**
+ * 集結：自国の師団を首都（toStateId があればその自国の州）へ向かわせる。前にいた場所（国境の割り当て・州）を覚えておく。
+ * もうその州にいる師団は動かさない
+ */
+function applyRally(state: GameState, countryId: CountryId, divisionIds?: string[], toStateId?: string): string | null {
+  let to: string;
+  if (toStateId !== undefined) {
+    if (typeof toStateId !== 'string' || !state.states[toStateId]) return '州が正しくありません';
+    if (state.states[toStateId].owner !== countryId) return '自国の州にしか集結できません';
+    to = toStateId;
+  } else {
+    const capital = state.countries[countryId].capital;
+    if (!capital || state.states[capital]?.owner !== countryId) return '首都がありません';
+    to = capital;
+  }
+  const divs = (divisionIds ? ownDivisions(state, countryId, divisionIds) : Object.values(state.divisions).filter((d) => d.owner === countryId)).filter(
+    (d) => toStateId === undefined || d.stateId !== to || d.afloat,
+  );
   if (divs.length === 0) return '師団がいません';
   const before = new Map(divs.map((d) => [d.id, d.rallyFrom ?? { front: d.front, stateId: d.stateId }]));
-  const reason = applyMove(state, { type: 'move', countryId, divisionIds: divs.map((d) => d.id), toStateId: capital });
+  const reason = applyMove(state, { type: 'move', countryId, divisionIds: divs.map((d) => d.id), toStateId: to });
   for (const d of divs) if (state.divisions[d.id]) d.rallyFrom = before.get(d.id)!;
   return reason;
 }

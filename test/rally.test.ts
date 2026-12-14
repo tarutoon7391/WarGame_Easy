@@ -53,3 +53,26 @@ test('集結中に手動で動かした師団は、解除しても戻らない',
   assert.equal(state.divisions[a].rallyFrom, null);
   assert.ok(applyCommand(state, newContext(), { type: 'cancelRally', countryId: 'GER' }));
 });
+
+test('自国の州に集結：選んだ師団がその州へ向かい、もういる師団は動かさない。他国の州には集結できない', () => {
+  const state = quietState();
+  clearDivisions(state);
+  const cap = state.countries.GER.capital;
+  const home = farGermanState(state);
+  const [a] = spawn(state, 'GER', 'infantry', cap);
+  const [b] = spawn(state, 'GER', 'infantry', home);
+  state.divisions[a].front = 'FRA';
+
+  assert.equal(applyCommand(state, newContext(), { type: 'rallyCapital', countryId: 'GER', divisionIds: [a, b], toStateId: home }), null);
+  assert.deepEqual(state.divisions[a].rallyFrom, { front: 'FRA', stateId: cap });
+  assert.equal(state.divisions[b].rallyFrom, null, 'もうその州にいる師団は集結の対象にしない');
+  advance(state, 60);
+  assert.equal(state.divisions[a].stateId, home, 'その州に着く');
+
+  assert.equal(applyCommand(state, newContext(), { type: 'cancelRally', countryId: 'GER' }), null);
+  assert.equal(state.divisions[a].front, 'FRA', '解除すると元の国境の割り当てに戻る');
+
+  const fra = Object.values(state.states).find((x) => x.owner === 'FRA')!.id;
+  assert.ok(applyCommand(state, newContext(), { type: 'rallyCapital', countryId: 'GER', divisionIds: [a], toStateId: fra }), '他国の州は断る');
+  assert.ok(applyCommand(state, newContext(), { type: 'rallyCapital', countryId: 'GER', toStateId: 'nowhere' }), '無い州は断る');
+});

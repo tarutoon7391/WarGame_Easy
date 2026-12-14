@@ -52,10 +52,27 @@ type Props = {
   /** まとめて選んだ師団のいる州（範囲選択・遠くへの移動の行き先待ち）。枠で示す */
   groupStates?: string[];
   /** 地図の上に出す「行き先の州を押してください」の帯 */
-  orderHint?: { text: string; onCancel: () => void };
+  orderHint?: OrderHint;
   /** 外のボタンから範囲選択を始める合図（数が増えるたびに範囲選択に切り替える） */
   boxRequest?: number;
+  /** 州 from から州 to へ送ったときの道と日数（引っぱっている最中に地図に出す） */
+  routePreview?: (from: string, to: string) => RoutePreview | null;
+  /** まとめて選んだ師団が1つの州にいるとき、その州。マウスを乗せた州までの道を出す（PC） */
+  hoverRouteFrom?: string | null;
+  /** 自国の、行き先を命令されて動いている師団（道すじの矢印と、押せる印を出す） */
+  moves?: MapMove[];
+  /** 移動中の師団の印を押した */
+  onPickMove?: (key: string) => void;
+  /** 選んでいる移動中の師団のまとまり */
+  pickedMove?: string | null;
 };
+
+export type OrderHint = { text: string; onCancel: () => void; actions?: { label: string; on: () => void; danger?: boolean; title?: string }[] };
+export type RoutePreview = { path: string[]; label: string; hostile: boolean };
+export type MapMove = { key: string; route: string[]; count: number; progress: number; title: string };
+
+/** 右ボタンをこの時間押し続ける（または押したまま動かす）と、範囲選択になる。短く押して離せば今までどおり行き先へ送る */
+const RIGHT_HOLD_MS = 300;
 
 type ViewBox = { x: number; y: number; w: number };
 
@@ -384,6 +401,25 @@ const CityMark = memo(function CityMark(p: CityProps) {
   );
 });
 
+/**
+ * 州の並び（道すじ）を折れ線の点にする。海上ルートは実際の航路の形をつなぐ。
+ * 東西のつなぎ目をまたぐ区間は、前の点に近いほうの1枚へずらしてつなげる（nearX があれば最初の州もそちらへ寄せる）
+ */
+function routePoints(route: string[], nearX?: number): number[][] {
+  const out: number[][] = [];
+  if (route.length === 0) return out;
+  const x0 = GEO.states[route[0]].x;
+  const off = nearX !== undefined && Math.abs(nearX - x0) > W / 2 ? (nearX > x0 ? W : -W) : 0;
+  out.push([x0 + off, GEO.states[route[0]].y]);
+  for (let i = 0; i + 1 < route.length; i++) {
+    const seg = lineOf(route[i], route[i + 1]);
+    const ref = out[out.length - 1][0];
+    const dx = Math.round((ref - seg[0][0]) / W) * W;
+    for (let j = 1; j < seg.length; j++) out.push([seg[j][0] + dx, seg[j][1]]);
+  }
+  return out;
+}
+
 function lineOf(a: string, b: string): number[][] {
   return (
     routeFor(a, b) ?? [
@@ -443,6 +479,11 @@ export function MapView({
   groupStates,
   orderHint,
   boxRequest,
+  routePreview,
+  hoverRouteFrom,
+  moves,
+  onPickMove,
+  pickedMove,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -542,12 +583,68 @@ export function MapView({
       el.removeAttribute('display');
     }
   };
+  // 道すじと日数の表示（引っぱっている最中・まとめて選んだ師団の行き先を選んでいる最中）
+  const routeRef = useRef<SVGPolylineElement>(null);
+  const routeTipRef = useRef<HTMLDivElement>(null);
+  const routeKey = useRef('');
+  const routeShown = useRef(false);
+  const hideRoute = () => {
+    routeKey.current = '';
+    routeShown.current = false;
+    routeRef.current?.setAttribute('display', 'none');
+    if (routeTipRef.current) routeTipRef.current.style.display = 'none';
+  };
+  /** from から to までの道を地図に引き、日数を指の近くに出す（行き先が変わったときだけ道を探し直す） */
+  const showRoute = (from: string, to: string | null, clientX: number, clientY: number, nearX?: number) => {
+    const el = routeRef.current;
+    const tip = routeTipRef.current;
+    if (!el || !tip) return;
+    const key = to ? `${from}>${to}` : '';
+    if (key !== routeKey.current) {
+      routeKey.current = key;
+      const plan = to && routePreview ? routePreview(from, to) : null;
+      routeShown.current = !!plan && plan.path.length > 0;
+      if (plan && routeShown.current) {
+        el.setAttribute('points', polyPoints(routePoints([from, ...plan.path], nearX)));
+        el.classList.toggle('hostile', plan.hostile);
+        el.removeAttribute('display');
+        tip.textContent = plan.label;
+        tip.classList.toggle('hostile', plan.hostile);
+        tip.style.display = 'block';
+      } else {
+        el.setAttribute('display', 'none');
+        tip.style.display = to ? 'block' : 'none';
+        tip.textContent = to ? '道がありません' : '';
+        tip.classList.add('hostile');
+        routeShown.current = !!to;
+      }
+    }
+    if (routeShown.current) {
+      const r = wrapRef.current?.getBoundingClientRect();
+      if (r) {
+        // 指で隠れないように、少し上（マウスなら右下）にずらす。地図の外にははみ出さない
+        const tw = tip.offsetWidth || 150;
+        const px = clientX - r.left + (lastPointerTouch.current ? -tw / 2 : 16);
+        const x = Math.max(4, Math.min(r.width - tw - 4, px));
+        const y = Math.max(4, clientY - r.top + (lastPointerTouch.current ? -54 : 16));
+        tip.style.transform = `translate(${x}px, ${y}px)`;
+      }
+    }
+  };
+  const lastPointerTouch = useRef(false);
+  useEffect(() => {
+    if (!hoverRouteFrom && !order.current) hideRoute();
+  }, [hoverRouteFrom]);
   const endOrder = () => {
     order.current = null;
     document.documentElement.classList.remove('order-drag');
     arrowRef.current?.setAttribute('display', 'none');
     overRef.current?.setAttribute('display', 'none');
+    hideRoute();
   };
+  // 右ボタンの長押し（または押したまま動かす）で範囲選択。短く押して離したら、行き先へ送る（onStateContext）
+  const rdown = useRef<{ x: number; y: number; state: string | null; box: boolean; timer: number } | null>(null);
+  const rightAt = useRef(-1e9);
   // 指やマウスで動かしている間の表示範囲。動かすたびに画面全体を描き直すとスマホでは重いので、
   // 動かしている間は SVG の viewBox だけを直接書き換え、指を離したときに state に入れる
   const live = useRef<ViewBox | null>(null);
@@ -671,7 +768,36 @@ export function MapView({
   // 「地図から出た」（pointerleave）ではドラッグを終わらせない。iOS の Safari は、指を動かし始めて
   // 地図全体で指を受け取るように切り替えた瞬間にこの合図を出すので、ドラッグがすぐ止まってしまう。
   // 指を離した・取り消された（pointerup / pointercancel）ときだけ終わらせる
+  /** 右ボタンの押し始めから範囲選択に切り替える（押したところが四角の角になる） */
+  const startRightBox = () => {
+    const r = rdown.current;
+    if (!r || r.box) return;
+    r.box = true;
+    window.clearTimeout(r.timer);
+    const p = toSvg(r.x, r.y);
+    box.current = { x: p.x, y: p.y };
+    drag.current = { x: r.x, y: r.y, vb: live.current ?? vb, moved: false };
+    wrapRef.current?.classList.add('rbox');
+    const el = boxRef.current;
+    if (el) {
+      el.setAttribute('x', String(p.x));
+      el.setAttribute('y', String(p.y));
+      el.setAttribute('width', '0');
+      el.setAttribute('height', '0');
+      el.removeAttribute('display');
+    }
+  };
   const onPointerDown = (e: React.PointerEvent) => {
+    lastPointerTouch.current = e.pointerType !== 'mouse';
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      rightAt.current = performance.now();
+      if (drag.current || lineMode) return;
+      const st = stateFrom(e.target as Element, e.clientX, e.clientY);
+      if (rdown.current) window.clearTimeout(rdown.current.timer);
+      rdown.current = { x: e.clientX, y: e.clientY, state: st, box: false, timer: 0 };
+      if (onBoxSelect) rdown.current.timer = window.setTimeout(startRightBox, RIGHT_HOLD_MS);
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // 最初の指なら前の記録を消す（離した合図を取りこぼしても、指1本をピンチと間違えないように）
     if (e.isPrimary) pointers.current.clear();
@@ -723,11 +849,15 @@ export function MapView({
       pinch.current = dist;
       return;
     }
+    const r = rdown.current;
+    if (r && !r.box && onBoxSelect && Math.hypot(e.clientX - r.x, e.clientY - r.y) >= 5) startRightBox();
     const d = drag.current;
     if (!d) {
       if (e.pointerType === 'mouse') {
         const id = stateFrom(e.target as Element, e.clientX, e.clientY);
         if (id !== hover) setHover(id);
+        if (hoverRouteFrom) showRoute(hoverRouteFrom, id && id !== hoverRouteFrom ? id : null, e.clientX, e.clientY, toSvg(e.clientX, e.clientY).x);
+        else if (routeKey.current) hideRoute();
       }
       return;
     }
@@ -783,6 +913,7 @@ export function MapView({
       const p = toSvg(e.clientX, e.clientY);
       const over = stateUnder(e.clientX, e.clientY);
       o.over = over && over !== o.from ? over : null;
+      showRoute(o.from, o.over, e.clientX, e.clientY, p.x);
       // つなぎ目をまたいで引っぱったときは、出発の州も近いほうの1枚から引く
       const fx = Math.abs(p.x - from.x) > W / 2 ? from.x + (p.x > from.x ? W : -W) : from.x;
       const arrow = arrowRef.current;
@@ -812,6 +943,18 @@ export function MapView({
     showLive(clampVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale }, aspect));
   };
   const onPointerUp = (e: React.PointerEvent) => {
+    const r = rdown.current;
+    if (r) {
+      rdown.current = null;
+      window.clearTimeout(r.timer);
+      wrapRef.current?.classList.remove('rbox');
+      if (!r.box) {
+        // 右ボタンを短く押して離した：今までどおり、その州へ送る
+        if (e.type === 'pointerup' && r.state) onStateContext?.(r.state);
+        return;
+      }
+      // 長押しの範囲選択は、下の「範囲選択の終わり」でまとめて片づける
+    }
     pointers.current.delete(e.pointerId);
     if (pinch.current !== null) {
       // ピンチの終わり：残った指でそのままドラッグや州の選択にならないようにする
@@ -878,8 +1021,11 @@ export function MapView({
     else onBackgroundClick();
   };
   const onContextMenu = (e: React.MouseEvent) => {
-    if (!onStateContext) return;
+    if (!onStateContext && !onBoxSelect) return;
     e.preventDefault();
+    // 右ボタンの押し離しは onPointerUp で受けている（Mac・Linux は押した瞬間、Windows は離したときにこの合図が来る）
+    if (performance.now() - rightAt.current < 2000) return;
+    if (!onStateContext) return;
     const id = stateFrom(e.target as Element, e.clientX, e.clientY);
     if (id) onStateContext(id);
   };
@@ -1069,7 +1215,10 @@ export function MapView({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onPointerLeave={() => hover && setHover(null)}
+        onPointerLeave={() => {
+          if (hover) setHover(null);
+          if (!order.current && routeKey.current) hideRoute();
+        }}
       >
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
@@ -1123,9 +1272,47 @@ export function MapView({
           })}
         </g>
 
-        {/* 自国の師団が向かっている行き先（遠くまで命令したとき） */}
+        {/* 自国の師団が向かっている行き先（遠くまで命令したとき）：通る道すじの矢印と、押すと止めたり行き先を変えたりできる印 */}
+        {moves && (
+          <g className="my-moves">
+            {moves.map((mv) => {
+              const pts = routePoints(mv.route);
+              if (pts.length < 2) return null;
+              const first = routePoints(mv.route.slice(0, 2));
+              // 出発の州の点に重ならないよう、1区間目のなかほどより先に置く
+              const [bx, by] = pointAlong(first, Math.min(0.85, Math.max(0.5, mv.progress)));
+              const end = pts[pts.length - 1];
+              const picked = pickedMove === mv.key;
+              const label = String(mv.count);
+              const w = 12 + label.length * 7.5;
+              return wrapShifts(pts).map((dx) => (
+                <g key={`mv-${mv.key}@${dx}`} transform={shift(dx)} className={`my-move ${picked ? 'picked' : ''}`}>
+                  <polyline points={polyPoints(pts)} className="my-move-line" markerEnd="url(#arrow)" />
+                  <circle cx={end[0]} cy={end[1]} r={6 * markScale} className="my-move-goal" />
+                  <g
+                    transform={`translate(${bx},${by})`}
+                    className="my-move-mark"
+                    onClick={onPickMove ? clickGuard(() => onPickMove(mv.key)) : undefined}
+                    role="button"
+                    aria-label={mv.title}
+                  >
+                    <title>{mv.title}</title>
+                    <g className="ms">
+                      <circle r={16} className="my-move-hit" />
+                      <rect x={-w / 2} y={-9} width={w} height={18} rx={9} className="my-move-badge" />
+                      <path d={`M${w / 2 - 1},-4 l6,4 l-6,4z`} className="my-move-tip" />
+                      <text y={4.5} className="badge-text my-move-text">
+                        {label}
+                      </text>
+                    </g>
+                  </g>
+                </g>
+              ));
+            })}
+          </g>
+        )}
         <g>
-          {goalLines.map((gl) => {
+          {!moves && goalLines.map((gl) => {
             const a = GEO.states[gl.from];
             const b = GEO.states[gl.to];
             // 東西の端をまたぐほうが近いときは、そちら向きに引く
@@ -1270,8 +1457,10 @@ export function MapView({
         <rect ref={boxRef} className="box-select" display="none" />
         <polyline ref={lineRef} className="line-draw" display="none" />
         <path ref={overRef} className="drag-over" display="none" />
+        <polyline ref={routeRef} className="route-preview" display="none" />
         <line ref={arrowRef} className="drag-arrow" markerEnd="url(#arrow)" display="none" />
       </svg>
+      <div ref={routeTipRef} className="route-tip" role="status" aria-live="polite" style={{ display: 'none' }} />
       <div className="map-zoom">
         <button className="btn icon" onClick={() => zoomAt(1 / 1.35, vb.x + vb.w / 2, vb.y + vbH / 2)} title="拡大">
           ＋
@@ -1316,6 +1505,11 @@ export function MapView({
       {orderHint && !lineMode && (
         <div className="map-order-hint" role="status">
           <span>{orderHint.text}</span>
+          {orderHint.actions?.map((a) => (
+            <button key={a.label} className={`btn sm ${a.danger ? 'danger' : ''}`} onClick={a.on} title={a.title}>
+              {a.label}
+            </button>
+          ))}
           <button className="btn sm" onClick={orderHint.onCancel}>
             やめる
           </button>

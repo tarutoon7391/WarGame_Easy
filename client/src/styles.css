@@ -3960,7 +3960,7 @@ body {
   left: 50%;
   top: 10px;
   transform: translateX(-50%);
-  max-width: min(560px, 70%);
+  max-width: min(700px, 70%);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4410,4 +4410,94 @@ body {
 }
 .ph-drawer.drawing {
   display: none;
+}
+
+/* ---------- 引っぱっている最中の道すじと日数 ---------- */
+.route-preview {
+  fill: none;
+  stroke: #ffe6a6;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.9;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+}
+.route-preview.hostile {
+  stroke: #ff9f7a;
+  stroke-dasharray: 10 5;
+}
+.route-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  padding: 4px 9px;
+  background: rgba(14, 20, 27, 0.94);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: #f6ecd2;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.route-tip.hostile {
+  border-color: #ff9f7a;
+}
+.map-wrap.rbox .map {
+  cursor: crosshair;
+}
+
+/* ---------- 自国の移動中の師団（道すじの矢印と、押せる印） ---------- */
+.my-move-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-dasharray: 7 5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.my-move-goal {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.my-move-mark {
+  cursor: pointer;
+}
+.my-move-hit {
+  fill: transparent;
+}
+.my-move-badge {
+  fill: #1a1408;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+.my-move-tip {
+  fill: var(--accent);
+}
+.my-move-text {
+  fill: var(--accent);
+}
+.my-move-mark:hover .my-move-badge,
+.my-move.picked .my-move-badge {
+  fill: var(--accent);
+}
+.my-move-mark:hover .my-move-text,
+.my-move.picked .my-move-text {
+  fill: #1a1408;
+}
+.my-move.picked .my-move-line {
+  stroke-width: 3.6;
+  opacity: 1;
+}
+.map-order-hint .btn.danger {
+  border-color: #a4523f;
 }

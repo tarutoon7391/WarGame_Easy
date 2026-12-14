@@ -1,9 +1,10 @@
 // 戦争中のメイン画面（参謀本部）：PC とスマホで共通に使う部品
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
 import { atWar, buildAdjacency, divisionsIn, divisionsOf, factoryTotals, formatManpower, frontTargets, isFriendly, offshoreDivisions, ownBorderCountries, victoryPoints, type Adjacency } from '../../lib/game';
 import { useLineDraw } from '../../lib/lineDraw';
+import { losingAt, pickTransfer, retreatTarget } from '../../lib/route';
 import { type AmountMode, ArmyAmount } from '../ArmyAmount';
 import { DivCount } from '../DivCount';
 import { Flag } from '../Flag';
@@ -11,6 +12,7 @@ import { Icon, type IconName } from '../Icon';
 import { NewsFeed } from '../NewsFeed';
 import { FrontRow } from '../panels/MilitaryPanel';
 import { PlayerTag } from '../PlayerTag';
+import type { MapMove, OrderHint, RoutePreview } from '../MapView';
 
 export type HqProps = {
   view: GameView;
@@ -35,9 +37,19 @@ export type HqProps = {
   onBoxSelect: (box: { x0: number; y0: number; x1: number; y1: number }) => void;
   onStateContext?: (id: string) => void;
   groupStates: string[];
-  orderHint?: { text: string; onCancel: () => void };
+  orderHint?: OrderHint;
   /** 選んでいる師団の行き先を、次に押した州にする（遠くても道を探す） */
   onFarMove: () => void;
+  /** 師団を、いまいる州の隣のいちばん安全な味方の州へ下げる。下げられたら true */
+  onRetreat: (ids: string[]) => boolean;
+  /** 地図に渡す、移動まわりの表示（道すじと日数・移動中の師団の印） */
+  map: {
+    routePreview: (from: string, to: string) => RoutePreview | null;
+    hoverRouteFrom: string | null;
+    moves: MapMove[];
+    onPickMove: (key: string) => void;
+    pickedMove: string | null;
+  };
   onCommand: (cmd: Command) => void;
   onSpeed: (s: number) => void;
   onPause: (p: boolean) => void;
@@ -50,6 +62,8 @@ export type Pop =
   | { kind: 'front'; target: CountryId }
   | { kind: 'amount'; mode: AmountMode }
   | { kind: 'pick'; action: 'assign' | 'line' | 'offensive'; targets: CountryId[]; ids: string[] }
+  /** 戦線から戦線へ師団を移す（from・to が null なら未割り当て。to が undefined なら行き先を選んでもらう） */
+  | { kind: 'transfer'; from: CountryId | null; to?: CountryId | null }
   | { kind: 'news' };
 
 // ---------- 看板・数字・時計 ----------
@@ -171,24 +185,103 @@ export function frontsForState(view: GameView, me: CountryId, adjacency: Adjacen
   return targets.filter((t) => out.has(t));
 }
 
-/** 戦線バー：国境ごとのカード（相手・割り当て数・攻勢）。押すとその戦線の欄を開く */
-export function FrontBar({ p, phone, max, onOpen, onMore }: { p: HqProps; phone?: boolean; max: number; onOpen: (t: CountryId) => void; onMore: () => void }) {
+/** 戦線カードの印（相手国のID。未割り当ては空文字） */
+const FREE = '';
+
+/**
+ * 戦線バー：国境ごとのカード（相手・割り当て数・攻勢）。押すとその戦線の欄を開く。
+ * カードを別のカード（未割当を含む）まで引っぱって離すと、その戦線から師団を移す欄を開く（マウスでも指でも）
+ */
+export function FrontBar({
+  p,
+  phone,
+  max,
+  onOpen,
+  onMore,
+  onTransfer,
+}: {
+  p: HqProps;
+  phone?: boolean;
+  max: number;
+  onOpen: (t: CountryId) => void;
+  onMore: () => void;
+  onTransfer?: (from: CountryId | null, to: CountryId | null) => void;
+}) {
   const { view, me, staticData } = p;
-  const { targets } = useFronts(view, me, staticData);
+  const { targets, touching } = useFronts(view, me, staticData);
   const divs = divisionsOf(view, me);
   const me_ = view.countries[me];
   const rows = targets.map((t) => ({ t, n: divs.filter((d) => d.front === t).length, war: atWar(view, me, t), attack: me_.offensives.includes(t) }));
   rows.sort((a, b) => Number(b.war) - Number(a.war) || b.n - a.n);
   const shown = rows.slice(0, max);
   const unassigned = divs.filter((d) => !d.front).length;
+  // 引っぱっている最中のカード（どこから・今どこの上か・指の位置）
+  const drag = useRef<{ from: string; x: number; y: number; active: boolean; over: string | null } | null>(null);
+  const [dragState, setDragState] = useState<{ from: string; over: string | null; x: number; y: number } | null>(null);
+  const suppress = useRef(false);
+  const count = (key: string) => (key === FREE ? unassigned : rows.find((r) => r.t === key)?.n ?? 0);
+  const nameOf = (key: string) => (key === FREE ? '未割当' : view.countries[key].name);
+  const canDrop = (from: string, to: string) => from !== to && (to === FREE || touching.has(to));
+  /** 指の下の戦線カード（移せるところだけ） */
+  const overAt = (from: string, x: number, y: number): string | null => {
+    for (const el of document.elementsFromPoint(x, y)) {
+      const k = (el as HTMLElement).closest?.('[data-front]')?.getAttribute('data-front');
+      if (k !== null && k !== undefined) return canDrop(from, k) ? k : null;
+    }
+    return null;
+  };
+  const down = (key: string) => (e: React.PointerEvent) => {
+    if (!onTransfer || (e.pointerType === 'mouse' && e.button !== 0) || count(key) === 0) return;
+    drag.current = { from: key, x: e.clientX, y: e.clientY, active: false, over: null };
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.active) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+      d.active = true;
+      try {
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      } catch {
+        // すでに離れた指は無視
+      }
+    }
+    d.over = overAt(d.from, e.clientX, e.clientY);
+    setDragState({ from: d.from, over: d.over, x: e.clientX, y: e.clientY });
+  };
+  const up = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.active) return;
+    suppress.current = true;
+    setDragState(null);
+    // 離した場所で決める（最後の移動がまだ反映されていなくても取りこぼさない）
+    const over = e.type === 'pointerup' ? overAt(d.from, e.clientX, e.clientY) : null;
+    if (over !== null) onTransfer?.(d.from === FREE ? null : d.from, over === FREE ? null : over);
+  };
+  const click = (fn: () => void) => () => {
+    if (suppress.current) {
+      suppress.current = false;
+      return;
+    }
+    fn();
+  };
+  const cardCls = (key: string) => (dragState ? (dragState.from === key ? 'fb-from' : dragState.over === key ? 'fb-over' : canDrop(dragState.from, key) ? 'fb-can' : 'fb-no') : '');
+  const handlers = (key: string) => ({ onPointerDown: down(key), onPointerMove: move, onPointerUp: up, onPointerCancel: up, 'data-front': key });
   return (
-    <div className={`hq-frontbar ${phone ? 'ph' : ''}`}>
+    <div className={`hq-frontbar ${phone ? 'ph' : ''} ${dragState ? 'dragging' : ''}`}>
       {!phone && <div className="hq-fb-title">戦線</div>}
       {shown.length === 0 && <span className="hq-front empty muted">接している国がありません</span>}
       {shown.map((r) => {
         const c = view.countries[r.t];
         return (
-          <button key={r.t} className={`hq-front ${r.war ? 'war' : ''} ${r.attack ? 'attack' : ''}`} onClick={() => onOpen(r.t)} title={`${c.name}の戦線：割り当て・攻勢`}>
+          <button
+            key={r.t}
+            className={`hq-front ${r.war ? 'war' : ''} ${r.attack ? 'attack' : ''} ${cardCls(r.t)}`}
+            onClick={click(() => onOpen(r.t))}
+            title={`${c.name}の戦線：割り当て・攻勢（ほかの戦線のカードへ引っぱると師団を移せます）`}
+            {...handlers(r.t)}
+          >
             <Flag id={r.t} color={c.color} name={c.name} size="sm" />
             <span className="hq-front-name">{c.name}</span>
             <b className="hq-front-n">{r.n}</b>
@@ -201,8 +294,79 @@ export function FrontBar({ p, phone, max, onOpen, onMore }: { p: HqProps; phone?
           +{rows.length - max}
         </button>
       )}
-      <button className="hq-front free" onClick={onMore} title="割り当てていない師団（軍の欄）">
+      <button className={`hq-front free ${cardCls(FREE)}`} onClick={click(onMore)} title="割り当てていない師団（軍の欄）。戦線のカードへ引っぱると割り当てられます" {...handlers(FREE)}>
         未割当 <b>{unassigned}</b>
+      </button>
+      {dragState && (
+        <div className="hq-front-ghost" style={{ transform: `translate(${dragState.x + 14}px, ${dragState.y - 40}px)` }} aria-hidden="true">
+          {dragState.over !== null ? `${nameOf(dragState.from)} → ${nameOf(dragState.over)}` : `${nameOf(dragState.from)}から移す`}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 戦線から戦線へ移す欄：行き先と数を選ぶ。戦闘中・移動中でない、行き先に近い師団から選ぶ */
+function TransferPop({ p, from, to: to0, onDone }: { p: HqProps; from: CountryId | null; to?: CountryId | null; onDone: () => void }) {
+  const { view, me, onCommand, pushToast } = p;
+  const { targets, touching } = useFronts(view, me, p.staticData);
+  const pool = divisionsOf(view, me).filter((d) => (d.front ?? null) === from);
+  const dests: (CountryId | null)[] = [...targets.filter((t) => t !== from && touching.has(t)), ...(from === null ? [] : [null])];
+  const [to, setTo] = useState<CountryId | null | undefined>(to0 !== undefined ? to0 : dests.length === 1 ? dests[0] : undefined);
+  const [n, setN] = useState(() => Math.max(1, Math.ceil(pool.length / 2)));
+  const count = Math.min(n, pool.length);
+  const name = (t: CountryId | null) => (t === null ? '未割当' : view.countries[t].name);
+  const run = () => {
+    if (to === undefined || count === 0) return;
+    const ids = pickTransfer(view, me, from, to, count);
+    onCommand({ type: 'assignFront', countryId: me, divisionIds: ids, targetCountryId: to ?? me });
+    pushToast(`${ids.length}師団を${name(from)}${from ? 'の戦線' : ''}から${to ? `${name(to)}の戦線へ移しました` : '外しました（未割当）'}`, 'info');
+    onDone();
+  };
+  if (pool.length === 0) return <div className="muted">{name(from)}の戦線には師団がいません。</div>;
+  return (
+    <div className="hq-transfer">
+      <div className="hq-tr-row">
+        <span className="hq-tr-k">から</span>
+        <span className="hq-tr-from">
+          {from ? <Flag id={from} color={view.countries[from].color} name={name(from)} size="sm" /> : null}
+          <b>{name(from)}</b>
+          <span className="muted">（{pool.length}師団）</span>
+        </span>
+      </div>
+      <div className="hq-tr-row">
+        <span className="hq-tr-k">へ</span>
+        <div className="hq-tr-dests">
+          {dests.length === 0 && <span className="muted">移せる戦線がありません</span>}
+          {dests.map((t) => (
+            <button key={t ?? 'free'} className={`hq-act sm ${to === t ? 'on' : ''}`} onClick={() => setTo(t)}>
+              {t && <Flag id={t} color={view.countries[t].color} name={name(t)} size="sm" />}
+              {name(t)}
+              {t && atWar(view, me, t) && <span className="hq-accent">戦争中</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="hq-tr-row">
+        <span className="hq-tr-k">数</span>
+        <div className="hq-tr-num">
+          <button className="hq-act sm" onClick={() => setN(Math.max(1, count - 1))} disabled={count <= 1} aria-label="1つ減らす">
+            －
+          </button>
+          <b aria-live="polite">{count}</b>
+          <button className="hq-act sm" onClick={() => setN(Math.min(pool.length, count + 1))} disabled={count >= pool.length} aria-label="1つ増やす">
+            ＋
+          </button>
+          <button className="hq-act sm" onClick={() => setN(Math.max(1, Math.ceil(pool.length / 2)))}>
+            半分
+          </button>
+          <button className="hq-act sm" onClick={() => setN(pool.length)}>
+            全部
+          </button>
+        </div>
+      </div>
+      <button className="hq-act primary hq-tr-go" disabled={to === undefined || count === 0} onClick={run}>
+        {to === undefined ? '行き先を選んでください' : `${count}師団を${name(to)}${to ? 'へ移す' : 'にする'}`}
       </button>
     </div>
   );
@@ -295,15 +459,27 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
   const here = divisionsIn(view, s.id);
   const mine = offshore ? offshoreDivisions(view, me, s.id, offshore) : here.filter((d) => d.owner === me);
   const has = selectedDivs.length > 0 && !offshore;
-  const acts: { key: string; label: string; title: string; on: () => void; disabled?: boolean; primary?: boolean }[] = [
+  // 撤退先（自国の師団がいる、味方の州のときだけ）と、負けそうか
+  const retreatTo = has && isFriendly(view, me, s.owner) ? retreatTarget(view, orders.adjacency, me, s.id) : null;
+  const losing = losingAt(view, me, s.id);
+  const acts: { key: string; label: string; title: string; on: () => void; disabled?: boolean; primary?: boolean; danger?: boolean; alert?: boolean }[] = [
     { key: 'move', label: '移動', title: '選んだ師団の行き先を、次に押した州にする（遠くても道を探します）', on: p.onFarMove, disabled: !has, primary: true },
     { key: 'box', label: '範囲', title: '地図を引っぱって四角で囲むと、中の自国の師団をまとめて選びます', on: onBox },
     { key: 'line', label: 'ライン', title: '国境をなぞって、その近くだけに選んだ師団を割り当てる', on: () => orders.run('line'), disabled: !has },
     { key: 'assign', label: '割当', title: '選んだ師団を、この州が接している国境に割り当てる', on: () => orders.run('assign'), disabled: !has },
     { key: 'attack', label: '攻勢', title: 'この州が接している国境に攻勢をかける（使う師団の数を選ぶ）', on: () => orders.run('offensive') },
     { key: 'rally', label: '集結', title: '選んだ師団を首都へ向かわせる', on: orders.rally, disabled: !has },
+    {
+      key: 'retreat',
+      label: '撤退',
+      title: retreatTo ? `選んだ師団を、隣でいちばん安全な${view.states[retreatTo].name}へ下げる` : '下げられる味方の州が隣にありません',
+      on: () => p.onRetreat(selectedDivs),
+      disabled: !has || !retreatTo,
+      danger: true,
+      alert: has && !!retreatTo && losing,
+    },
   ];
-  const shown = narrow ? acts.slice(0, 1) : phone ? acts.filter((a) => a.key !== 'attack' && a.key !== 'rally') : acts;
+  const shown = narrow ? acts.slice(0, 1) : phone ? acts.filter((a) => a.key !== 'attack' && a.key !== 'rally' && (a.key !== 'box' || !has)) : acts;
   return (
     <div className={`hq-cmdbar ${phone ? 'ph' : ''}`}>
       <div className="hq-cmd-sel">
@@ -332,7 +508,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       ) : (
         <div className="hq-cmd-acts">
           {shown.map((a) => (
-            <button key={a.key} className={`hq-act ${a.primary ? 'primary' : ''}`} onClick={a.on} disabled={a.disabled} title={a.title}>
+            <button key={a.key} className={`hq-act ${a.primary ? 'primary' : ''} ${a.danger ? 'danger' : ''} ${a.alert ? 'alert' : ''}`} onClick={a.on} disabled={a.disabled} title={a.title}>
               {a.label}
             </button>
           ))}
@@ -345,7 +521,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
 // ---------- 地図の上に開く欄 ----------
 
 /** 戦線1つの欄（割り当て・解除・攻勢） */
-function FrontPop({ p, target }: { p: HqProps; target: CountryId }) {
+function FrontPop({ p, target, onTransfer }: { p: HqProps; target: CountryId; onTransfer: () => void }) {
   const { adjacency, touching } = useFronts(p.view, p.me, p.staticData);
   const [amount, setAmount] = useState<AmountMode | null>(null);
   const same = (a: AmountMode | null, b: AmountMode) => !!a && a.kind === b.kind && ('target' in a ? a.target : '') === ('target' in b ? b.target : '');
@@ -362,6 +538,9 @@ function FrontPop({ p, target }: { p: HqProps; target: CountryId }) {
         setAmount={setAmount}
         onCommand={p.onCommand}
       />
+      <button className="hq-act hq-tr-open" onClick={onTransfer} disabled={!divisionsOf(p.view, p.me).some((d) => d.front === target)} title="この戦線の師団を、数を選んでほかの戦線へ移す">
+        ほかの戦線へ移す…
+      </button>
     </div>
   );
 }
@@ -380,7 +559,7 @@ export function PopPanel({ p, pop, setPop, phone }: { p: HqProps; pop: Pop; setP
     return () => window.removeEventListener('keydown', onKey);
   });
   const title =
-    pop.kind === 'news' ? 'ニュース' : pop.kind === 'pick' ? ACTION_LABEL[pop.action] : pop.kind === 'front' ? '戦線' : pop.mode.kind === 'rally' ? '首都に集結' : pop.mode.kind === 'offensive' ? '攻勢' : '割り当て';
+    pop.kind === 'news' ? 'ニュース' : pop.kind === 'pick' ? ACTION_LABEL[pop.action] : pop.kind === 'front' ? '戦線' : pop.kind === 'transfer' ? '戦線から戦線へ移す' : pop.mode.kind === 'rally' ? '首都に集結' : pop.mode.kind === 'offensive' ? '攻勢' : '割り当て';
   return (
     // ラインをなぞっている間は隠す（中身は残して、なぞった結果を受け取る）
     <section className={`hq-pop k-${pop.kind} ${phone ? 'ph' : ''} ${lineDraw.active ? 'drawing' : ''}`} aria-label={title}>
@@ -392,7 +571,8 @@ export function PopPanel({ p, pop, setPop, phone }: { p: HqProps; pop: Pop; setP
       </header>
       <div className="hq-pop-body">
         {pop.kind === 'news' && (phone ? <PhoneNews view={p.view} me={p.me} /> : <NewsFeed view={p.view} me={p.me} />)}
-        {pop.kind === 'front' && <FrontPop key={pop.target} p={p} target={pop.target} />}
+        {pop.kind === 'front' && <FrontPop key={pop.target} p={p} target={pop.target} onTransfer={() => setPop({ kind: 'transfer', from: pop.target })} />}
+        {pop.kind === 'transfer' && <TransferPop key={`${pop.from}>${pop.to}`} p={p} from={pop.from} to={pop.to} onDone={() => setPop(null)} />}
         {pop.kind === 'amount' && <ArmyAmount key={JSON.stringify(pop.mode)} view={p.view} me={p.me} mode={pop.mode} onCommand={p.onCommand} onClose={() => setPop(null)} phone={phone} />}
         {pop.kind === 'pick' && (
           <div className="hq-pick">

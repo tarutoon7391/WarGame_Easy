@@ -104,6 +104,7 @@ export function HqPC(p: HqProps) {
               groupStates={p.groupStates}
               orderHint={p.orderHint}
               boxRequest={boxReq}
+              {...p.map}
             />
             <div className="hq-frame" aria-hidden="true" />
             <div className="hq-topline">
@@ -129,7 +130,7 @@ export function HqPC(p: HqProps) {
             )}
             {pop && <PopPanel p={p} pop={pop} setPop={setPop} />}
           </div>
-          <FrontBar p={p} max={6} onOpen={(t) => setPop({ kind: 'front', target: t })} onMore={() => setTab('military')} />
+          <FrontBar p={p} max={6} onOpen={(t) => setPop({ kind: 'front', target: t })} onTransfer={(from, to) => setPop({ kind: 'transfer', from, to })} onMore={() => setTab('military')} />
           <CmdBar p={p} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />
         </main>
         <div className="hq-tabs" role="tablist" aria-label="欄">

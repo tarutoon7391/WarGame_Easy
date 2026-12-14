@@ -83,6 +83,7 @@ export function HqPhone(p: HqProps) {
             groupStates={p.groupStates}
             orderHint={p.orderHint}
             boxRequest={boxReq}
+            {...p.map}
           />
           <div className="hq-frame" aria-hidden="true" />
           {pop && <PopPanel p={p} pop={pop} setPop={setPop} phone />}
@@ -96,7 +97,7 @@ export function HqPhone(p: HqProps) {
             </div>
           )}
           <div className={`hq-pbottom ${lineDraw.active ? 'drawing' : ''}`}>
-            {!tab && !pop && <FrontBar p={p} phone max={4} onOpen={(t) => setPop({ kind: 'front', target: t })} onMore={() => openTab('mil')} />}
+            {!tab && !pop && <FrontBar p={p} phone max={4} onOpen={(t) => setPop({ kind: 'front', target: t })} onTransfer={(from, to) => setPop({ kind: 'transfer', from, to })} onMore={() => openTab('mil')} />}
             <CmdBar p={p} phone narrow={!!tab} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />
           </div>
         </div>

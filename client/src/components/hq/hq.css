@@ -913,3 +913,132 @@
 .order-drag .hq-overlay-panel {
   opacity: 0.2;
 }
+
+/* ---------- 撤退・戦線から戦線へ移す ---------- */
+.hq-act.danger:not(:disabled) {
+  border-color: #a4523f;
+  color: #ffd9cc;
+}
+.hq-act.danger.alert:not(:disabled) {
+  background: linear-gradient(#8a2a1c, #5c1910);
+  border-color: #ff9b80;
+  color: #fff;
+  animation: hq-alert 1.2s ease-in-out infinite;
+}
+@keyframes hq-alert {
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 120, 90, 0.35);
+  }
+}
+.hq-front {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hq-frontbar.dragging .hq-front {
+  cursor: grabbing;
+}
+.hq-front.fb-from {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.hq-front.fb-can {
+  border-color: #8fd3ff;
+}
+.hq-front.fb-over {
+  border-color: var(--accent);
+  background: linear-gradient(160deg, rgba(217, 164, 65, 0.45), rgba(12, 22, 38, 0.97));
+  outline-color: var(--accent);
+}
+.hq-front.fb-no {
+  opacity: 0.35;
+}
+.hq-front-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  padding: 5px 10px;
+  background: rgba(14, 20, 27, 0.95);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+.hq-pop.k-transfer {
+  width: min(420px, calc(100% - 24px));
+}
+.hq-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hq-tr-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hq-tr-k {
+  flex: none;
+  width: 2.5em;
+  padding-top: 6px;
+  color: var(--accent);
+  font-family: var(--hq-head);
+  font-weight: 700;
+}
+.hq-tr-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+.hq-tr-dests,
+.hq-tr-num {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.hq-act.sm {
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.hq-tr-num b {
+  min-width: 2em;
+  text-align: center;
+  font-family: var(--hq-num);
+  font-size: 22px;
+  color: var(--accent);
+}
+.hq-tr-go {
+  align-self: stretch;
+}
+.hq-tr-open {
+  margin-top: 8px;
+  width: 100%;
+}
+.hq-pop.ph .hq-transfer {
+  gap: 4px;
+}
+.hq-pop.ph .hq-act.sm {
+  min-height: 34px;
+}
+.hq-pop.ph.k-transfer {
+  width: min(640px, calc(100% - 96px));
+}
+/* 行き先が多くて欄がのびても、移すボタンはいつも見えるように */
+.hq-tr-go {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 -6px 10px var(--hq-frame-bg);
+}
+.hq-tr-dests .hq-act.on .hq-accent {
+  color: inherit;
+  opacity: 0.75;
+}

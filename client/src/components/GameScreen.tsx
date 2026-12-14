@@ -4,6 +4,8 @@ import type { Command, CountryId, GameView, StaticData } from '../../../shared/t
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
 import { LineDrawContext, type LineDraw } from '../lib/lineDraw';
+import { daysLabel, movingGroups, planFor, planRetreat } from '../lib/route';
+import type { MapMove, RoutePreview } from './MapView';
 import { Breaking } from './Breaking';
 import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
@@ -51,7 +53,8 @@ export function GameScreen(props: Props) {
     setOffshoreRaw(to);
   };
   /** まとめて選んだ師団（範囲選択・「遠くへ移動」）。次に押した州へ送る */
-  const [group, setGroup] = useState<{ ids: string[]; label: string } | null>(null);
+  // kind：box＝範囲選択、far＝「移動」ボタン、move＝地図の「移動中の師団」の印から選んだ（key はそのまとまり）
+  const [group, setGroup] = useState<{ ids: string[]; label: string; kind?: 'box' | 'far' | 'move'; key?: string } | null>(null);
   // 割り当てのライン（地図をなぞって国境の一部を選ぶ）
   const [lineActive, setLineActive] = useState<LineDraw['active']>(null);
   const [lineShown, setLineShown] = useState<string[] | null>(null);
@@ -192,7 +195,7 @@ export function GameScreen(props: Props) {
       return;
     }
     const n = new Set(ids.map((id) => view.divisions[id].stateId)).size;
-    setGroup({ ids, label: `${ids.length}師団（${n}州）` });
+    setGroup({ ids, label: `${ids.length}師団（${n}州）`, kind: 'box' });
     setSelectedState(null);
     setSelectedDivs([]);
     setOffshore(null);
@@ -200,7 +203,7 @@ export function GameScreen(props: Props) {
   /** 選んでいる州の師団を、離れた州へ送る準備（次に押した州へ送る） */
   const startFarMove = () => {
     if (!selectedState || selectedDivs.length === 0) return;
-    setGroup({ ids: selectedDivs, label: `${view.states[selectedState].name}の${selectedDivs.length}師団` });
+    setGroup({ ids: selectedDivs, label: `${view.states[selectedState].name}の${selectedDivs.length}師団`, kind: 'far' });
   };
   /** PC の右クリック：選んでいる師団（まとめて選んでいればそちら）をその州へ送る */
   const onStateContext = (id: string) => {
@@ -256,7 +259,71 @@ export function GameScreen(props: Props) {
     setGroup(null);
     orderTo(from === selectedState && !offshore ? selectedDivs : myDivsIn(from).map((d) => d.id), to);
   };
-  const orderHint = group ? { text: `${group.label}を選択中：行き先の州を押してください（遠くても道を探します）`, onCancel: () => setGroup(null) } : undefined;
+  /** 引っぱっている最中の道と日数：送る師団（選んでいる州なら選んだ師団、ほかはその州の全師団）のうち、いちばん遅い師団に合わせる */
+  const routePreview = (from: string, to: string): RoutePreview | null => {
+    const ids = group && groupStates.length === 1 && groupStates[0] === from ? groupIds : from === selectedState && !offshore ? selectedDivs : myDivsIn(from).map((d) => d.id);
+    const divs = ids.map((id) => view.divisions[id]).filter((d) => d && d.stateId === from);
+    const owner = view.states[to].owner;
+    if (!isFriendly(view, me, owner) && !atWar(view, me, owner)) return { path: [], label: '戦争中でない国には入れません', hostile: true };
+    const plan = planFor(view, adjacency, me, from, to, divs);
+    if (!plan) return null;
+    const what = `${view.states[to].name}まで ${plan.path.length}州・約${daysLabel(plan.days)}`;
+    return { path: plan.path, hostile: plan.hostile > 0, label: plan.hostile > 0 ? `${what}（敵の州${plan.hostile}・戦闘の日数は別）` : what };
+  };
+  // 自国の、行き先を命令されて動いている師団（地図に道すじの矢印を出す）
+  const moveGroups = useMemo(() => movingGroups(view, adjacency, me), [view, adjacency, me]);
+  const mapMoves: MapMove[] = moveGroups.map((g) => ({
+    key: g.key,
+    route: g.route,
+    count: g.ids.length,
+    progress: g.progress,
+    title: `${g.ids.length}師団：${view.states[g.from].name}から${view.states[g.goal].name}へ移動中（押すと止める・行き先を変える）`,
+  }));
+  const onPickMove = (key: string) => {
+    const g = moveGroups.find((x) => x.key === key);
+    if (!g) return;
+    setSelectedState(null);
+    setSelectedDivs([]);
+    setOffshore(null);
+    setGroup({ ids: g.ids, label: `${view.states[g.goal].name}へ移動中の${g.ids.length}師団`, kind: 'move', key });
+  };
+  /** 撤退：師団を、いまいる州の隣のいちばん安全な味方の州へ下げる（州ごとに下げ先を選ぶ） */
+  const retreat = (ids: string[]): boolean => {
+    const { moves, skipped } = planRetreat(view, adjacency, me, ids);
+    if (moves.length === 0) {
+      pushToast('下げられる味方の州が隣にありません');
+      return false;
+    }
+    for (const m of moves) onCommand({ type: 'move', countryId: me, divisionIds: m.ids, toStateId: m.to });
+    const n = moves.reduce((a, m) => a + m.ids.length, 0);
+    const where = moves.length === 1 ? `${view.states[moves[0].from].name}から${view.states[moves[0].to].name}へ` : `${moves.length}州から隣の州へ`;
+    pushToast(`${n}師団を${where}撤退${skipped.length ? `（${skipped.length}州は下げ先がありません）` : ''}`, 'info');
+    return true;
+  };
+  const stopGroup = () => {
+    if (!group) return;
+    const byState = new Map<string, string[]>();
+    for (const id of groupIds) {
+      const sid = view.divisions[id].stateId;
+      byState.set(sid, [...(byState.get(sid) ?? []), id]);
+    }
+    for (const [sid, ids] of byState) onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: sid });
+    pushToast(`${groupIds.length}師団の移動を止めました（${[...byState.keys()].map((sid) => view.states[sid].name).join('・')}にとどまる）`, 'info');
+    setGroup(null);
+  };
+  const orderHint = group
+    ? {
+        text:
+          group.kind === 'move'
+            ? `${group.label}：行き先の州を押すと変えられます`
+            : `${group.label}を選択中：行き先の州を押してください（遠くても道を探します）`,
+        onCancel: () => setGroup(null),
+        actions:
+          group.kind === 'move'
+            ? [{ label: 'その場で止める', on: stopGroup, danger: true }]
+            : [{ label: '撤退', on: () => retreat(groupIds) && setGroup(null), danger: true, title: 'それぞれの州の隣の、いちばん安全な味方の州へ下げる' }],
+      }
+    : undefined;
   const clearAll = () => {
     setGroup(null);
     setSelectedState(null);
@@ -291,6 +358,14 @@ export function GameScreen(props: Props) {
     groupStates,
     orderHint,
     onFarMove: startFarMove,
+    onRetreat: retreat,
+    map: {
+      routePreview,
+      hoverRouteFrom: group && group.kind !== 'move' && groupStates.length === 1 ? groupStates[0] : null,
+      moves: mapMoves,
+      onPickMove,
+      pickedMove: group?.kind === 'move' ? (group.key ?? null) : null,
+    },
     onCommand,
     onSpeed,
     onPause,

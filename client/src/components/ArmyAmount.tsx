@@ -136,6 +136,18 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
       )}
       <div className="muted small aa-hint">{hint}</div>
       <div className="aa-actions">
+        {mode.kind !== 'rally' && (
+          <button
+            className={phone ? 'ph-btn wide' : 'btn sm'}
+            onClick={() => {
+              lineDraw.startArea(mode.kind as 'assign' | 'offensive', (mode as { target: CountryId }).target);
+              onClose();
+            }}
+            title={mode.kind === 'offensive' ? '地図を四角で囲んで、中の自国の師団を全部この国境へ割り当てて攻め込ませる' : '地図を四角で囲んで、中の自国の師団を全部この国境へ割り当てる'}
+          >
+            範囲で選ぶ
+          </button>
+        )}
         <button className={phone ? 'ph-btn wide primary' : 'btn sm primary'} disabled={live.length === 0} onClick={confirm}>
           {mode.kind === 'offensive' ? `${live.length}師団で攻勢` : mode.kind === 'rally' ? `${live.length}師団を集結` : `${live.length}師団を割り当て`}
         </button>

@@ -160,9 +160,9 @@ export function FrontRow({ view, me, target: t, adjacency, touching, amount, tog
         </button>
         <button
           className={`btn sm toggle ${on ? 'on' : ''}`}
-          disabled={!on && (!touch || assigned.length === 0)}
+          disabled={!on && !touch}
           onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : toggleAmount({ kind: 'offensive', target: t }))}
-          title={on ? '攻勢をやめる' : !touch ? '自国が接していない国には攻勢をかけられません' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
+          title={on ? '攻勢をやめる' : !touch ? '自国が接していない国には攻勢をかけられません' : assigned.length === 0 ? '使う師団を、範囲で選んで割り当てて攻め込ませる' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
         >
           攻勢 {on ? 'ON' : 'OFF'}
         </button>

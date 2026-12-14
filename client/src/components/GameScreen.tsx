@@ -6,6 +6,7 @@ import { usePhone } from '../lib/usePhone';
 import { LineDrawContext, type LineDraw } from '../lib/lineDraw';
 import { daysLabel, movingGroups, planFor, planRetreat } from '../lib/route';
 import type { MapMove, MoveConfirm, RoutePreview } from './MapView';
+import { offensiveAttackers } from './ArmyAmount';
 import { Breaking } from './Breaking';
 import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
@@ -61,6 +62,8 @@ export function GameScreen(props: Props) {
   const [lineActive, setLineActive] = useState<LineDraw['active']>(null);
   const [lineShown, setLineShown] = useState<string[] | null>(null);
   const lineDone = useRef<((line: string[] | null) => void) | null>(null);
+  // 範囲で割り当てる・攻勢に使う（次に地図を四角で囲んだ師団に命令する）
+  const [areaPick, setAreaPick] = useState<LineDraw['area']>(null);
   const lineDraw: LineDraw = {
     active: lineActive,
     shown: lineShown,
@@ -94,6 +97,13 @@ export function GameScreen(props: Props) {
       done?.(line);
     },
     show: setLineShown,
+    area: areaPick,
+    startArea: (kind, target) => {
+      setConfirm(null);
+      setGroup(null);
+      setAreaPick({ kind, target });
+    },
+    endArea: () => setAreaPick(null),
   };
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
@@ -137,6 +147,7 @@ export function GameScreen(props: Props) {
       } else if (e.key >= '1' && e.key <= '4') {
         onSpeed(staticData.speedOptions[Number(e.key) - 1]);
       } else if (e.key === 'Escape') {
+        setAreaPick(null);
         setConfirm(null);
         setGroup(null);
         setSelectedState(null);
@@ -193,8 +204,22 @@ export function GameScreen(props: Props) {
     const ids = Object.values(view.divisions)
       .filter((d) => d.owner === me && !d.afloat && view.states[d.stateId] && inBox(view.states[d.stateId].x, view.states[d.stateId].y))
       .map((d) => d.id);
+    const area = areaPick;
+    if (area) setAreaPick(null);
     if (ids.length === 0) {
       pushToast('囲んだところに自国の師団がいません');
+      return;
+    }
+    if (area) {
+      // 範囲で選んだ：囲んだ自国の師団を全部その国境へ割り当てる。攻勢なら、それまで攻めていた師団に加えて攻め込ませる
+      const t = area.target;
+      const tn = view.countries[t].name;
+      onCommand({ type: 'assignFront', countryId: me, divisionIds: ids, targetCountryId: t });
+      if (area.kind === 'offensive') {
+        const before = view.countries[me].offensives.includes(t) ? offensiveAttackers(view, me, t).map((d) => d.id) : [];
+        onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: true, attackerIds: [...new Set([...before, ...ids])] });
+        pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当てて、攻勢に使います`, 'info');
+      } else pushToast(`囲んだ${ids.length}師団を${tn}の国境へ割り当て`, 'info');
       return;
     }
     const n = new Set(ids.map((id) => view.divisions[id].stateId)).size;
@@ -431,6 +456,7 @@ export function GameScreen(props: Props) {
       }
     : undefined;
   const clearAll = () => {
+    setAreaPick(null);
     setConfirm(null);
     setGroup(null);
     setSelectedState(null);

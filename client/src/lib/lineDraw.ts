@@ -11,6 +11,10 @@ export type LineDraw = {
   start: (target: CountryId, done: (line: string[] | null) => void) => void;
   finish: (line: string[] | null) => void;
   show: (line: string[] | null) => void;
+  /** 範囲で選ぶ：地図を四角で囲んで、中の自国の師団を全部その国境へ割り当てる（攻勢なら攻め込ませる） */
+  area: { kind: 'assign' | 'offensive'; target: CountryId } | null;
+  startArea: (kind: 'assign' | 'offensive', target: CountryId) => void;
+  endArea: () => void;
 };
 
 export const LineDrawContext = createContext<LineDraw>({
@@ -19,6 +23,9 @@ export const LineDrawContext = createContext<LineDraw>({
   start: () => {},
   finish: () => {},
   show: () => {},
+  area: null,
+  startArea: () => {},
+  endArea: () => {},
 });
 
 export function useLineDraw(): LineDraw {

@@ -551,7 +551,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
         : !touch
           ? `${oc.name}とは国境が接していないので攻勢をかけられません`
           : assigned.length === 0
-            ? `先に${oc.name}の国境へ師団を割り当ててください`
+            ? `使う師団を、範囲で選んで${oc.name}の国境へ割り当てて攻め込ませる`
             : war
               ? '使う師団の数を選んで、自動で攻め込ませる'
               : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む',
@@ -561,7 +561,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
           p.pushToast(`${oc.name}への攻勢をやめました`, 'info');
         } else setPop({ kind: 'amount', mode: { kind: 'offensive', target: other } });
       },
-      disabled: dead || (!on && (!touch || assigned.length === 0)),
+      disabled: dead || (!on && !touch),
       toggled: on,
     });
   }

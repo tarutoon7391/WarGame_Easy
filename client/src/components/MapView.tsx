@@ -868,7 +868,7 @@ export function MapView({
       return;
     }
     // 範囲選択：地図を動かす代わりに四角を描く
-    if (onBoxSelect && (boxMode || (e.pointerType === 'mouse' && e.shiftKey))) {
+    if (onBoxSelect && (boxMode || !!lineDraw.area || (e.pointerType === 'mouse' && e.shiftKey))) {
       const p = toSvg(e.clientX, e.clientY);
       box.current = { x: p.x, y: p.y };
     }
@@ -1244,7 +1244,7 @@ export function MapView({
   const related = (c: CountryId) => isFriendly(view, me, c) || wars.has(`${me}|${c}`);
 
   return (
-    <div className={`map-wrap ${boxMode || lineMode ? 'box-mode' : ''} ${lineMode ? 'line-mode' : ''} ${orderHint ? 'picking' : ''}`} ref={wrapRef}>
+    <div className={`map-wrap ${boxMode || lineMode || lineDraw.area ? 'box-mode' : ''} ${lineMode ? 'line-mode' : ''} ${orderHint ? 'picking' : ''}`} ref={wrapRef}>
       <svg
         ref={svgRef}
         className={`map lod-${lod}`}
@@ -1647,7 +1647,18 @@ export function MapView({
           </button>
         </div>
       )}
-      {boxMode && !orderHint && !lineMode && (
+      {lineDraw.area && !lineMode && (
+        <div className="map-order-hint" role="status">
+          <span>
+            {countries[lineDraw.area.target]?.name}
+            {lineDraw.area.kind === 'offensive' ? 'への攻勢に使う' : 'の国境へ割り当てる'}師団を、地図を引っぱって四角で囲んでください（中の自国の師団を全部）
+          </span>
+          <button className="btn sm" onClick={lineDraw.endArea}>
+            やめる
+          </button>
+        </div>
+      )}
+      {boxMode && !orderHint && !lineMode && !lineDraw.area && (
         <div className="map-order-hint" role="status">
           <span>地図を引っぱって、師団を四角で囲んでください</span>
           <button className="btn sm" onClick={() => setBoxMode(false)}>

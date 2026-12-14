@@ -88,7 +88,7 @@ export function HqPhone(p: HqProps) {
           <div className="hq-frame" aria-hidden="true" />
           {pop && <PopPanel p={p} pop={pop} setPop={setPop} phone />}
           {tab && (
-            <div className={`hq-drawer ${lineDraw.active ? 'drawing' : ''}`} key={tab}>
+            <div className={`hq-drawer ${lineDraw.active || lineDraw.area ? 'drawing' : ''}`} key={tab}>
               {tab === 'mil' && <PhoneMilitary view={view} me={me} onCommand={onCommand} staticData={staticData} />}
               {tab === 'prod' && <PhoneProduction view={view} me={me} onCommand={onCommand} />}
               {tab === 'focus' && <PhoneFocus view={view} me={me} onCommand={onCommand} staticData={staticData} />}
@@ -96,7 +96,7 @@ export function HqPhone(p: HqProps) {
               {tab === 'chat' && chat.enabled && <ChatBody phone view={view} me={me} />}
             </div>
           )}
-          <div className={`hq-pbottom ${lineDraw.active ? 'drawing' : ''}`}>
+          <div className={`hq-pbottom ${lineDraw.active || lineDraw.area ? 'drawing' : ''}`}>
             {!tab && !pop && <FrontBar p={p} phone max={4} onOpen={(t) => setPop({ kind: 'front', target: t })} onTransfer={(from, to) => setPop({ kind: 'transfer', from, to })} onMore={() => openTab('mil')} />}
             <CmdBar p={p} phone narrow={!!tab} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />
           </div>

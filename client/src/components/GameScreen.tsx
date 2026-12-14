@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAP_WIDTH } from '../../../shared/constants';
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
@@ -51,6 +52,8 @@ export function GameScreen(props: Props) {
     latestSel.current = { ...latestSel.current, offshore: to };
     setOffshoreRaw(to);
   };
+  /** まとめて選んだ師団（範囲選択・「遠くへ移動」）。次に押した州へ送る */
+  const [group, setGroup] = useState<{ ids: string[]; label: string } | null>(null);
   const [tab, setTab] = useState<TabId>('state');
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
@@ -94,6 +97,7 @@ export function GameScreen(props: Props) {
       } else if (e.key >= '1' && e.key <= '4') {
         onSpeed(staticData.speedOptions[Number(e.key) - 1]);
       } else if (e.key === 'Escape') {
+        setGroup(null);
         setSelectedState(null);
         setSelectedDivs([]);
         setOffshore(null);
@@ -114,7 +118,70 @@ export function GameScreen(props: Props) {
     return set;
   }, [selectedState, selectedDivs, adjacency, view, me]);
 
+  /** 師団 ids を州 to へ送る（離れた州でも道は自動で探す）。送れたら true */
+  const orderTo = (ids: string[], to: string): boolean => {
+    if (ids.length === 0) {
+      pushToast('送る師団が選ばれていません');
+      return false;
+    }
+    const owner = view.states[to].owner;
+    const hostile = atWar(view, me, owner);
+    if (!hostile && !isFriendly(view, me, owner)) {
+      pushToast('戦争中でない国の州には入れません');
+      return false;
+    }
+    onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: to });
+    pushToast(`${ids.length}師団に「${view.states[to].name}」への${hostile ? '進軍' : '移動'}を命令`, 'info');
+    return true;
+  };
+  /** まとめて選んだ師団のうち、まだいる自国の師団 */
+  const groupIds = group ? group.ids.filter((id) => view.divisions[id]?.owner === me) : [];
+  const groupStates = useMemo(
+    () => [...new Set(groupIds.map((id) => view.divisions[id].stateId))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [group, view.divisions],
+  );
+  // まとめて選んだ師団がいなくなったら終わる
+  useEffect(() => {
+    if (group && groupIds.length === 0) setGroup(null);
+  });
+  /** 範囲選択：四角の中に中心がある州の、自国の師団（沖にいる師団を除く）をまとめて選ぶ */
+  const onBoxSelect = (b: { x0: number; y0: number; x1: number; y1: number }) => {
+    const W = MAP_WIDTH;
+    const inBox = (x: number, y: number) => y >= b.y0 && y <= b.y1 && [x, x + W, x - W].some((v) => v >= b.x0 && v <= b.x1);
+    const ids = Object.values(view.divisions)
+      .filter((d) => d.owner === me && !d.afloat && view.states[d.stateId] && inBox(view.states[d.stateId].x, view.states[d.stateId].y))
+      .map((d) => d.id);
+    if (ids.length === 0) {
+      pushToast('囲んだところに自国の師団がいません');
+      return;
+    }
+    const n = new Set(ids.map((id) => view.divisions[id].stateId)).size;
+    setGroup({ ids, label: `${ids.length}師団（${n}州）` });
+    setSelectedState(null);
+    setSelectedDivs([]);
+    setOffshore(null);
+  };
+  /** 選んでいる州の師団を、離れた州へ送る準備（次に押した州へ送る） */
+  const startFarMove = () => {
+    if (!selectedState || selectedDivs.length === 0) return;
+    setGroup({ ids: selectedDivs, label: `${view.states[selectedState].name}の${selectedDivs.length}師団` });
+  };
+  /** PC の右クリック：選んでいる師団（まとめて選んでいればそちら）をその州へ送る */
+  const onStateContext = (id: string) => {
+    if (group) {
+      if (orderTo(groupIds, id)) setGroup(null);
+      return;
+    }
+    if (selectedState && id !== selectedState && selectedDivs.length > 0) orderTo(selectedDivs, id);
+  };
+
   const onStateClick = (id: string) => {
+    if (group) {
+      // まとめて選んだ師団の行き先
+      if (orderTo(groupIds, id)) setGroup(null);
+      return;
+    }
     if (selectedState && id !== selectedState && selectedDivs.length > 0 && moveTargets.has(id)) {
       onCommand({ type: 'move', countryId: me, divisionIds: selectedDivs, toStateId: id });
       const hostile = atWar(view, me, view.states[id].owner);
@@ -153,19 +220,15 @@ export function GameScreen(props: Props) {
   const myDivsIn = (id: string) => Object.values(view.divisions).filter((d) => d.stateId === id && d.owner === me && !d.afloat);
   const canDragFrom = (id: string) => myDivsIn(id).length > 0;
   const onDragOrder = (from: string, to: string) => {
-    const ids = from === selectedState && !offshore ? selectedDivs : myDivsIn(from).map((d) => d.id);
-    if (ids.length === 0) {
-      pushToast('送る師団が選ばれていません');
-      return;
-    }
-    const owner = view.states[to].owner;
-    const hostile = atWar(view, me, owner);
-    if (!hostile && !isFriendly(view, me, owner)) {
-      pushToast('戦争中でない国の州には入れません');
-      return;
-    }
-    onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: to });
-    pushToast(`${ids.length}師団に「${view.states[to].name}」への${hostile ? '進軍' : '移動'}を命令`, 'info');
+    setGroup(null);
+    orderTo(from === selectedState && !offshore ? selectedDivs : myDivsIn(from).map((d) => d.id), to);
+  };
+  const orderHint = group ? { text: `${group.label}を選択中：行き先の州を押してください（遠くても道を探します）`, onCancel: () => setGroup(null) } : undefined;
+  const clearAll = () => {
+    setGroup(null);
+    setSelectedState(null);
+    setSelectedDivs([]);
+    setOffshore(null);
   };
 
   const myCountry = view.countries[me];
@@ -185,12 +248,12 @@ export function GameScreen(props: Props) {
           selectedDivs={selectedDivs}
           moveTargets={moveTargets}
           onStateClick={onStateClick}
-          onBackgroundClick={() => {
-            setSelectedState(null);
-            setSelectedDivs([]);
-            setOffshore(null);
-          }}
+          onBackgroundClick={clearAll}
           setSelectedDivs={setSelectedDivs}
+          onBoxSelect={onBoxSelect}
+          groupStates={groupStates}
+          orderHint={orderHint}
+          onFarMove={startFarMove}
           offshore={offshore}
           onPickOffshore={onPickOffshore}
           canDragFrom={canDragFrom}
@@ -225,11 +288,11 @@ export function GameScreen(props: Props) {
               onPickOffshore={onPickOffshore}
               canDragFrom={canDragFrom}
               onDragOrder={onDragOrder}
-              onBackgroundClick={() => {
-                setSelectedState(null);
-                setSelectedDivs([]);
-                setOffshore(null);
-              }}
+              onBackgroundClick={clearAll}
+              onBoxSelect={onBoxSelect}
+              onStateContext={onStateContext}
+              groupStates={groupStates}
+              orderHint={orderHint}
             />
           </div>
           <SidePanel
@@ -243,6 +306,7 @@ export function GameScreen(props: Props) {
             setSelectedDivs={setSelectedDivs}
             offshore={offshore}
             onCommand={onCommand}
+            onFarMove={startFarMove}
           />
           <NewsFeed view={view} me={me} />
         </>

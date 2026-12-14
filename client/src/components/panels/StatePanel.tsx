@@ -17,9 +17,10 @@ type Props = {
   /** 沖にいる師団を選んでいるとき、その相手の州 */
   offshore?: string | null;
   onCommand: (cmd: Command) => void;
+  onFarMove?: () => void;
 };
 
-export function StatePanel({ view, staticData, me, selectedState, selectedDivs, setSelectedDivs, offshore, onCommand }: Props) {
+export function StatePanel({ view, staticData, me, selectedState, selectedDivs, setSelectedDivs, offshore, onCommand, onFarMove }: Props) {
   const [frontTarget, setFrontTarget] = useState<CountryId | ''>('');
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   if (!selectedState) {
@@ -130,6 +131,14 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
         ) : (
           <>
             <DivCount mine={mine} selected={selectedDivs} onChange={setSelectedDivs} />
+            {!offshore && onFarMove && (
+              <div className="row-buttons far-move-row">
+                <button className="btn sm" disabled={selectedDivs.length === 0} onClick={onFarMove}>
+                  遠くへ移動…
+                </button>
+                <span className="muted small">押したあと行き先の州を押す（右クリックでもすぐ送れます）</span>
+              </div>
+            )}
             <div className="div-list">
               {mine.map((d) => (
                 <label key={d.id} className={`div-row ${selectedSet.has(d.id) ? 'on' : ''}`}>

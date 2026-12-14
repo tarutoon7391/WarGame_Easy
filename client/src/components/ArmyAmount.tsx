@@ -18,8 +18,6 @@ type Props = {
   phone?: boolean;
 };
 
-type Pool = 'unassigned' | 'all';
-
 /** 攻勢に今使っている師団（守りに残すと決めた師団を除く） */
 export function offensiveAttackers(view: GameView, me: CountryId, target: CountryId): Division[] {
   return divisionsOf(view, me).filter((d) => d.front === target && !d.hold);
@@ -27,13 +25,14 @@ export function offensiveAttackers(view: GameView, me: CountryId, target: Countr
 
 export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props) {
   const divs = divisionsOf(view, me);
-  const unassigned = divs.filter((d) => !d.front);
-  const [pool, setPool] = useState<Pool>(unassigned.length > 0 ? 'unassigned' : 'all');
-
+  const capital = view.countries[me].capital;
+  // 割り当てるときは、どこにも割り当てていない師団だけから選ぶ（割当中の師団は持ってこない。「半分」もこの中の半分）
   let candidates: Division[];
-  if (mode.kind === 'assign') candidates = pool === 'unassigned' ? unassigned : divs.filter((d) => d.front !== mode.target);
+  if (mode.kind === 'assign') candidates = divs.filter((d) => !d.front);
   else if (mode.kind === 'offensive') candidates = divs.filter((d) => d.front === mode.target);
-  else candidates = divs;
+  else candidates = divs.filter((d) => d.stateId !== capital || d.front);
+  // 首都にいない師団を先に選ぶ（首都が空にならないように）
+  const rank = mode.kind === 'assign' ? (d: Division) => (d.stateId === capital ? 1 : 0) : undefined;
 
   const initial = () => {
     if (mode.kind === 'offensive') {
@@ -41,17 +40,16 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
       const cur = offensiveAttackers(view, me, mode.target);
       return (on && cur.length > 0 ? cur : candidates).map((d) => d.id);
     }
+    // 割り当ては、首都にいない師団だけを最初に選んでおく（いなければ全部）
+    if (mode.kind === 'assign') {
+      const away = candidates.filter((d) => d.stateId !== capital);
+      return (away.length > 0 ? away : candidates).map((d) => d.id);
+    }
     return candidates.map((d) => d.id);
   };
   const [selected, setSelected] = useState<string[]>(initial);
   // 候補にいない師団（減った・別の国境へ行った）は数えない
   const live = selected.filter((id) => candidates.some((d) => d.id === id));
-
-  const changePool = (p: Pool) => {
-    setPool(p);
-    const next = p === 'unassigned' ? unassigned : divs.filter((d) => mode.kind === 'assign' && d.front !== mode.target);
-    setSelected(next.map((d) => d.id));
-  };
 
   const capitalName = view.states[view.countries[me].capital]?.name ?? '';
   const title =
@@ -81,26 +79,16 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
       ? '選ばなかった師団は国境の守りに残ります。'
       : mode.kind === 'rally'
         ? '元気な師団から選びます。集結を解除すると元の国境・州へ戻ります。'
-        : '元気な師団から選びます。';
+        : '割り当てていない師団から、首都にいない元気な師団を先に選びます。';
 
   return (
     <div className={`army-amount ${phone ? 'phone' : ''}`}>
       <div className="aa-title">{title}</div>
-      {mode.kind === 'assign' && (
-        <div className="aa-pool" role="group" aria-label="どこから選ぶか">
-          <button className={`aa-pool-btn ${pool === 'unassigned' ? 'on' : ''}`} disabled={unassigned.length === 0} onClick={() => changePool('unassigned')}>
-            未割り当てから（{unassigned.length}）
-          </button>
-          <button className={`aa-pool-btn ${pool === 'all' ? 'on' : ''}`} onClick={() => changePool('all')}>
-            ほかの国境からも（{divs.filter((d) => d.front !== mode.target).length}）
-          </button>
-        </div>
-      )}
       {candidates.length === 0 ? (
-        <div className="muted small">{mode.kind === 'offensive' ? 'この国境に割り当てた師団がいません。' : '選べる師団がいません。'}</div>
+        <div className="muted small">{mode.kind === 'offensive' ? 'この国境に割り当てた師団がいません。' : mode.kind === 'assign' ? '割り当てていない師団がいません。' : '選べる師団がいません。'}</div>
       ) : (
         <div className="aa-count">
-          <DivCount mine={candidates} selected={live} onChange={setSelected} />
+          <DivCount mine={candidates} selected={live} onChange={setSelected} rank={rank} />
         </div>
       )}
       <div className="muted small aa-hint">{hint}</div>

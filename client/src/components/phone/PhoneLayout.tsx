@@ -39,6 +39,11 @@ type Props = {
   onSpeed: (seconds: number) => void;
   onPause: (paused: boolean) => void;
   onMenu: () => void;
+  onBoxSelect: (box: { x0: number; y0: number; x1: number; y1: number }) => void;
+  groupStates: string[];
+  orderHint?: { text: string; onCancel: () => void };
+  /** 選んでいる師団を離れた州へ送る（次に押した州へ） */
+  onFarMove: () => void;
 };
 
 export function PhoneLayout(props: Props) {
@@ -74,6 +79,9 @@ export function PhoneLayout(props: Props) {
           onPickOffshore={props.onPickOffshore}
           canDragFrom={props.canDragFrom}
           onDragOrder={props.onDragOrder}
+          onBoxSelect={props.onBoxSelect}
+          groupStates={props.groupStates}
+          orderHint={props.orderHint}
           onBackgroundClick={() => {
             setNewsOpen(false);
             props.onBackgroundClick();
@@ -132,7 +140,14 @@ export function PhoneLayout(props: Props) {
             <PlayerTag countryId={s.owner} humanOnly />
             {offshore && mine.length > 0 && <span className="ph-accent">{view.states[offshore]?.name}の沖</span>}
             {mine.length > 0 ? (
-              <DivCount mine={mine} selected={selectedDivs} onChange={props.setSelectedDivs} />
+              <>
+                <DivCount mine={mine} selected={selectedDivs} onChange={props.setSelectedDivs} />
+                {!offshore && selectedDivs.length > 0 && (
+                  <button className="ph-btn far-move" onClick={props.onFarMove} title="選んだ師団を、離れた州へ送る（次に押した州へ）">
+                    遠くへ
+                  </button>
+                )}
+              </>
             ) : (
               <span className="muted">
                 {view.countries[s.owner].name}・工場{s.civFactories + s.milFactories}・勝利点{s.victoryPoints}

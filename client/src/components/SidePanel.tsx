@@ -28,6 +28,8 @@ type Props = {
   offshore: string | null;
   setSelectedDivs: (ids: string[]) => void;
   onCommand: (cmd: Command) => void;
+  /** 選んだ師団を離れた州へ送る準備 */
+  onFarMove?: () => void;
 };
 
 export function SidePanel(props: Props) {

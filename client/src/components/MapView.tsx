@@ -44,6 +44,14 @@ type Props = {
   /** 州 from を押したまま州 to まで引っぱって離した */
   onDragOrder?: (from: string, to: string) => void;
   onBackgroundClick: () => void;
+  /** 範囲選択で囲んだ四角（地図の座標。x は 0〜幅をはみ出すことがある＝東西のつなぎ目をまたいだとき） */
+  onBoxSelect?: (box: { x0: number; y0: number; x1: number; y1: number }) => void;
+  /** 右クリックした州（PC） */
+  onStateContext?: (id: string) => void;
+  /** まとめて選んだ師団のいる州（範囲選択・遠くへの移動の行き先待ち）。枠で示す */
+  groupStates?: string[];
+  /** 地図の上に出す「行き先の州を押してください」の帯 */
+  orderHint?: { text: string; onCancel: () => void };
 };
 
 type ViewBox = { x: number; y: number; w: number };
@@ -164,14 +172,22 @@ function countryLabels(view: GameView): CountryLabel[] {
 /** 一番引いたときの横幅（地図全体が縦にも横にも収まる幅） */
 const maxViewW = (asp: number) => Math.max(W, H / asp) * 1.02;
 
+/** 東西はつながっている（地球儀のように一周する）：横の位置は 0〜地図の幅に折り返す */
+const wrapX = (x: number) => ((x % W) + W) % W;
+
 function clampVb(v: ViewBox, asp: number): ViewBox {
   const w = Math.min(maxViewW(asp), Math.max(MIN_VIEW_W, v.w));
   const h = w * asp;
-  // 地図より広く引いたときは、その向きは真ん中に置く（端に寄って切れないように）
-  const x = w >= W ? (W - w) / 2 : Math.min(W - w * 0.25, Math.max(-w * 0.75, v.x));
+  // 地図より広く引いたときは、その向きは真ん中に置く（端に寄って切れないように）。
+  // 横は東西がつながっているので止めずに折り返す（右へ行き続けると日本の先にアメリカが出る）
+  const x = w >= W ? (W - w) / 2 : wrapX(v.x);
   const y = h >= H ? (H - h) / 2 : Math.min(H - h * 0.25, Math.max(-h * 0.75, v.y));
   return { x, y, w };
 }
+
+/** 画面の右端が地図の東の端を越えているか（越えていれば、地図の西側をもう1枚右につないで見せる） */
+const needsCopy = (v: ViewBox) => v.w < W && v.x + v.w > W;
+const WORLD_ID = 'wg-world';
 
 /** どの国にも属さない小さな島など（変わらない層） */
 const NeutralLayer = memo(function NeutralLayer() {
@@ -393,7 +409,22 @@ const CountryLabelLayer = memo(function CountryLabelLayer({ labels, countries, u
   );
 });
 
-export function MapView({ view, edges, me, selectedState, moveTargets, onStateClick, onPickOffshore, onBackgroundClick, canDragFrom, onDragOrder }: Props) {
+export function MapView({
+  view,
+  edges,
+  me,
+  selectedState,
+  moveTargets,
+  onStateClick,
+  onPickOffshore,
+  onBackgroundClick,
+  canDragFrom,
+  onDragOrder,
+  onBoxSelect,
+  onStateContext,
+  groupStates,
+  orderHint,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [aspect, setAspect] = useState(0.52);
@@ -413,14 +444,58 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   const order = useRef<{ from: string; over: string | null } | null>(null);
   const arrowRef = useRef<SVGLineElement>(null);
   const overRef = useRef<SVGPathElement>(null);
+  // 東西のつなぎ目の右に出す、地図のもう1枚（<use>）。要るときだけ中身をつなぐ
+  const copyRef = useRef<SVGUseElement>(null);
+  // 範囲選択：ボタンで切り替える（PC は Shift を押しながら引っぱっても）
+  const [boxMode, setBoxMode] = useState(false);
+  const box = useRef<{ x: number; y: number } | null>(null);
+  const boxRef = useRef<SVGRectElement>(null);
   const stateAt = (el: Element | null) => el?.closest('[data-state]')?.getAttribute('data-state') ?? null;
+  /** 地図の座標 (x, y) にある州。つなぎ目の右の1枚（<use>）の上では、押した要素から州が分からないので形で調べる */
+  const stateAtPoint = (px: number, py: number): string | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const x = wrapX(px);
+    const pt = svg.createSVGPoint();
+    pt.x = x;
+    pt.y = py;
+    for (const [id, g] of Object.entries(GEO.states)) {
+      const bb = g.bb;
+      if (x < bb[0] || x > bb[2] || py < bb[1] || py > bb[3]) continue;
+      const el = svg.querySelector(`g[data-state="${id}"] > path.territory`) as SVGPathElement | null;
+      if (el?.isPointInFill(pt)) return id;
+    }
+    return null;
+  };
+  const isCopy = (el: Element | null) => !!el && el === copyRef.current;
+  /** 押した・指した要素とその画面の位置から、州を決める */
+  const stateFrom = (el: Element | null, clientX: number, clientY: number) => {
+    if (isCopy(el)) {
+      const p = toSvg(clientX, clientY);
+      return stateAtPoint(p.x, p.y);
+    }
+    return stateAt(el);
+  };
   /** 画面のその位置にある州。上に重なっているパネルや表示は無視する（引っぱっている最中用） */
   const stateUnder = (x: number, y: number) => {
     for (const el of document.elementsFromPoint(x, y)) {
-      const id = stateAt(el);
+      const id = stateFrom(el, x, y);
       if (id) return id;
     }
     return null;
+  };
+  /** つなぎ目の右の1枚を、要るときだけつなぐ（つないでいる間だけ描く手間が増える） */
+  const syncCopy = (v: ViewBox) => {
+    const el = copyRef.current;
+    if (!el) return;
+    const on = needsCopy(v);
+    if (on === el.hasAttribute('href')) return;
+    if (on) el.setAttribute('href', `#${WORLD_ID}`);
+    else el.removeAttribute('href');
+  };
+  const endBox = () => {
+    box.current = null;
+    boxRef.current?.setAttribute('display', 'none');
   };
   const endOrder = () => {
     order.current = null;
@@ -441,6 +516,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       const v = live.current;
       if (!v || !svgRef.current) return;
       svgRef.current.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.w * aspect}`);
+      syncCopy(v);
       // 横幅が変わったとき（拡大縮小）だけ、印の大きさと省き方を切り替える。
       // どちらも CSS の変数・クラスひとつで決まるので、州ごとに描き直さなくてよい。
       // 移動だけのときは触らない（同じ値でも書き込むと、ブラウザが全部の印を計算し直すことがある）
@@ -458,6 +534,11 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   };
   const vbH = vb.w * aspect;
   const shown = live.current ?? vb; // 途中で描き直しが入っても、動かしている最中の位置を保つ
+
+  // 動かし終わった・拡大縮小したあとも、つなぎ目の右の1枚を合わせる
+  useLayoutEffect(() => {
+    syncCopy(live.current ?? vb);
+  });
 
   // 地図の枠の縦横比に合わせる（余白が出ないように）
   useLayoutEffect(() => {
@@ -532,6 +613,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       pinch.current = pinchDist();
       drag.current = null;
       endOrder();
+      endBox();
       for (const id of pointers.current.keys()) {
         try {
           svgRef.current?.setPointerCapture(id);
@@ -542,8 +624,13 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       return;
     }
     if (pointers.current.size > 2) return;
-    down.current = { state: stateAt(e.target as Element), t: performance.now() };
+    down.current = { state: stateFrom(e.target as Element, e.clientX, e.clientY), t: performance.now() };
     drag.current = { x: e.clientX, y: e.clientY, vb: live.current ?? vb, moved: false };
+    // 範囲選択：地図を動かす代わりに四角を描く
+    if (onBoxSelect && (boxMode || (e.pointerType === 'mouse' && e.shiftKey))) {
+      const p = toSvg(e.clientX, e.clientY);
+      box.current = { x: p.x, y: p.y };
+    }
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -563,7 +650,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     const d = drag.current;
     if (!d) {
       if (e.pointerType === 'mouse') {
-        const id = stateAt(e.target as Element);
+        const id = stateFrom(e.target as Element, e.clientX, e.clientY);
         if (id !== hover) setHover(id);
       }
       return;
@@ -576,6 +663,23 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    if (box.current) {
+      if (!d.moved) {
+        d.moved = true;
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      }
+      const p = toSvg(e.clientX, e.clientY);
+      const b = box.current;
+      const r = boxRef.current;
+      if (r) {
+        r.setAttribute('x', String(Math.min(b.x, p.x)));
+        r.setAttribute('y', String(Math.min(b.y, p.y)));
+        r.setAttribute('width', String(Math.abs(p.x - b.x)));
+        r.setAttribute('height', String(Math.abs(p.y - b.y)));
+        r.removeAttribute('display');
+      }
+      return;
+    }
     if (!d.moved) {
       d.moved = true;
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -594,9 +698,11 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       const p = toSvg(e.clientX, e.clientY);
       const over = stateUnder(e.clientX, e.clientY);
       o.over = over && over !== o.from ? over : null;
+      // つなぎ目をまたいで引っぱったときは、出発の州も近いほうの1枚から引く
+      const fx = Math.abs(p.x - from.x) > W / 2 ? from.x + (p.x > from.x ? W : -W) : from.x;
       const arrow = arrowRef.current;
       if (arrow) {
-        arrow.setAttribute('x1', String(from.x));
+        arrow.setAttribute('x1', String(fx));
         arrow.setAttribute('y1', String(from.y));
         arrow.setAttribute('x2', String(p.x));
         arrow.setAttribute('y2', String(p.y));
@@ -606,6 +712,11 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       if (hi) {
         if (o.over) {
           hi.setAttribute('d', GEO.states[o.over].d);
+          // つなぎ目の右の1枚の上を指しているときは、強調もそちらへずらす
+          const ox = GEO.states[o.over].x;
+          const sx = Math.abs(p.x - ox) > W / 2 ? (p.x > ox ? W : -W) : 0;
+          if (sx) hi.setAttribute('transform', `translate(${sx},0)`);
+          else hi.removeAttribute('transform');
           hi.removeAttribute('display');
         } else hi.setAttribute('display', 'none');
       }
@@ -623,6 +734,20 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
       suppressClick.current = true;
       drag.current = null;
       commitLive();
+      return;
+    }
+    const b = box.current;
+    if (b) {
+      // 範囲選択の終わり：少しでも引っぱっていれば、その四角の中の師団を選ぶ
+      const moved = !!drag.current?.moved;
+      const p = toSvg(e.clientX, e.clientY);
+      endBox();
+      drag.current = null;
+      if (moved && e.type === 'pointerup') {
+        suppressClick.current = true;
+        setBoxMode(false);
+        onBoxSelect?.({ x0: Math.min(b.x, p.x), y0: Math.min(b.y, p.y), x1: Math.max(b.x, p.x), y1: Math.max(b.y, p.y) });
+      } else suppressClick.current = moved;
       return;
     }
     const o = order.current;
@@ -646,6 +771,21 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   };
   const onBackground = () => {
     if (!suppressClick.current) onBackgroundClick();
+  };
+  /** つなぎ目の右の1枚を押した：形から州を調べる */
+  const onCopyClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (suppressClick.current) return;
+    const p = toSvg(e.clientX, e.clientY);
+    const id = stateAtPoint(p.x, p.y);
+    if (id) onStateClick(id);
+    else onBackgroundClick();
+  };
+  const onContextMenu = (e: React.MouseEvent) => {
+    if (!onStateContext) return;
+    e.preventDefault();
+    const id = stateFrom(e.target as Element, e.clientX, e.clientY);
+    if (id) onStateContext(id);
   };
 
   const states = view.states;
@@ -820,10 +960,11 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
   const related = (c: CountryId) => isFriendly(view, me, c) || wars.has(`${me}|${c}`);
 
   return (
-    <div className="map-wrap" ref={wrapRef}>
+    <div className={`map-wrap ${boxMode ? 'box-mode' : ''} ${orderHint ? 'picking' : ''}`} ref={wrapRef}>
       <svg
         ref={svgRef}
         className={`map lod-${lod}`}
+        onContextMenu={onContextMenu}
         style={{ '--ms': markScale } as React.CSSProperties}
         viewBox={`${shown.x} ${shown.y} ${shown.w} ${shown.w * aspect}`}
         preserveAspectRatio="xMidYMid slice"
@@ -844,8 +985,10 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
             </pattern>
           ))}
         </defs>
+        <rect x={-W} y={-H} width={W * 4} height={H * 3} className="sea" onClick={onBackground} />
+        {/* 地図の1枚分（東西のつなぎ目の右に、同じものを <use> でもう1枚つなぐ） */}
+        <g id={WORLD_ID}>
         <g onClick={onBackground}>
-          <rect x={-W} y={-H} width={W * 3} height={H * 3} className="sea" />
           <NeutralLayer />
         </g>
 
@@ -864,6 +1007,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
 
         {/* 選択中・移動先 */}
         {selectedState && <path d={GEO.states[selectedState].d} className="sel-outline" />}
+        {groupStates?.map((id) => <path key={`g-${id}`} d={GEO.states[id].d} className="group-outline" />)}
         {[...moveTargets].map((id) => (
           <path key={`t-${id}`} d={GEO.states[id].d} className={`target-outline ${atWar(view, me, states[id].owner) ? 'hostile' : ''}`} />
         ))}
@@ -1021,7 +1165,10 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
             );
           })}
         </g>
+        </g>
+        <use ref={copyRef} x={W} className="world-copy" onClick={onCopyClick} />
         {/* 引っぱって移動命令を出している最中の矢印と行き先（動かすたびに直接書き換える） */}
+        <rect ref={boxRef} className="box-select" display="none" />
         <path ref={overRef} className="drag-over" display="none" />
         <line ref={arrowRef} className="drag-arrow" markerEnd="url(#arrow)" display="none" />
       </svg>
@@ -1045,6 +1192,16 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         <button className="btn icon" onClick={() => centerOn(W / 2, H / 2, maxViewW(aspect))} title="世界全体">
           ⤢
         </button>
+        {onBoxSelect && (
+          <button
+            className={`btn icon map-mode ${boxMode ? 'on' : ''}`}
+            onClick={() => setBoxMode(!boxMode)}
+            aria-pressed={boxMode}
+            title="範囲選択：地図を引っぱって四角で囲むと、中の自国の師団をまとめて選びます（PCは Shift を押しながら引っぱっても）"
+          >
+            範囲
+          </button>
+        )}
         {view.alliances && (
           <button
             className={`btn icon map-mode ${allianceMode ? 'on' : ''}`}
@@ -1056,6 +1213,22 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
           </button>
         )}
       </div>
+      {orderHint && (
+        <div className="map-order-hint" role="status">
+          <span>{orderHint.text}</span>
+          <button className="btn sm" onClick={orderHint.onCancel}>
+            やめる
+          </button>
+        </div>
+      )}
+      {boxMode && !orderHint && (
+        <div className="map-order-hint" role="status">
+          <span>地図を引っぱって、師団を四角で囲んでください</span>
+          <button className="btn sm" onClick={() => setBoxMode(false)}>
+            やめる
+          </button>
+        </div>
+      )}
       {allianceMode && (
         <div className="map-factions">
           {view.factions.filter((f) => f.members.length > 0).length === 0 ? (

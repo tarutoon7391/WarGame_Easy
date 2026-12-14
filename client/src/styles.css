@@ -3884,3 +3884,255 @@ body {
   fill: #e0352b;
   font-size: 16px;
 }
+
+/* ---------- 地図：同盟モード・範囲選択・行き先待ち ---------- */
+.map-zoom .btn.map-mode {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.map-zoom .btn.map-mode.on {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: #fff;
+}
+.game.phone .map-zoom .btn.map-mode {
+  font-size: 13px;
+}
+.game.phone .map-zoom .btn.map-mode.on {
+  background: var(--accent-dim);
+}
+/* 同盟モード：同盟に入っていない国は少し沈めて、同盟の色が目立つように */
+.territory.solo {
+  fill-opacity: 0.28;
+}
+.territory.solo:hover {
+  fill-opacity: 0.45;
+}
+.map-factions {
+  position: absolute;
+  left: 10px;
+  bottom: 40px;
+  max-width: min(520px, 60%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 5px 9px;
+  font-size: 11px;
+  background: rgba(14, 20, 27, 0.85);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.map-factions span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.game.phone .map-factions {
+  left: calc(var(--ph-left) + 56px);
+  top: 8px;
+  bottom: auto;
+  max-width: 45%;
+}
+.group-outline {
+  fill: rgba(143, 211, 255, 0.16);
+  stroke: #8fd3ff;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.box-select {
+  fill: rgba(143, 211, 255, 0.12);
+  stroke: #8fd3ff;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.map-wrap.box-mode .map,
+.map-wrap.picking .map {
+  cursor: crosshair;
+}
+.map-order-hint {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  max-width: min(560px, 70%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  font-size: 12px;
+  background: rgba(14, 20, 27, 0.92);
+  border: 1px solid #8fd3ff;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.map-order-hint span {
+  min-width: 0;
+}
+.game.phone .map-order-hint {
+  top: 8px;
+  max-width: 52%;
+  font-size: 12px;
+}
+.game.phone .map-order-hint .btn {
+  min-height: 40px;
+  padding: 0 10px;
+}
+.far-move-row {
+  margin-top: 6px;
+}
+.ph-chip .ph-btn.far-move {
+  height: 40px;
+  padding: 0 8px;
+  flex: none;
+}
+
+/* ---------- 軍：送る師団の数を選ぶ欄 ---------- */
+.army-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 4px;
+  background: var(--panel2);
+}
+.aa-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: 12px;
+}
+.aa-hint {
+  line-height: 1.4;
+}
+.aa-actions {
+  display: flex;
+  gap: 6px;
+}
+.army-amount.phone {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+}
+.army-amount.phone .aa-count .dc {
+  gap: 8px;
+}
+.army-amount.phone .dc-step,
+.army-amount.phone .dc-preset {
+  height: 44px;
+  min-width: 44px;
+  font-weight: 700;
+}
+.army-amount.phone .aa-actions {
+  margin-top: auto;
+}
+.army-amount.phone .aa-actions .ph-btn {
+  flex: 1;
+}
+
+/* ---------- 外交：戦争中一覧・同盟一覧 ---------- */
+.wl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel2);
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+.wl-row.war {
+  border-left-color: var(--danger);
+}
+.wl-row.mine {
+  border-color: var(--accent-dim);
+  border-left-color: var(--accent);
+}
+.wl-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wl-line.wrap {
+  flex-wrap: wrap;
+  white-space: normal;
+  row-gap: 2px;
+}
+.wl-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.wl-faction {
+  color: var(--accent);
+  flex: none;
+}
+.wl-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.wl-name.me {
+  font-weight: 700;
+  color: #fff3cf;
+}
+.wl-name.gone {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.wl-vs {
+  color: #ff9d92;
+  flex: none;
+}
+.wl-count,
+.wl-since {
+  color: var(--muted);
+  font-size: 11px;
+}
+/* スマホ：1行に収まる高さで、はみ出した国は省く */
+.ph-row .wl-row {
+  justify-content: center;
+  padding: 3px 8px;
+}
+.ph-row .wl-line.wrap {
+  flex-wrap: nowrap;
+}
+.ph-seg {
+  gap: 4px;
+}
+.ph-btn.seg {
+  flex: 1;
+}
+.ph-btn.seg.sel {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: #fff;
+}

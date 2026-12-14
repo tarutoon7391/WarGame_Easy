@@ -9,14 +9,16 @@ type Props = {
   /** 今選んでいる師団のID */
   selected: string[];
   onChange: (ids: string[]) => void;
+  /** 先に選ぶ順（小さいほど先）。軍の割り当てでは、首都にいない師団を先に選んで首都を空にしない */
+  rank?: (d: Division) => number;
 };
 
 const TYPES: DivisionType[] = ['infantry', 'tank'];
 
-/** 元気な師団（組織力→戦力の順）から先に選ぶ */
-function best(divs: Division[], n: number): string[] {
+/** 元気な師団（組織力→戦力の順）から先に選ぶ。rank があればそれを最優先 */
+function bestBy(divs: Division[], n: number, rank?: (d: Division) => number): string[] {
   return [...divs]
-    .sort((a, b) => orgRatio(b) - orgRatio(a) || b.strength - a.strength || (a.id < b.id ? -1 : 1))
+    .sort((a, b) => (rank ? rank(a) - rank(b) : 0) || orgRatio(b) - orgRatio(a) || b.strength - a.strength || (a.id < b.id ? -1 : 1))
     .slice(0, Math.max(0, n))
     .map((d) => d.id);
 }
@@ -63,7 +65,8 @@ function NumInput({ value, max, label, onCommit }: { value: number; max: number;
 }
 
 /** 送る師団の数を決める：兵科ごとの −／数を打ち込む／＋、合計、「全部」「半分」 */
-export function DivCount({ mine, selected, onChange }: Props) {
+export function DivCount({ mine, selected, onChange, rank }: Props) {
+  const best = (divs: Division[], n: number) => bestBy(divs, n, rank);
   const sel = new Set(selected);
   const byType = (t: DivisionType) => mine.filter((d) => d.type === t);
   const count = (t: DivisionType) => byType(t).filter((d) => sel.has(d.id)).length;

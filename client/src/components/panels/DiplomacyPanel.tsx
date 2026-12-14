@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../../shared/constants';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, buildAdjacency, declared, divisionsOf, exitDays, factoryTotals, majors, minors, neighborCountries, sameFaction, victoryPoints } from '../../lib/game';
+import { atWar, buildAdjacency, warGroups, declared, divisionsOf, exitDays, factoryTotals, majors, minors, neighborCountries, sameFaction, victoryPoints } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
 import { Chip, Section } from '../ui';
+import { FactionRow, WarRow } from '../WarList';
 
 type Props = {
   view: GameView;
@@ -23,6 +24,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
   const incoming = view.proposals.filter((p) => p.to === me);
   const myCapitulated = view.countries[me].capitulated;
   // 自分の同盟にいる、ほかの国の数
+  const wars = useMemo(() => warGroups(view, me), [view, me]);
   const alliesCount = (view.factions.find((f) => f.id === view.countries[me].faction)?.members.length ?? 1) - 1;
 
   const relation = (c: CountryId): { text: string; cls: string } => {
@@ -266,18 +268,25 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
         </div>
       </Section>
 
+      <Section title="戦争中">
+        {wars.length === 0 ? (
+          <p className="hint">いまはどこも戦争していません。</p>
+        ) : (
+          <div className="wl-list">
+            {wars.map((g) => (
+              <WarRow key={g.key} view={view} group={g} me={me} since={dayToJapanese(g.since)} />
+            ))}
+          </div>
+        )}
+      </Section>
+
       {view.factions.length > 0 && (
         <Section title="同盟">
-          {view.factions.map((f) => (
-            <div key={f.id} className="faction-row">
-              <b>{f.name}</b>
-              <span>
-                {f.members.map((m) => (
-                  <Chip key={m} view={view} id={m} />
-                ))}
-              </span>
-            </div>
-          ))}
+          <div className="wl-list">
+            {view.factions.map((f) => (
+              <FactionRow key={f.id} view={view} faction={f} me={me} />
+            ))}
+          </div>
         </Section>
       )}
     </div>

@@ -14,9 +14,11 @@ import {
   sameFaction,
   seaAttackPct,
   exitDays,
+  warGroups,
 } from '../../lib/game';
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
+import { FactionRow, WarRow } from '../WarList';
 import { Icon } from '../Icon';
 import { Bar, Chip, UnitCount } from '../ui';
 import { FitList, Paged } from './Paged';
@@ -263,6 +265,9 @@ export function PhoneDiplomacy({
 }: Base & { staticData: StaticData; selectedState: string | null }) {
   const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<CountryId | null>(null);
+  // 国の一覧（宣戦・同盟の操作）・同盟一覧・戦争中一覧を切り替える
+  const [mode, setMode] = useState<'countries' | 'factions' | 'wars'>('countries');
+  const wars = useMemo(() => warGroups(view, me), [view, me]);
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const myCapitulated = view.countries[me].capitulated;
   const incoming = new Set(view.proposals.filter((p) => p.to === me).map((p) => p.from));
@@ -297,124 +302,169 @@ export function PhoneDiplomacy({
     return { text: `師団${divisionsOf(view, c).length}・工場${f.civ + f.mil}`, cls: '' };
   };
 
+  const modeBtn = (m: typeof mode, label: string) => (
+    <button className={`ph-btn wide seg ${mode === m ? 'sel' : ''}`} aria-pressed={mode === m} onClick={() => setMode(m)}>
+      {label}
+    </button>
+  );
+  const head = (
+    <div className="ph-head ph-seg">
+      {modeBtn('countries', '国')}
+      {view.alliances && modeBtn('factions', `同盟${view.factions.length ? view.factions.length : ''}`)}
+      {modeBtn('wars', `戦争中${wars.length ? wars.length : ''}`)}
+    </div>
+  );
+  if (mode === 'wars') {
+    return (
+      <>
+        {head}
+        <Paged
+          items={wars}
+          rowH={56}
+          gap={4}
+          keyOf={(g) => g.key}
+          render={(g) => <WarRow view={view} group={g} me={me} />}
+          empty={<p className="ph-empty">いまはどこも戦争していません。</p>}
+        />
+      </>
+    );
+  }
+  if (mode === 'factions') {
+    return (
+      <>
+        {head}
+        <Paged
+          items={view.factions}
+          rowH={56}
+          gap={4}
+          keyOf={(f) => f.id}
+          render={(f) => <FactionRow view={view} faction={f} me={me} />}
+          empty={<p className="ph-empty">同盟はまだありません。</p>}
+        />
+      </>
+    );
+  }
   return (
-    <Paged
-      items={list}
-      rowH={48}
-      gap={4}
-      keyOf={(c) => c}
-      render={(c) => {
-        const cc = view.countries[c];
-        const rel = relation(c);
-        const war = atWar(view, me, c);
-        const ally = sameFaction(view, me, c);
-        const leaving = ally && (exitDays(view, me) !== null || exitDays(view, c) !== null);
-        const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
-        const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
-        const canAct = !cc.capitulated && !myCapitulated;
-        return (
-          <div className="ph-dip">
-            <div className="ph-card-main">
-              <span>
-                <Chip view={view} id={c} />
-                <PlayerTag countryId={c} humanOnly={!cc.major} />
-              </span>
-              <span className={`ph-sub ${rel.cls}`}>{rel.text}</span>
-            </div>
-            {canAct && !ally && incoming.has(c) && (
-              <>
-                <button className="ph-btn wide primary" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: true })}>
-                  受ける
-                </button>
-                <button className="ph-btn wide" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: false })}>
-                  断る
-                </button>
-              </>
-            )}
-            {canAct && !ally && !incoming.has(c) && confirmWar === c && (
-              <>
-                <button
-                  className="ph-btn wide danger"
-                  onClick={() => {
-                    onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
-                    setConfirmWar(null);
-                  }}
-                >
-                  宣戦する
-                </button>
-                <button className="ph-btn wide" onClick={() => setConfirmWar(null)}>
-                  やめる
-                </button>
-              </>
-            )}
-            {canAct && ally && leaving && (
-              <>
-                {exitDays(view, me) !== null && (
-                  <button className="ph-btn wide" onClick={() => onCommand({ type: 'cancelLeaveAlliance', countryId: me })}>
-                    通告取消
+    <>
+      {head}
+      <Paged
+        items={list}
+        rowH={48}
+        gap={4}
+        keyOf={(c) => c}
+        render={(c) => {
+          const cc = view.countries[c];
+          const rel = relation(c);
+          const war = atWar(view, me, c);
+          const ally = sameFaction(view, me, c);
+          const leaving = ally && (exitDays(view, me) !== null || exitDays(view, c) !== null);
+          const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
+          const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
+          const canAct = !cc.capitulated && !myCapitulated;
+          return (
+            <div className="ph-dip">
+              <div className="ph-card-main">
+                <span>
+                  <Chip view={view} id={c} />
+                  <PlayerTag countryId={c} humanOnly={!cc.major} />
+                </span>
+                <span className={`ph-sub ${rel.cls}`}>{rel.text}</span>
+              </div>
+              {canAct && !ally && incoming.has(c) && (
+                <>
+                  <button className="ph-btn wide primary" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: true })}>
+                    受ける
                   </button>
-                )}
-                {!isDeclared && (
+                  <button className="ph-btn wide" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: false })}>
+                    断る
+                  </button>
+                </>
+              )}
+              {canAct && !ally && !incoming.has(c) && confirmWar === c && (
+                <>
                   <button
                     className="ph-btn wide danger"
-                    onClick={() => onCommand({ type: 'declareWar', countryId: me, targetCountryId: c })}
+                    onClick={() => {
+                      onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
+                      setConfirmWar(null);
+                    }}
                   >
                     宣戦する
                   </button>
-                )}
-              </>
-            )}
-            {canAct && ally && !leaving && confirmLeave === c && (
-              <>
-                <button
-                  className="ph-btn wide danger-outline"
-                  onClick={() => {
-                    onCommand({ type: 'leaveAlliance', countryId: me });
-                    setConfirmLeave(null);
-                  }}
-                >
-                  解除通告
-                </button>
-                <button
-                  className="ph-btn wide danger"
-                  onClick={() => {
-                    // 解除と宣戦を同じ日に通告する（同盟が切れる日に開戦する）
-                    onCommand({ type: 'leaveAlliance', countryId: me });
-                    onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
-                    setConfirmLeave(null);
-                  }}
-                >
-                  解除＋宣戦
-                </button>
-                <button className="ph-btn" onClick={() => setConfirmLeave(null)}>
-                  やめる
-                </button>
-              </>
-            )}
-            {canAct && ally && !leaving && confirmLeave !== c && (
-              <button className="ph-btn wide danger-outline" onClick={() => setConfirmLeave(c)}>
-                同盟解除
-              </button>
-            )}
-            {canAct && !ally && !incoming.has(c) && confirmWar !== c && (
-              <>
-                {view.alliances && (cc.major || !view.countries[me].major) && (
-                  <button
-                    className="ph-btn wide"
-                    disabled={war || ally || proposed || isDeclared}
-                    onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
-                  >
-                    同盟
+                  <button className="ph-btn wide" onClick={() => setConfirmWar(null)}>
+                    やめる
                   </button>
-                )}
-                <button className="ph-btn wide danger-outline" disabled={war || ally || isDeclared} onClick={() => setConfirmWar(c)}>
-                  宣戦
+                </>
+              )}
+              {canAct && ally && leaving && (
+                <>
+                  {exitDays(view, me) !== null && (
+                    <button className="ph-btn wide" onClick={() => onCommand({ type: 'cancelLeaveAlliance', countryId: me })}>
+                      通告取消
+                    </button>
+                  )}
+                  {!isDeclared && (
+                    <button
+                      className="ph-btn wide danger"
+                      onClick={() => onCommand({ type: 'declareWar', countryId: me, targetCountryId: c })}
+                    >
+                      宣戦する
+                    </button>
+                  )}
+                </>
+              )}
+              {canAct && ally && !leaving && confirmLeave === c && (
+                <>
+                  <button
+                    className="ph-btn wide danger-outline"
+                    onClick={() => {
+                      onCommand({ type: 'leaveAlliance', countryId: me });
+                      setConfirmLeave(null);
+                    }}
+                  >
+                    解除通告
+                  </button>
+                  <button
+                    className="ph-btn wide danger"
+                    onClick={() => {
+                      // 解除と宣戦を同じ日に通告する（同盟が切れる日に開戦する）
+                      onCommand({ type: 'leaveAlliance', countryId: me });
+                      onCommand({ type: 'declareWar', countryId: me, targetCountryId: c });
+                      setConfirmLeave(null);
+                    }}
+                  >
+                    解除＋宣戦
+                  </button>
+                  <button className="ph-btn" onClick={() => setConfirmLeave(null)}>
+                    やめる
+                  </button>
+                </>
+              )}
+              {canAct && ally && !leaving && confirmLeave !== c && (
+                <button className="ph-btn wide danger-outline" onClick={() => setConfirmLeave(c)}>
+                  同盟解除
                 </button>
-              </>
-            )}
-          </div>
-        );
-      }}
-    />
+              )}
+              {canAct && !ally && !incoming.has(c) && confirmWar !== c && (
+                <>
+                  {view.alliances && (cc.major || !view.countries[me].major) && (
+                    <button
+                      className="ph-btn wide"
+                      disabled={war || ally || proposed || isDeclared}
+                      onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
+                    >
+                      同盟
+                    </button>
+                  )}
+                  <button className="ph-btn wide danger-outline" disabled={war || ally || isDeclared} onClick={() => setConfirmWar(c)}>
+                    宣戦
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        }}
+      />
+    </>
   );
 }

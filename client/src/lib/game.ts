@@ -175,3 +175,43 @@ export function formatManpower(n: number): string {
 export function seaAttackPct(bonus: number): number {
   return Math.round(Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + bonus)) * 100);
 }
+
+/** 戦争の一方の側：同盟ならその名前、同盟でなければ null（国の名前だけ出す） */
+export type WarSide = { faction: string | null; members: CountryId[] };
+/** 「どの陣営とどの陣営が戦っているか」の1行。同じ同盟どうしの戦争はまとめる */
+export type WarGroup = { key: string; a: WarSide; b: WarSide; since: number };
+
+/** 戦争中一覧：国どうしの戦争を、同盟（同盟でない国はその国だけ）の組ごとにまとめる。me の入った組を先に */
+export function warGroups(v: GameView, me?: CountryId): WarGroup[] {
+  const sideOf = (c: CountryId) => v.countries[c]?.faction ?? `c:${c}`;
+  const factionName = (key: string) => (key.startsWith('c:') ? null : (v.factions.find((f) => f.id === key)?.name ?? null));
+  const groups = new Map<string, { a: string; b: string; am: Set<CountryId>; bm: Set<CountryId>; since: number }>();
+  for (const w of v.wars) {
+    if (!v.countries[w.a] || !v.countries[w.b]) continue;
+    let [x, y] = [w.a, w.b];
+    let [sx, sy] = [sideOf(x), sideOf(y)];
+    if (sx > sy) {
+      [x, y] = [y, x];
+      [sx, sy] = [sy, sx];
+    }
+    const key = `${sx}|${sy}`;
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { a: sx, b: sy, am: new Set(), bm: new Set(), since: w.since }));
+    g.am.add(x);
+    g.bm.add(y);
+    g.since = Math.min(g.since, w.since);
+  }
+  const major = (c: CountryId) => (v.countries[c].major ? 0 : 1);
+  const order = (s: Set<CountryId>) => [...s].sort((p, q) => major(p) - major(q));
+  const out: WarGroup[] = [...groups.entries()].map(([key, g]) => {
+    let a: WarSide = { faction: factionName(g.a), members: order(g.am) };
+    let b: WarSide = { faction: factionName(g.b), members: order(g.bm) };
+    // 自分の側を左に
+    if (me && b.members.includes(me)) [a, b] = [b, a];
+    return { key, a, b, since: g.since };
+  });
+  const mine = (g: WarGroup) => (me && (g.a.members.includes(me) || g.b.members.includes(me)) ? 0 : 1);
+  const size = (g: WarGroup) => g.a.members.length + g.b.members.length;
+  const majorCount = (g: WarGroup) => [...g.a.members, ...g.b.members].filter((c) => v.countries[c].major).length;
+  return out.sort((p, q) => mine(p) - mine(q) || majorCount(q) - majorCount(p) || size(q) - size(p) || p.since - q.since);
+}

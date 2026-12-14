@@ -380,30 +380,9 @@ function UnitMark({ kind, n, color, textColor, mine }: { kind: 'inf' | 'tank'; n
   );
 }
 
-/** 移動中の印の向きの矢印（a：前の縁に三角、b：前に離して二重の山形、c：印を貫く矢、d：印の上に小さな矢）。いまはbを使う */
-const ARROW_STYLE: string = 'b';
-function heads(style: string, heading: number, ext: number, color: string, mine: boolean, up = ext) {
-  const cls = `moving-tip ${mine ? 'mine' : ''}`;
-  if (style === 'b')
-    return (
-      <g transform={`rotate(${heading})`}>
-        {[ext + 4, ext + 10].map((x) => (
-          <g key={x}>
-            <path d={`M${x},-6 l6,6 l-6,6`} className={`moving-chev ${mine ? 'mine' : ''}`} />
-            <path d={`M${x},-6 l6,6 l-6,6`} stroke={color} className="moving-chev-fg" />
-          </g>
-        ))}
-      </g>
-    );
-  if (style === 'c') return <path transform={`rotate(${heading})`} d={`M${ext + 3},-6 l10,6 l-10,6z`} fill={color} className={cls} />;
-  if (style === 'd')
-    return (
-      <g transform={`translate(0,${-up - 9}) rotate(${heading})`}>
-        <line x1={-7} y1={0} x2={3} y2={0} className={`moving-shaft small ${mine ? 'mine' : ''}`} />
-        <path d="M2,-5 l8,5 l-8,5z" fill={color} className={cls} />
-      </g>
-    );
-  return <path transform={`rotate(${heading})`} d={`M${ext + 1},-6 l9,6 l-9,6z`} fill={color} className={cls} />;
+/** 移動中の印の向きの矢印：進む向きの、印の前の端に三角をひとつ */
+function heads(heading: number, ext: number, color: string, mine: boolean) {
+  return <path transform={`rotate(${heading})`} d={`M${ext + 1},-6 l9,6 l-9,6z`} fill={color} className={`moving-tip ${mine ? 'mine' : ''}`} />;
 }
 
 /** 州の印（都市）・名前・師団数。中身が変わった州だけ描き直す */
@@ -1550,11 +1529,6 @@ export function MapView({
               >
                 <title>{tip}</title>
                 <g className="ms">
-                  {ARROW_STYLE === 'c' && (
-                    <g transform={`rotate(${heading})`}>
-                      <line x1={-ext - 9} y1={0} x2={ext + 6} y2={0} className={`moving-shaft ${mine ? 'mine' : ''}`} />
-                    </g>
-                  )}
                   {click && <circle r={total / 2 + 3} className="moving-hit" />}
                   {marks.map((m, i) => {
                     const cx = bx + halves[i];
@@ -1565,7 +1539,7 @@ export function MapView({
                       </g>
                     );
                   })}
-                  {heads(ARROW_STYLE, heading, ext, c.color, mine, Math.max(...halves))}
+                  {heads(heading, ext, c.color, mine)}
                 </g>
               </g>
             ));

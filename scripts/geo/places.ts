@@ -1287,6 +1287,8 @@ export const LAND_LINKS: [string, string, string][] = [
   ['ist', 'tbrs', 'ボスポラス海峡'],
   ['vla', 'kchj', '豆満江'],
   ['dmak', 'dhol', 'セラム海'],
+  ['echi', 'qbc', 'サグネ川からケベックへ'],
+  ['emon', 'qbc', 'セントローレンス川'],
 ];
 
 /** 地図データでは陸地になっている運河・狭い海峡（海の道を探すときだけ海として扱う） */

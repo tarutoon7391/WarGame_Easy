@@ -60,6 +60,19 @@ export function runFieldAI(state: GameState, id: CountryId, memory: FieldMemory,
   return cmds;
 }
 
+/**
+ * 人間の国の自動生産。オンにした分だけ、AIと同じ決め方で工場の建設・師団の生産をキューに足す
+ * （キューが少ないときだけ足すので、自分で積んだ分はそのまま進む）
+ */
+export function runAutoBuild(state: GameState, id: CountryId, index?: AiIndex): Command[] {
+  const c = state.countries[id];
+  if (c.capitulated || c.controller !== 'human' || state.gameOver || !c.autoBuild) return [];
+  const cmds: Command[] = [];
+  if (c.autoBuild.factories) planConstruction(state, id, cmds);
+  if (c.autoBuild.divisions) planProduction(state, id, index ?? buildAiIndex(state), cmds);
+  return cmds;
+}
+
 function planFocus(state: GameState, id: CountryId, cmds: Command[]): void {
   const c = state.countries[id];
   if (c.currentFocus) return;

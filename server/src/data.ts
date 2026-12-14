@@ -173,9 +173,9 @@ function minorFocuses(c: CountryId, name: string, scale: number): Focus[] {
     f('defense', 1, 2, ['fort'], { defensePct: 0.08, manpowerFlat: 15000 }),
     f('heavy', 2, 2, ['capital'], { civFactories: 2, factorySlots: 3 }),
     f('arms', 3, 2, ['rail'], { milFactories: 2, productionPct: 0.05 }),
-    // 4段目（左の2つはどちらか1つ）
-    f('advisors', 0, 3, ['elite'], { attackPct: 0.08, productionPct: 0.05 }, { exclusive: ['neutral'] }),
-    f('neutral', 1, 3, ['defense'], { defensePct: 0.1, manpowerPct: 0.1 }, { exclusive: ['advisors'] }),
+    // 4段目（小国の方針は分かれ道なし。どの方針も全部取れる）
+    f('advisors', 0, 3, ['elite'], { attackPct: 0.08, productionPct: 0.05 }),
+    f('neutral', 1, 3, ['defense'], { defensePct: 0.1, manpowerPct: 0.1 }),
     f('works', 2, 3, ['heavy', 'arms'], { milFactories: 2, factorySlots: 2 }),
     // 海のない国は、海の方針のかわりに山岳・機動の方針
     f('navy', 3, 3, ['arms'], flavor?.land ? { attackPct: 0.05, defensePct: 0.05 } : { seaAttackPct: 0.15 }),

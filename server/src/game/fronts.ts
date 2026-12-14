@@ -69,6 +69,7 @@ export function planFronts(state: GameState): void {
     if (target.capitulated || isFriendly(state, d.owner, d.front)) {
       d.front = null;
       d.frontStateId = null;
+      d.hold = false;
       continue;
     }
     const key = `${d.owner}>${d.front}`;
@@ -202,6 +203,7 @@ export function runOffensives(state: GameState): void {
     if (!d.front || !isIdle(d)) continue;
     const country = state.countries[d.owner];
     if (!country.offensives.includes(d.front)) continue;
+    if (d.hold) continue; // 攻勢に使う数から外した師団は守りに残る
     if (!atWar(state, d.owner, d.front)) continue;
     if (d.stateId !== d.frontStateId) continue;
     if (d.org < maxOrg(d) * BALANCE.OFFENSIVE_MIN_ORG_RATIO) continue;

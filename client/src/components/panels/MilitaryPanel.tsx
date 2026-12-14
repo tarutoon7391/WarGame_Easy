@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
 import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio, seaAttackPct } from '../../lib/game';
+import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
+import { PlayerTag } from '../PlayerTag';
 import { Bar, Chip, Section, UnitCount } from '../ui';
 
 type Props = {
@@ -12,6 +14,10 @@ type Props = {
 
 export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
+  // 数を決めている命令（割り当て・攻勢・集結）。同時に開くのは1つだけ
+  const [amount, setAmount] = useState<AmountMode | null>(null);
+  const sameMode = (a: AmountMode | null, b: AmountMode) => !!a && a.kind === b.kind && ('target' in a ? a.target : '') === ('target' in b ? b.target : '');
+  const toggleAmount = (m: AmountMode) => setAmount(sameMode(amount, m) ? null : m);
   const divs = divisionsOf(view, me);
   const inf = divs.filter((d) => d.type === 'infantry').length;
   const tank = divs.length - inf;
@@ -53,12 +59,12 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
 
       <div className="row-buttons rally-row">
         <button
-          className="btn sm"
+          className={`btn sm ${amount?.kind === 'rally' ? 'on' : ''}`}
           disabled={divs.length === 0}
-          title={`自国の師団をすべて首都${view.states[me_.capital]?.name ?? ''}へ向かわせる。国境の割り当ては外れる`}
-          onClick={() => onCommand({ type: 'rallyCapital', countryId: me })}
+          title={`自国の師団を首都${view.states[me_.capital]?.name ?? ''}へ向かわせる（数を選べる）。国境の割り当ては外れる`}
+          onClick={() => toggleAmount({ kind: 'rally' })}
         >
-          首都に集結
+          首都に集結…
         </button>
         <button
           className="btn sm"
@@ -69,6 +75,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
           集結を解除{rallying > 0 ? `（${rallying}）` : ''}
         </button>
       </div>
+      {amount?.kind === 'rally' && <ArmyAmount view={view} me={me} mode={amount} onCommand={onCommand} onClose={() => setAmount(null)} />}
 
       <Section title="戦線（国境への割り当て）">
         <div className="front-list">
@@ -78,30 +85,30 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
             const decl = view.declarations.find((d) => (d.from === me && d.to === t) || (d.from === t && d.to === me));
             const border = borderCount(t);
             const on = me_.offensives.includes(t);
+            const attackers = on ? offensiveAttackers(view, me, t).length : 0;
+            const open = amount && 'target' in amount && amount.target === t ? amount : null;
             return (
               <div key={t} className={`front-row ${war ? 'war' : ''}`}>
                 <div className="front-top">
                   <Chip view={view} id={t} />
+                  <PlayerTag countryId={t} humanOnly />
                   <span className={`tag ${war ? 'danger' : decl ? 'warn' : ''}`}>
                     {war ? '戦争中' : decl ? `開戦まで${decl.daysLeft}日` : '平時'}
                   </span>
                   <span className="muted small">{border > 0 ? `国境${border}州` : '国境なし'}</span>
-                  <span className="front-count">{assigned.length}師団</span>
+                  <span className="front-count">
+                    {assigned.length}師団
+                    {on && attackers < assigned.length && <span className="muted small">（攻勢{attackers}）</span>}
+                  </span>
                 </div>
                 <div className="front-actions">
                   <button
-                    className="btn sm"
-                    disabled={unassigned.length === 0}
-                    onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: unassigned.map((d) => d.id), targetCountryId: t })}
+                    className={`btn sm ${open?.kind === 'assign' ? 'on' : ''}`}
+                    disabled={divs.length === assigned.length}
+                    title="未割り当て・ほかの国境の師団から、数を選んで割り当てる"
+                    onClick={() => toggleAmount({ kind: 'assign', target: t })}
                   >
-                    未割当を割り当て
-                  </button>
-                  <button
-                    className="btn sm"
-                    disabled={divs.length === 0}
-                    onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: divs.map((d) => d.id), targetCountryId: t })}
-                  >
-                    全師団
+                    割り当て…
                   </button>
                   <button
                     className="btn sm"
@@ -112,17 +119,24 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
                   </button>
                   <button
                     className={`btn sm toggle ${on ? 'on' : ''}`}
-                    onClick={() => onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: !on })}
-                    title={war ? '割り当てた師団が自動で攻め込みます' : '戦争が始まると自動で攻め込みます'}
+                    disabled={!on && assigned.length === 0}
+                    onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : toggleAmount({ kind: 'offensive', target: t }))}
+                    title={on ? '攻勢をやめる' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
                   >
                     攻勢 {on ? 'ON' : 'OFF'}
                   </button>
+                  {on && (
+                    <button className={`btn sm ${open?.kind === 'offensive' ? 'on' : ''}`} onClick={() => toggleAmount({ kind: 'offensive', target: t })}>
+                      攻勢の数…
+                    </button>
+                  )}
                 </div>
+                {open && <ArmyAmount key={open.kind} view={view} me={me} mode={open} onCommand={onCommand} onClose={() => setAmount(null)} />}
               </div>
             );
           })}
         </div>
-        <div className="hint">攻勢ONの国境では、組織力が7割以上の師団が勝てそうな敵州へ自動で攻め込みます。小国はここに出ていなくても、宣戦布告すると現れます。</div>
+        <div className="hint">攻勢ONの国境では、攻勢に選んだ師団のうち組織力が7割以上の師団が、勝てそうな敵州へ自動で攻め込みます。選ばなかった師団は守りに残ります。小国はここに出ていなくても、宣戦布告すると現れます。</div>
       </Section>
 
       <Section title={`戦闘 ${myBattles.length}`}>

@@ -15,6 +15,7 @@ import {
   seaAttackPct,
   exitDays,
 } from '../../lib/game';
+import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
 import { Bar, Chip, UnitCount } from '../ui';
@@ -32,6 +33,11 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const mine = view.countries[me];
   const targets = frontTargets(view, me);
+  // 数を決めている命令。開いている間は、引き出し全体を数を決める画面にする（詰めすぎないように）
+  const [amount, setAmount] = useState<AmountMode | null>(null);
+  if (amount) {
+    return <ArmyAmount phone view={view} me={me} mode={amount} onCommand={onCommand} onClose={() => setAmount(null)} />;
+  }
   return (
     <>
       <div className="ph-summary">
@@ -40,8 +46,8 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
         <span className="muted">海越しの攻撃 {seaAttackPct(mine.modifiers.seaAttack)}％</span>
       </div>
       <div className="ph-rally">
-        <button className="ph-btn wide" disabled={divs.length === 0} onClick={() => onCommand({ type: 'rallyCapital', countryId: me })}>
-          首都に集結
+        <button className="ph-btn wide" disabled={divs.length === 0} onClick={() => setAmount({ kind: 'rally' })}>
+          首都に集結…
         </button>
         <button className="ph-btn wide" disabled={rallying === 0} onClick={() => onCommand({ type: 'cancelRally', countryId: me })}>
           集結を解除{rallying > 0 ? `（${rallying}）` : ''}
@@ -57,20 +63,24 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
           const war = atWar(view, me, t);
           const decl = view.declarations.find((d) => (d.from === me && d.to === t) || (d.from === t && d.to === me));
           const on = mine.offensives.includes(t);
+          const attackers = on ? offensiveAttackers(view, me, t).length : 0;
           return (
             <div className={`ph-card ${war ? 'war' : ''}`}>
               <div className="ph-card-main">
-                <Chip view={view} id={t} />
+                <span>
+                  <Chip view={view} id={t} />
+                  <PlayerTag countryId={t} humanOnly />
+                </span>
                 <span className={`ph-sub ${war ? 'danger' : decl ? 'warn' : ''}`}>
                   {war ? '戦争中・' : decl ? `開戦まで${decl.daysLeft}日・` : ''}
-                  {assigned.length}師団
+                  {assigned.length}師団{on && attackers < assigned.length ? `（攻勢${attackers}）` : ''}
                 </span>
               </div>
               <button
                 className="ph-btn"
-                disabled={unassigned.length === 0}
-                onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: unassigned.map((d) => d.id), targetCountryId: t })}
-                aria-label={`未割り当ての師団を${view.countries[t].name}国境へ`}
+                disabled={divs.length === assigned.length}
+                onClick={() => setAmount({ kind: 'assign', target: t })}
+                aria-label={`${view.countries[t].name}国境へ割り当てる師団の数を選ぶ`}
               >
                 割当
               </button>
@@ -84,7 +94,9 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
               <button
                 className={`ph-btn wide ${on ? 'on' : ''}`}
                 aria-pressed={on}
-                onClick={() => onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: !on })}
+                disabled={!on && assigned.length === 0}
+                onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : setAmount({ kind: 'offensive', target: t }))}
+                aria-label={on ? '攻勢をやめる' : '攻勢に使う師団の数を選ぶ'}
               >
                 攻勢{on ? 'ON' : 'OFF'}
               </button>
@@ -102,6 +114,17 @@ const ITEM_NAME: Record<BuildItem, string> = { infantry: '歩兵', tank: '戦車
 export function PhoneProduction({ view, me, onCommand }: Base) {
   const c = view.countries[me];
   const build = (item: BuildItem) => onCommand({ type: 'build', countryId: me, item });
+  const auto = c.autoBuild ?? { factories: false, divisions: false };
+  const autoBtn = (key: 'factories' | 'divisions', label: string) => (
+    <button
+      className={`ph-btn ${auto[key] ? 'on' : ''}`}
+      aria-pressed={auto[key]}
+      aria-label={auto[key] ? `${label}の自動生産をやめる` : `${label}を自動で作る`}
+      onClick={() => onCommand({ type: 'setAutoBuild', countryId: me, [key]: !auto[key] })}
+    >
+      自動
+    </button>
+  );
   const cancel = (id: string) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id });
   const row = (q: { id: string; name: string; progress: number; note: string }, more: number) => (
     <>
@@ -120,6 +143,7 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
     <>
       <div className="ph-head">
         <span className="ph-head-title">師団の生産</span>
+        {autoBtn('divisions', '師団')}
         <button className="ph-btn wide" onClick={() => build('infantry')}>
           <Icon name="infantry" decorative /> ＋歩兵
         </button>
@@ -143,6 +167,7 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
       </div>
       <div className="ph-head line">
         <span className="ph-head-title">工場の建設</span>
+        {autoBtn('factories', '工場')}
         <button className="ph-btn wide" onClick={() => build('civFactory')}>
           <Icon name="civ" decorative /> ＋民需
         </button>
@@ -292,7 +317,7 @@ export function PhoneDiplomacy({
             <div className="ph-card-main">
               <span>
                 <Chip view={view} id={c} />
-                <PlayerTag countryId={c} />
+                <PlayerTag countryId={c} humanOnly={!cc.major} />
               </span>
               <span className={`ph-sub ${rel.cls}`}>{rel.text}</span>
             </div>

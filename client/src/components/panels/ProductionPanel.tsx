@@ -22,6 +22,17 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
   const f = factoryTotals(view, me);
   const cp = f.civ * (1 + c.modifiers.construction);
   const pp = f.mil * (1 + c.modifiers.production);
+  const auto = c.autoBuild ?? { factories: false, divisions: false };
+  const autoToggle = (key: 'factories' | 'divisions', label: string) => (
+    <button
+      className={`btn sm toggle ${auto[key] ? 'on' : ''}`}
+      aria-pressed={auto[key]}
+      title={auto[key] ? `${label}の自動をやめる` : `キューが少なくなったら、${label}を自動で足す（自分で足した分はそのまま）`}
+      onClick={() => onCommand({ type: 'setAutoBuild', countryId: me, [key]: !auto[key] })}
+    >
+      自動 {auto[key] ? 'ON' : 'OFF'}
+    </button>
+  );
   const build = (item: BuildItem, n = 1) => {
     for (let i = 0; i < n; i++) onCommand({ type: 'build', countryId: me, item });
   };
@@ -39,7 +50,7 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
         </b>
       </div>
 
-      <Section title="師団の生産（軍需工場）">
+      <Section title="師団の生産（軍需工場）" right={autoToggle('divisions', '師団')}>
         <div className="build-grid">
           <button className="btn" onClick={() => build('infantry')}>
             <span>
@@ -79,10 +90,10 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
           }))}
           onCancel={(id) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id })}
         />
-        <div className="hint">完成した師団は首都に出ます。人的資源は既存の師団の補充が優先です。</div>
+        <div className="hint">完成した師団は首都に出ます。人的資源は既存の師団の補充が優先です。自動ONにすると、国家方針の生産の割合に合わせて歩兵・戦車を足します。</div>
       </Section>
 
-      <Section title="工場の建設（民需工場）">
+      <Section title="工場の建設（民需工場）" right={autoToggle('factories', '工場')}>
         <div className="build-grid">
           <button className="btn" onClick={() => build('civFactory')}>
             ＋民需工場
@@ -103,7 +114,7 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
           }))}
           onCancel={(id) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id })}
         />
-        <div className="hint">州を選ばずに追加すると、空き枠の多い自国の州に建てます。</div>
+        <div className="hint">州を選ばずに追加すると、空き枠の多い自国の州に建てます。自動ONにすると、民需と軍需の割合を見ながら空き枠に建てます。</div>
       </Section>
     </div>
   );

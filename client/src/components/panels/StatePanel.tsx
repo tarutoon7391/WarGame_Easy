@@ -3,6 +3,7 @@ import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
 import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, offshoreDivisions, orgRatio } from '../../lib/game';
 import { DivCount } from '../DivCount';
+import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
 import { Bar, Chip, Section, UnitCount } from '../ui';
 
@@ -60,7 +61,10 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
           {s.isCapital && <span className="capital-star">★</span>}
           {s.name}
         </div>
-        <Chip view={view} id={s.owner} />
+        <span>
+          <Chip view={view} id={s.owner} />
+          <PlayerTag countryId={s.owner} humanOnly />
+        </span>
       </div>
       {s.owner !== s.core && (
         <div className="muted small">

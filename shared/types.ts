@@ -38,7 +38,8 @@ export type Edge = { a: string; b: string; sea: boolean; length?: number; name?:
 export type Command =
   | { type: 'move'; countryId: CountryId; divisionIds: string[]; toStateId: string }
   | { type: 'assignFront'; countryId: CountryId; divisionIds: string[]; targetCountryId: CountryId } // 自国IDを指定すると割り当て解除
-  | { type: 'setOffensive'; countryId: CountryId; targetCountryId: CountryId; on: boolean }
+  // attackerIds：攻勢に使う師団（その国境に割り当てた師団のうち、ほかは守りに残る）。省くと今の選び方のまま
+  | { type: 'setOffensive'; countryId: CountryId; targetCountryId: CountryId; on: boolean; attackerIds?: string[] }
   | { type: 'build'; countryId: CountryId; item: BuildItem; stateId?: string }
   | { type: 'cancelBuild'; countryId: CountryId; queueItemId: string }
   | { type: 'startFocus'; countryId: CountryId; focusId: string }
@@ -48,8 +49,10 @@ export type Command =
   /** 自分が同盟（陣営）から抜ける。抜けたあとは元の同盟国にも宣戦できる */
   | { type: 'leaveAlliance'; countryId: CountryId }
   | { type: 'cancelLeaveAlliance'; countryId: CountryId }
-  | { type: 'rallyCapital'; countryId: CountryId }
-  | { type: 'cancelRally'; countryId: CountryId };
+  // divisionIds：集結させる師団。省くと全師団
+  | { type: 'rallyCapital'; countryId: CountryId; divisionIds?: string[] }
+  | { type: 'cancelRally'; countryId: CountryId }
+  | { type: 'setAutoBuild'; countryId: CountryId; factories?: boolean; divisions?: boolean };
 
 export type Division = {
   id: string;
@@ -79,6 +82,8 @@ export type Division = {
   frontStateId: string | null; // 国境のどの州に配置されているか
   /** 「首都に集結」の前にいた場所。「集結を解除」でここへ戻す（手動で動かすと消える） */
   rallyFrom: { front: CountryId | null; stateId: string } | null;
+  /** 攻勢に加わらず、国境の守りに残る（攻勢で使う数を決めたときに、選ばれなかった師団）。国境が変わると外れる */
+  hold?: boolean;
 };
 
 export type ProductionItem = { id: string; item: 'infantry' | 'tank'; progress: number; cost: number };
@@ -170,6 +175,8 @@ export type Country = {
   policy: Policy;
   policySource: PolicySource;
   policyDay: number;
+  /** 自動生産（人間の国）。factories＝工場を自動で建てる、divisions＝師団を自動で作る。キューが少ないときだけ足す */
+  autoBuild?: { factories: boolean; divisions: boolean };
 };
 
 export type War = { a: CountryId; b: CountryId; since: number };

@@ -1,7 +1,7 @@
 // ルーム = 1つのゲーム（時計・命令キュー・AI）。誰がどの国を動かすかは match.ts が決める
 import { SPEED_OPTIONS } from '../../shared/constants';
 import type { Command, CountryId, GameState } from '../../shared/types';
-import { buildAiIndex, newFieldMemory, runFieldAI, type FieldMemory } from './ai/field';
+import { buildAiIndex, newFieldMemory, runAutoBuild, runFieldAI, type FieldMemory } from './ai/field';
 import type { LlmConfig } from './ai/llm';
 import { GeneralStaff } from './ai/staff';
 import { processCommands } from './game/commands';
@@ -150,6 +150,11 @@ export class Room {
   private collectAiCommands(): void {
     const index = buildAiIndex(this.state);
     for (const c of Object.values(this.state.countries)) {
+      // 人間の国：自動生産をオンにしていれば、工場・師団だけAIと同じ決め方で足す
+      if (c.controller === 'human' && c.autoBuild) {
+        for (const cmd of runAutoBuild(this.state, c.id, index)) this.queue.push(cmd);
+        continue;
+      }
       if (c.controller !== 'ai' || c.capitulated) continue;
       let memory = this.fieldMemory.get(c.id);
       if (!memory) this.fieldMemory.set(c.id, (memory = newFieldMemory()));

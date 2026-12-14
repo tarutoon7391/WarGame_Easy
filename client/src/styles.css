@@ -3856,3 +3856,31 @@ body {
     height: 33px;
   }
 }
+
+/* ---------- 対人戦：人が動かしている国（小国も）---------- */
+.ptag.human {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+.ptag-mark {
+  font-size: 8px;
+  margin-right: 3px;
+  vertical-align: 1px;
+}
+/* 地図：人が動かしている国の国名は「国名（動かしている人）」で、はっきり出す */
+.country-label.human {
+  fill: #fff3cf;
+  fill-opacity: 1;
+  stroke-opacity: 0.85;
+  letter-spacing: 0.04em;
+}
+.country-label.human.off {
+  fill: var(--warn);
+}
+
+/* 自国の首都は赤い星（ほかの国の首都は金色の星のまま） */
+.capital-mark.mine {
+  fill: #e0352b;
+  font-size: 16px;
+}

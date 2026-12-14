@@ -4,6 +4,7 @@ import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, Edge, GameView, StaticData } from '../../../../shared/types';
 import { divisionsIn, divisionsOf, factoryTotals, formatManpower, offshoreDivisions, victoryPoints } from '../../lib/game';
 import { DivCount } from '../DivCount';
+import { PlayerTag } from '../PlayerTag';
 import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from './PhonePanels';
 import { Flag } from '../Flag';
@@ -128,6 +129,7 @@ export function PhoneLayout(props: Props) {
               {s.name}
             </b>
             <span className="swatch sm" style={{ background: view.countries[s.owner].color }} />
+            <PlayerTag countryId={s.owner} humanOnly />
             {offshore && mine.length > 0 && <span className="ph-accent">{view.states[offshore]?.name}の沖</span>}
             {mine.length > 0 ? (
               <DivCount mine={mine} selected={selectedDivs} onChange={props.setSelectedDivs} />

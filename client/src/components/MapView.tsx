@@ -1,8 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
-import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
+import type { CountryId, Division, Edge, GameView, PlayerInfo } from '../../../shared/types';
 import geoJson from '../generated/geo.json';
 import { atWar, isFriendly } from '../lib/game';
+import { usePlayers } from '../lib/players';
 
 type Geo = {
   width: number;
@@ -107,7 +108,7 @@ function wrapShifts(pts: number[][]): number[] {
 const shift = (dx: number) => (dx ? `translate(${dx},0)` : undefined);
 
 /** 国名の文字：同じ国の、陸でつながった州のかたまりごとに置く */
-type CountryLabel = { key: string; owner: CountryId; x: number; y: number; size: number };
+type CountryLabel = { key: string; owner: CountryId; x: number; y: number; size: number; home: boolean };
 /** 首都のないかたまりは、これより広いときだけ名前を出す */
 const LABEL_MIN_AREA = 9000;
 
@@ -155,7 +156,7 @@ function countryLabels(view: GameView): CountryLabel[] {
     if (area <= 0 || (!home && area < LABEL_MIN_AREA)) continue;
     const chars = [...country.name].length * 1.12; // 字間の分
     const size = Math.max(5, Math.min(((x1 - x0) * 0.72) / chars, (y1 - y0) * 0.5, Math.sqrt(area) * 0.32, 90));
-    out.push({ key: root, owner, x: sx / area, y: sy / area, size });
+    out.push({ key: root, owner, x: sx / area, y: sy / area, size, home });
   }
   return out;
 }
@@ -200,15 +201,19 @@ const SeaLabelLayer = memo(function SeaLabelLayer() {
 type Countries = GameView['countries'];
 type States = GameView['states'];
 
-/** 州の領土。持ち主が変わったときだけ描き直す（州が多いので毎日は描き直さない） */
-const TerritoryLayer = memo(function TerritoryLayer({ states, countries }: { states: States; countries: Countries }) {
+/** 地図の塗り：国ごとの色と、同盟モードで同盟に入っていない国か（薄く塗る） */
+type Paint = Record<CountryId, { fill: string; solo: boolean }>;
+
+/** 州の領土。持ち主が変わったとき・塗り方が変わったときだけ描き直す（州が多いので毎日は描き直さない） */
+const TerritoryLayer = memo(function TerritoryLayer({ states, countries, paint }: { states: States; countries: Countries; paint: Paint }) {
   return (
     <>
       {Object.values(states).map((s) => {
         const g = GEO.states[s.id];
+        const p = paint[s.owner];
         return (
           <g key={s.id} data-state={s.id}>
-            <path d={g.d} fill={countries[s.owner].color} className="territory" />
+            <path d={g.d} fill={p.fill} className={`territory ${p.solo ? 'solo' : ''}`} />
             {s.owner !== s.core && !countries[s.core].capitulated && <path d={g.d} fill={`url(#occ-${s.core})`} className="occupied" />}
           </g>
         );
@@ -216,6 +221,23 @@ const TerritoryLayer = memo(function TerritoryLayer({ states, countries }: { sta
     </>
   );
 });
+
+/** 地図の色分け：国ごと（ふだん）か、同盟ごと（同じ同盟の国を同じ色に） */
+type ColorMode = 'nation' | 'alliance';
+const COLOR_MODE_KEY = 'wg-map-color-mode';
+function loadColorMode(): ColorMode {
+  try {
+    return localStorage.getItem(COLOR_MODE_KEY) === 'alliance' ? 'alliance' : 'nation';
+  } catch {
+    return 'nation';
+  }
+}
+
+/** 同盟の色：盟主（最初に入った主要国、いなければ最初の国）の色 */
+function factionColor(view: GameView, members: CountryId[]): string {
+  const lead = members.find((m) => view.countries[m]?.major) ?? members[0];
+  return view.countries[lead].color;
+}
 
 /** 州どうしの境界（同じ国＝細線、別の国＝国境、戦争中＝前線） */
 const BorderLayer = memo(function BorderLayer({ states, wars }: { states: States; wars: Set<string> }) {
@@ -264,6 +286,8 @@ type CityProps = {
   id: string;
   name: string;
   capital: boolean;
+  /** 自国の首都（赤い星で出す） */
+  myCapital: boolean;
   color: string;
   /** どこまで引いても印を出すか（1＝近いときだけ … 3＝いつも）。CSS の .lod-N と組で使う */
   dotLevel: number;
@@ -293,7 +317,7 @@ const CityMark = memo(function CityMark(p: CityProps) {
       <circle r={r} fill={p.color} className="city-dot" />
       {p.base && !p.capital && <rect x={-2.2} y={-2.2} width={4.4} height={4.4} className="base-mark" />}
       {p.capital && (
-        <text className="capital-mark" y={-r - 3}>
+        <text className={`capital-mark ${p.myCapital ? 'mine' : ''}`} y={-r - 3}>
           ★
         </text>
       )}
@@ -335,24 +359,33 @@ function lineOf(a: string, b: string): number[][] {
   );
 }
 
-/** 国名（持ち主が変わると置き直す）。画面上で小さすぎる文字は出さず、大きすぎる文字は薄くする */
+/** 国名（持ち主が変わると置き直す）。画面上で小さすぎる文字は出さず、大きすぎる文字は薄くする。
+ *  対人戦で人が動かしている国（主要国も小国も）は、首都のあるかたまりの国名を「アメリカ（名前）」にする */
 const CountryLabelLayer = memo(function CountryLabelLayer({ labels, countries, ui }: { labels: CountryLabel[]; countries: Countries; ui: number }) {
+  const players = usePlayers();
+  const humans = new Map<CountryId, PlayerInfo>();
+  if (players.length > 1) for (const p of players) if (p.countryId) humans.set(p.countryId, p);
   return (
     <g className="country-labels">
       {labels.map((l) => {
-        const px = l.size / ui;
-        if (px < 3.5) return null;
-        // 小さな国も読めるように、画面上で8px より小さくはしない
-        const size = Math.max(l.size, 8 * ui);
+        const human = l.home ? humans.get(l.owner) : undefined;
+        const name = countries[l.owner].name;
+        const text = human ? `${name}（${human.name}）` : name;
+        // 名前を足した分だけ字を小さくして、国の形からはみ出しにくくする
+        const base = human ? (l.size * [...name].length) / [...text].length : l.size;
+        const px = base / ui;
+        if (px < 3.5 && !human) return null;
+        // 小さな国も読めるように、画面上で8px より小さくはしない（人が動かしている国は11px）
+        const size = Math.max(base, (human ? 11 : 8) * ui);
         return (
           <text
             key={l.key}
             x={l.x}
             y={l.y}
-            className="country-label"
-            style={{ fontSize: size, strokeWidth: Math.max(1, size * 0.08), opacity: px > 70 ? 0.35 : undefined }}
+            className={`country-label ${human ? `human ${human.connected ? '' : 'off'}` : ''}`}
+            style={{ fontSize: size, strokeWidth: Math.max(1, size * (human ? 0.18 : 0.08)), opacity: px > 70 ? 0.35 : undefined }}
           >
-            {countries[l.owner].name}
+            {text}
           </text>
         );
       })}
@@ -631,6 +664,32 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
     }
     return set;
   }, [view.wars]);
+  const [colorMode, setColorMode] = useState<ColorMode>(loadColorMode);
+  const allianceMode = colorMode === 'alliance' && view.alliances;
+  const toggleColorMode = () => {
+    const next: ColorMode = colorMode === 'alliance' ? 'nation' : 'alliance';
+    setColorMode(next);
+    try {
+      localStorage.setItem(COLOR_MODE_KEY, next);
+    } catch {
+      // 保存できなくても切り替えはできる
+    }
+  };
+  // 同盟の顔ぶれ（変わったときだけ塗り直す）
+  const factionKey = view.factions.map((f) => `${f.id}:${f.members.join(',')}`).join('|');
+  const paint = useMemo(() => {
+    const out: Paint = {};
+    for (const [id, c] of Object.entries(countries)) out[id] = { fill: c.color, solo: false };
+    if (!allianceMode) return out;
+    for (const id of Object.keys(out)) out[id].solo = true;
+    for (const f of view.factions) {
+      if (f.members.length === 0) continue;
+      const fill = factionColor(view, f.members);
+      for (const m of f.members) if (out[m]) out[m] = { fill, solo: false };
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countries, allianceMode, factionKey]);
   // 持ち主が変わったときだけ国名の位置を計算し直す
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const labels = useMemo(() => countryLabels(view), [states, countries]);
@@ -781,7 +840,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
           </marker>
           {occupiedCores.map((c) => (
             <pattern key={c} id={`occ-${c}`} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="3.6" height="9" fill={countries[c].color} />
+              <rect width="3.6" height="9" fill={paint[c].fill} />
             </pattern>
           ))}
         </defs>
@@ -792,7 +851,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
 
         {/* 州の領土 */}
         <g className="territories" onClick={onStateLayerClick}>
-          <TerritoryLayer states={states} countries={countries} />
+          <TerritoryLayer states={states} countries={countries} paint={paint} />
           {/* マウスが乗っている州：うすく明るくして、説明を出す */}
           {hover && states[hover] && (
             <path d={GEO.states[hover].d} className="hover-shape" data-state={hover}>
@@ -948,6 +1007,7 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
                 id={s.id}
                 name={s.name}
                 capital={s.isCapital}
+                myCapital={s.isCapital && s.id === countries[me].capital}
                 color={countries[s.owner].color}
                 dotLevel={important || battle || relatedHere || vp >= 8 ? 3 : vp >= 2 || badges ? 2 : 1}
                 labelLevel={important || vp >= 8 ? 2 : vp >= 3 ? 1 : 0}
@@ -985,7 +1045,33 @@ export function MapView({ view, edges, me, selectedState, moveTargets, onStateCl
         <button className="btn icon" onClick={() => centerOn(W / 2, H / 2, maxViewW(aspect))} title="世界全体">
           ⤢
         </button>
+        {view.alliances && (
+          <button
+            className={`btn icon map-mode ${allianceMode ? 'on' : ''}`}
+            onClick={toggleColorMode}
+            aria-pressed={allianceMode}
+            title={allianceMode ? '国ごとの色に戻す' : '同盟モード：同じ同盟の国を同じ色で塗る'}
+          >
+            同盟
+          </button>
+        )}
       </div>
+      {allianceMode && (
+        <div className="map-factions">
+          {view.factions.filter((f) => f.members.length > 0).length === 0 ? (
+            <span>同盟はまだありません</span>
+          ) : (
+            view.factions
+              .filter((f) => f.members.length > 0)
+              .map((f) => (
+                <span key={f.id}>
+                  <i className="lg" style={{ background: factionColor(view, f.members) }} />
+                  {f.name}（{f.members.length}か国）
+                </span>
+              ))
+          )}
+        </div>
+      )}
       <div className="map-legend">
         <span>
           <i className="lg nation" />

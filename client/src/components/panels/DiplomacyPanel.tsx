@@ -218,6 +218,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
               <div key={c} className={`dip-row minor ${c === picked ? 'picked' : ''}`}>
                 <div className="dip-top">
                   <Chip view={view} id={c} />
+                  <PlayerTag countryId={c} humanOnly />
                   <span className="muted small dip-stats">
                     点{victoryPoints(view, c)} 師{divisionsOf(view, c).length} 工{f.civ + f.mil}
                   </span>

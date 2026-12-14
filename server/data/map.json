@@ -2727,6 +2727,8 @@
     {"a":"mal","b":"isin","sea":false,"name":"ジョホール水道"},
     {"a":"ist","b":"tbrs","sea":false,"name":"ボスポラス海峡"},
     {"a":"dmak","b":"dhol","sea":false,"name":"セラム海"},
+    {"a":"echi","b":"qbc","sea":false,"name":"サグネ川からケベックへ"},
+    {"a":"emon","b":"qbc","sea":false,"name":"セントローレンス川"},
     {"a":"edov","b":"fdun","sea":true,"name":"ドーバー海峡"},
     {"a":"esou","b":"fche","sea":true,"name":"英仏海峡"},
     {"a":"nen","b":"ham","sea":true,"name":"北海"},

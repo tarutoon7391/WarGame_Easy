@@ -1,6 +1,7 @@
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { DiplomacyPanel } from './panels/DiplomacyPanel';
 import { FocusPanel } from './panels/FocusPanel';
+import { dipInbox } from './DipExtras';
 import { MilitaryPanel } from './panels/MilitaryPanel';
 import { ProductionPanel } from './panels/ProductionPanel';
 import { StatePanel } from './panels/StatePanel';
@@ -34,7 +35,7 @@ type Props = {
 
 export function SidePanel(props: Props) {
   const { tab, setTab, view, me } = props;
-  const incoming = view.proposals.filter((p) => p.to === me).length;
+  const incoming = view.proposals.filter((p) => p.to === me).length + dipInbox(view, me).count;
   const focusIdle = !view.countries[me].currentFocus && !view.countries[me].capitulated;
   return (
     <div className="side">

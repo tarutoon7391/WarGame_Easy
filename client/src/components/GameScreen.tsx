@@ -3,6 +3,8 @@ import { MAP_WIDTH } from '../../../shared/constants';
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
+import { LineDrawContext, type LineDraw } from '../lib/lineDraw';
+import { ChatDock } from './ChatPanel';
 import { Breaking } from './Breaking';
 import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
@@ -55,6 +57,44 @@ export function GameScreen(props: Props) {
   /** まとめて選んだ師団（範囲選択・「遠くへ移動」）。次に押した州へ送る */
   const [group, setGroup] = useState<{ ids: string[]; label: string } | null>(null);
   const [tab, setTab] = useState<TabId>('state');
+  // 割り当てのライン（地図をなぞって国境の一部を選ぶ）
+  const [lineActive, setLineActive] = useState<LineDraw['active']>(null);
+  const [lineShown, setLineShown] = useState<string[] | null>(null);
+  const lineDone = useRef<((line: string[] | null) => void) | null>(null);
+  const lineDraw: LineDraw = {
+    active: lineActive,
+    shown: lineShown,
+    start: (target, done) => {
+      // 寄せて見せる州：相手国の州と、それに接する自国・同盟国の州
+      const focus = new Set<string>();
+      for (const st of Object.values(view.states)) {
+        if (st.owner !== target) continue;
+        for (const n of adjacency.get(st.id) ?? []) {
+          if (n.edge.sea) continue;
+          if (isFriendly(view, me, view.states[n.id].owner)) {
+            focus.add(st.id);
+            focus.add(n.id);
+          }
+        }
+      }
+      // 陸で接していなければ海で接している州
+      if (focus.size === 0) {
+        for (const st of Object.values(view.states)) {
+          if (st.owner !== target) continue;
+          for (const n of adjacency.get(st.id) ?? []) if (isFriendly(view, me, view.states[n.id].owner)) focus.add(n.id).add(st.id);
+        }
+      }
+      lineDone.current = done;
+      setLineActive({ target, focus: [...focus] });
+    },
+    finish: (line) => {
+      const done = lineDone.current;
+      lineDone.current = null;
+      setLineActive(null);
+      done?.(line);
+    },
+    show: setLineShown,
+  };
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
   const [chronicle, setChronicle] = useState(false);
@@ -236,6 +276,7 @@ export function GameScreen(props: Props) {
   const showEnd = endKind !== null && dismissedEnd !== endKind;
 
   return (
+    <LineDrawContext.Provider value={lineDraw}>
     <div className={`game ${phone ? 'phone' : ''}`}>
       {phone ? (
         <PhoneLayout
@@ -294,6 +335,7 @@ export function GameScreen(props: Props) {
               groupStates={groupStates}
               orderHint={orderHint}
             />
+            <ChatDock view={view} me={me} />
           </div>
           <SidePanel
             tab={tab}
@@ -369,5 +411,6 @@ export function GameScreen(props: Props) {
       )}
       {showEnd && <EndOverlay view={view} me={me} onClose={() => setDismissedEnd(endKind)} onLeave={onLeave} />}
     </div>
+    </LineDrawContext.Provider>
   );
 }

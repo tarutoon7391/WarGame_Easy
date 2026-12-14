@@ -6,17 +6,22 @@ import { divisionsIn, divisionsOf, factoryTotals, formatManpower, offshoreDivisi
 import { DivCount } from '../DivCount';
 import { PlayerTag } from '../PlayerTag';
 import { MapView } from '../MapView';
+import { dipInbox } from '../DipExtras';
+import { ChatBody, useUnread } from '../ChatPanel';
+import { useChat } from '../../lib/chat';
+import { useLineDraw } from '../../lib/lineDraw';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from './PhonePanels';
 import { Flag } from '../Flag';
 import { Icon, type IconName } from '../Icon';
 
-type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip';
+type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip' | 'chat';
 const TABS: { id: PhoneTab; label: string; icon: IconName }[] = [
   { id: 'mil', label: '軍', icon: 'military' },
   { id: 'prod', label: '生産', icon: 'production' },
   { id: 'focus', label: '方針', icon: 'focus' },
   { id: 'dip', label: '外交', icon: 'diplomacy' },
 ];
+const CHAT_TAB: { id: PhoneTab; label: string; icon: IconName } = { id: 'chat', label: '会話', icon: 'chat' };
 
 type Props = {
   view: GameView;
@@ -54,9 +59,14 @@ export function PhoneLayout(props: Props) {
   const f = factoryTotals(view, me);
   const speeds = staticData.speedOptions;
   const nextSpeed = speeds[(speeds.indexOf(view.speed) + 1) % speeds.length];
-  const incoming = view.proposals.some((p) => p.to === me);
+  const incoming = view.proposals.some((p) => p.to === me) || dipInbox(view, me).count > 0;
   const focusIdle = !c.currentFocus && !c.capitulated;
-  const dot = (id: PhoneTab) => (id === 'dip' && incoming) || (id === 'focus' && focusIdle);
+  const chat = useChat();
+  // ラインをなぞっている間は引き出しを隠して地図を広く使う（中身は残して結果を受け取る）
+  const lineDraw = useLineDraw();
+  const unread = useUnread(tab === 'chat');
+  const tabs = chat.enabled ? [...TABS, CHAT_TAB] : TABS;
+  const dot = (id: PhoneTab) => (id === 'dip' && incoming) || (id === 'focus' && focusIdle) || (id === 'chat' && unread.total > 0);
 
   // ニュース：PC の「すべて」と同じ並び（他国の国家方針は出さない）
   const news = [...view.news].reverse().filter((n) => n.kind !== 'focus' || n.countries.includes(me));
@@ -171,16 +181,17 @@ export function PhoneLayout(props: Props) {
       </div>
 
       {tab && (
-        <div className="ph-drawer fade-in" key={tab}>
+        <div className={`ph-drawer fade-in${lineDraw.active ? ' drawing' : ''}`} key={tab}>
           {tab === 'mil' && <PhoneMilitary view={view} me={me} onCommand={onCommand} />}
           {tab === 'prod' && <PhoneProduction view={view} me={me} onCommand={onCommand} />}
           {tab === 'focus' && <PhoneFocus view={view} me={me} onCommand={onCommand} staticData={staticData} />}
           {tab === 'dip' && <PhoneDiplomacy view={view} me={me} onCommand={onCommand} staticData={staticData} selectedState={selectedState} />}
+          {tab === 'chat' && chat.enabled && <ChatBody phone view={view} me={me} />}
         </div>
       )}
 
       <div className="ph-rail">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t.id} className={`ph-tab ${tab === t.id ? 'active' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(tab === t.id ? null : t.id)}>
             <Icon name={t.icon} decorative />
             {t.label}

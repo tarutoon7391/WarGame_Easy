@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Command, CountryId, CountryMeta, GameView, MatchView, RouteInfo, StaticData } from '../../shared/types';
+import type { ChatChannel, ChatMessage, Command, CountryId, CountryMeta, GameView, MatchView, RouteInfo, StaticData } from '../../shared/types';
+import { MATCH_SETTINGS } from '../../shared/constants';
 import { GameScreen } from './components/GameScreen';
 import { HelpDialog } from './components/HelpDialog';
 import { LobbyScreen } from './components/LobbyScreen';
 import { OnlineScreen } from './components/title/OnlineScreen';
 import { SoloScreen } from './components/title/SoloScreen';
 import { TitleScreen } from './components/title/TitleScreen';
+import { ChatContext, type ChatState } from './lib/chat';
 import { PlayersContext } from './lib/players';
 import { shareView } from './lib/share';
 import { socket } from './socket';
@@ -40,6 +42,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(0);
   const toastId = useRef(0);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
 
   const pushToast = useCallback((text: string, kind: 'error' | 'info' = 'error') => {
     const id = ++toastId.current;
@@ -53,6 +56,7 @@ export function App() {
   };
 
   const resetToTitle = useCallback(() => {
+    setChat([]);
     setMatch(null);
     setGame(null);
     setView(null);
@@ -99,6 +103,8 @@ export function App() {
       setPending(0);
     });
     socket.on('commandRejected', (data) => pushToast(data.reason));
+    socket.on('chat', (msg) => setChat((list) => [...list.filter((m) => m.id !== msg.id), msg].slice(-MATCH_SETTINGS.CHAT_KEEP)));
+    socket.on('chatHistory', (msgs) => setChat(msgs.slice(-MATCH_SETTINGS.CHAT_KEEP)));
     socket.on('notice', (data) => {
       setBusy(false);
       pushToast(data.text, data.kind);
@@ -112,7 +118,7 @@ export function App() {
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
-      for (const ev of ['welcome', 'session', 'match', 'joined', 'state', 'commandRejected', 'notice', 'errorMessage'] as const) socket.off(ev);
+      for (const ev of ['welcome', 'session', 'match', 'joined', 'state', 'commandRejected', 'notice', 'errorMessage', 'chat', 'chatHistory'] as const) socket.off(ev);
     };
   }, [pushToast, resetToTitle]);
 
@@ -135,6 +141,30 @@ export function App() {
   }, []);
 
   const players = match?.players ?? [];
+  const chatState: ChatState = {
+    enabled: players.length > 1,
+    messages: chat,
+    me: match?.you ?? null,
+    send: (channel: ChatChannel, text: string) => socket.emit('chat', { channel, text }),
+  };
+
+  // 参戦の確認・戦争の提案が届いたら知らせる（外交の画面で答える）
+  const seenAsks = useRef(new Set<string>());
+  useEffect(() => {
+    if (!view || !game) return;
+    const me = game.countryId;
+    const name = (c: CountryId) => view.countries[c]?.name ?? c;
+    for (const r of view.joinRequests ?? []) {
+      if (r.country !== me || seenAsks.current.has(r.id)) continue;
+      seenAsks.current.add(r.id);
+      pushToast(`${name(r.ally)}が${name(r.enemy)}と開戦しました。参戦するか、外交で選んでください`, 'info');
+    }
+    for (const p of view.warPacts ?? []) {
+      if (p.to !== me || p.agreed || seenAsks.current.has(p.id)) continue;
+      seenAsks.current.add(p.id);
+      pushToast(`${name(p.from)}が${name(p.target)}を一緒に攻めようと提案しています（外交）`, 'info');
+    }
+  }, [view, game, pushToast]);
   const inGame = game && view && view.roomId === game.roomId;
   const inLobby = !inGame && match?.phase === 'lobby';
   const screenKey = inGame ? 'game' : inLobby ? 'lobby' : menu;
@@ -216,6 +246,7 @@ export function App() {
 
   return (
     <PlayersContext.Provider value={players}>
+      <ChatContext.Provider value={chatState}>
       <div className="app">
         <div className="screen fade-in" key={screenKey}>
           {screen}
@@ -231,6 +262,7 @@ export function App() {
         </div>
         {!connected && <div className="offline">サーバーに接続しています…</div>}
       </div>
+      </ChatContext.Provider>
     </PlayersContext.Provider>
   );
 }

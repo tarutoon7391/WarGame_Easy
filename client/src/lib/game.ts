@@ -114,13 +114,44 @@ export function divisionsOf(v: GameView, c: CountryId): Division[] {
   return Object.values(v.divisions).filter((d) => d.owner === c);
 }
 
-export function factoryTotals(v: GameView, c: CountryId) {
+/** 自国の州にある工場（貸し借りを入れない） */
+export function ownFactoryTotals(v: GameView, c: CountryId) {
   let civ = 0;
   let mil = 0;
   for (const s of Object.values(v.states)) {
     if (s.owner !== c) continue;
     civ += s.civFactories;
     mil += s.milFactories;
+  }
+  return { civ, mil };
+}
+
+/** 貸し出している工場の合計 */
+export function lentFactories(v: GameView, c: CountryId) {
+  let civ = 0;
+  let mil = 0;
+  for (const l of v.loans ?? []) {
+    if (l.from !== c) continue;
+    civ += l.civ;
+    mil += l.mil;
+  }
+  return { civ, mil };
+}
+
+/** 使える工場の数（同盟国への貸し借りを入れる。サーバーの factoryTotals と同じ数え方） */
+export function factoryTotals(v: GameView, c: CountryId) {
+  const own = ownFactoryTotals(v, c);
+  const loans = v.loans ?? [];
+  if (!loans.some((l) => l.from === c || l.to === c)) return own;
+  const out = lentFactories(v, c);
+  let civ = own.civ - Math.min(own.civ, out.civ);
+  let mil = own.mil - Math.min(own.mil, out.mil);
+  for (const l of loans) {
+    if (l.to !== c) continue;
+    const o = ownFactoryTotals(v, l.from);
+    const lent = lentFactories(v, l.from);
+    civ += Math.floor(l.civ * (lent.civ > o.civ ? o.civ / lent.civ : 1));
+    mil += Math.floor(l.mil * (lent.mil > o.mil ? o.mil / lent.mil : 1));
   }
   return { civ, mil };
 }

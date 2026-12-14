@@ -19,6 +19,7 @@ import {
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
 import { FactionRow, WarRow } from '../WarList';
+import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, dipInbox } from '../DipExtras';
 import { Icon } from '../Icon';
 import { Bar, Chip, UnitCount } from '../ui';
 import { FitList, Paged } from './Paged';
@@ -266,7 +267,10 @@ export function PhoneDiplomacy({
   const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<CountryId | null>(null);
   // 国の一覧（宣戦・同盟の操作）・同盟一覧・戦争中一覧を切り替える
-  const [mode, setMode] = useState<'countries' | 'factions' | 'wars'>('countries');
+  const [mode, setMode] = useState<'countries' | 'factions' | 'wars' | 'pacts'>('countries');
+  // 戦争の提案・貸し出しを開いている間は、引き出し全体をその画面にする
+  const [sub, setSub] = useState<{ kind: 'pact' | 'lend'; c: CountryId } | null>(null);
+  const inbox = dipInbox(view, me);
   const wars = useMemo(() => warGroups(view, me), [view, me]);
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const myCapitulated = view.countries[me].capitulated;
@@ -307,13 +311,41 @@ export function PhoneDiplomacy({
       {label}
     </button>
   );
+  const pactItems = [
+    ...inbox.joins.map((r) => ({ key: r.id, el: <JoinRequestRow phone view={view} me={me} onCommand={onCommand} req={r} /> })),
+    ...inbox.pactsIn.map((p) => ({ key: p.id, el: <PactRow phone view={view} me={me} onCommand={onCommand} pact={p} /> })),
+    ...inbox.pacts.map((p) => ({ key: p.id, el: <PactRow phone view={view} me={me} onCommand={onCommand} pact={p} /> })),
+    ...inbox.loans.map((l) => ({ key: l.id, el: <LoanRow phone view={view} me={me} onCommand={onCommand} loan={l} /> })),
+  ];
   const head = (
     <div className="ph-head ph-seg">
       {modeBtn('countries', '国')}
       {view.alliances && modeBtn('factions', `同盟${view.factions.length ? view.factions.length : ''}`)}
-      {modeBtn('wars', `戦争中${wars.length ? wars.length : ''}`)}
+      {modeBtn('wars', `戦争${wars.length ? wars.length : ''}`)}
+      {(pactItems.length > 0 || mode === 'pacts') && (
+        <button className={`ph-btn wide seg ${mode === 'pacts' ? 'sel' : ''} ${inbox.count ? 'attn' : ''}`} aria-pressed={mode === 'pacts'} onClick={() => setMode('pacts')}>
+          {inbox.count ? `答え${inbox.count}` : `約束${pactItems.length}`}
+        </button>
+      )}
     </div>
   );
+  if (sub?.kind === 'pact') return <PactPicker phone view={view} me={me} onCommand={onCommand} target={sub.c} onClose={() => setSub(null)} />;
+  if (sub?.kind === 'lend') return <LendForm phone view={view} me={me} onCommand={onCommand} ally={sub.c} onClose={() => setSub(null)} />;
+  if (mode === 'pacts') {
+    return (
+      <>
+        {head}
+        <Paged
+          items={pactItems}
+          rowH={92}
+          gap={4}
+          keyOf={(x) => x.key}
+          render={(x) => x.el}
+          empty={<p className="ph-empty">約束も貸し借りもありません。</p>}
+        />
+      </>
+    );
+  }
   if (mode === 'wars') {
     return (
       <>
@@ -441,13 +473,18 @@ export function PhoneDiplomacy({
                 </>
               )}
               {canAct && ally && !leaving && confirmLeave !== c && (
-                <button className="ph-btn wide danger-outline" onClick={() => setConfirmLeave(c)}>
-                  同盟解除
-                </button>
+                <>
+                  <button className="ph-btn wide danger-outline" onClick={() => setConfirmLeave(c)}>
+                    同盟解除
+                  </button>
+                  <button className="ph-btn" onClick={() => setSub({ kind: 'lend', c })}>
+                    貸出
+                  </button>
+                </>
               )}
               {canAct && !ally && !incoming.has(c) && confirmWar !== c && (
                 <>
-                  {view.alliances && (cc.major || !view.countries[me].major) && (
+                  {view.alliances && (
                     <button
                       className="ph-btn wide"
                       disabled={war || ally || proposed || isDeclared}
@@ -459,6 +496,11 @@ export function PhoneDiplomacy({
                   <button className="ph-btn wide danger-outline" disabled={war || ally || isDeclared} onClick={() => setConfirmWar(c)}>
                     宣戦
                   </button>
+                  {!war && (
+                    <button className="ph-btn" onClick={() => setSub({ kind: 'pact', c })}>
+                      誘う
+                    </button>
+                  )}
                 </>
               )}
             </div>

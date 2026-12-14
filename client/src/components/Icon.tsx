@@ -10,7 +10,8 @@ export type IconName =
   | 'military'
   | 'production'
   | 'focus'
-  | 'diplomacy';
+  | 'diplomacy'
+  | 'chat';
 
 const LABEL: Record<IconName, string> = {
   civ: '民需工場',
@@ -25,6 +26,7 @@ const LABEL: Record<IconName, string> = {
   production: '生産',
   focus: '方針',
   diplomacy: '外交',
+  chat: 'チャット',
 };
 
 const GOLD = '#d9a441';
@@ -113,6 +115,14 @@ const ART: Record<IconName, React.ReactNode> = {
       <rect x="9" y="5" width="22" height="30" rx="2" fill="none" stroke="currentColor" strokeWidth="2.5" />
       <path d="M13,12 H27 M13,17 H27 M13,22 H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
       <circle cx="25" cy="29" r="4" fill={GOLD} />
+    </>
+  ),
+  chat: (
+    <>
+      <path d="M7,9 H33 V27 H18 L11,33 V27 H7 Z" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="14" cy="18" r="2" fill={GOLD} />
+      <circle cx="20" cy="18" r="2" fill={GOLD} />
+      <circle cx="26" cy="18" r="2" fill={GOLD} />
     </>
   ),
 };

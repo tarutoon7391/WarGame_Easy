@@ -7,6 +7,7 @@ import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
 import { Chip, Section } from '../ui';
 import { FactionRow, WarRow } from '../WarList';
+import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, dipInbox } from '../DipExtras';
 
 type Props = {
   view: GameView;
@@ -20,6 +21,10 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
   const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<CountryId | null>(null);
   const [allMinors, setAllMinors] = useState(false);
+  // 開いている「戦争を提案」（相手国）と「貸し出し」（同盟国）
+  const [pactFor, setPactFor] = useState<CountryId | null>(null);
+  const [lendTo, setLendTo] = useState<CountryId | null>(null);
+  const inbox = dipInbox(view, me);
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const incoming = view.proposals.filter((p) => p.to === me);
   const myCapitulated = view.countries[me].capitulated;
@@ -80,8 +85,40 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
       </button>
     );
 
+  // 戦争の提案・貸し出しのボタンと、開いたときの欄
+  const extraButtons = (c: CountryId, ally: boolean, war: boolean) => (
+    <>
+      {!ally && !war && (
+        <button className="btn sm" onClick={() => setPactFor(pactFor === c ? null : c)}>
+          戦争を提案…
+        </button>
+      )}
+      {ally && (
+        <button className="btn sm" onClick={() => setLendTo(lendTo === c ? null : c)}>
+          貸し出し…
+        </button>
+      )}
+    </>
+  );
+  const extraPanels = (c: CountryId) => (
+    <>
+      {pactFor === c && <PactPicker view={view} me={me} onCommand={onCommand} target={c} onClose={() => setPactFor(null)} />}
+      {lendTo === c && <LendForm key={c} view={view} me={me} onCommand={onCommand} ally={c} onClose={() => setLendTo(null)} />}
+    </>
+  );
+
   return (
     <div className="panel">
+      {inbox.count > 0 && !myCapitulated && (
+        <Section title="あなたの答えを待っています">
+          {inbox.joins.map((r) => (
+            <JoinRequestRow key={r.id} view={view} me={me} onCommand={onCommand} req={r} />
+          ))}
+          {inbox.pactsIn.map((p) => (
+            <PactRow key={p.id} view={view} me={me} onCommand={onCommand} pact={p} />
+          ))}
+        </Section>
+      )}
       {incoming.length > 0 && (
         <Section title="届いている同盟提案">
           {incoming.map((p) => (
@@ -167,9 +204,12 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                         </button>
                       </>
                     ) : (
-                      <button className="btn sm danger-outline" onClick={() => setConfirmLeave(c)}>
-                        同盟を解除
-                      </button>
+                      <>
+                        <button className="btn sm danger-outline" onClick={() => setConfirmLeave(c)}>
+                          同盟を解除
+                        </button>
+                        {extraButtons(c, true, war)}
+                      </>
                     )}
                   </div>
                 )}
@@ -191,15 +231,17 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                         同盟を提案
                       </button>
                     )}
+                    {extraButtons(c, false, war)}
                   </div>
                 )}
+                {canAct && extraPanels(c)}
               </div>
             );
           })}
         </div>
         <div className="hint">
           {view.alliances
-            ? `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。同盟国は自動で参戦します。同盟は「同盟を解除」で通告すると、${BALANCE.ALLIANCE_EXIT_DAYS}日後に抜けます（それまでは互いの領土を通れます）。抜けたあとは元の同盟国とも戦えます。`
+            ? `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。AIの同盟国は自動で参戦し、人が動かす同盟国には「参戦しますか？」と届きます。「戦争を提案」で賛成した国は、あなたの開戦と同時に参戦します。同盟は「同盟を解除」で通告すると、${BALANCE.ALLIANCE_EXIT_DAYS}日後に抜けます（それまでは互いの領土を通れます）。抜けたあとは元の同盟国とも戦えます。`
             : '宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。このゲームは「同盟なし」なので、どの国も1国だけで戦います。'}
         </div>
       </Section>
@@ -215,7 +257,6 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
             const isDeclared = view.declarations.some((d) => d.from === me && d.to === c);
             const ally = sameFaction(view, me, c);
             const proposed = view.proposals.some((p) => (p.from === me && p.to === c) || (p.from === c && p.to === me));
-            const meMinor = !view.countries[me].major;
             return (
               <div key={c} className={`dip-row minor ${c === picked ? 'picked' : ''}`}>
                 <div className="dip-top">
@@ -229,7 +270,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                 {!cc.capitulated && !myCapitulated && !war && !ally && (
                   <div className="row-buttons">
                     {warButton(c, isDeclared)}
-                    {meMinor && view.alliances && (
+                    {view.alliances && (
                       <button
                         className="btn sm"
                         disabled={proposed || isDeclared}
@@ -238,6 +279,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                         同盟を提案
                       </button>
                     )}
+                    {extraButtons(c, false, war)}
                   </div>
                 )}
                 {!cc.capitulated && !myCapitulated && ally && (
@@ -251,8 +293,10 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                         同盟を解除（{BALANCE.ALLIANCE_EXIT_DAYS}日後）
                       </button>
                     )}
+                    {extraButtons(c, true, war)}
                   </div>
                 )}
+                {!cc.capitulated && !myCapitulated && extraPanels(c)}
               </div>
             );
           })}
@@ -262,11 +306,22 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
         </button>
         <div className="hint">
           {view.countries[me].major
-            ? '主要国から小国へは同盟を申し込めません。'
+            ? '小国にも同盟を申し込めます。AIの小国は、平和なら受けやすく、攻められているときは守ってもらおうと受けます（あなただけが戦争中なら断ります）。'
             : '小国どうし・小国から主要国へ同盟を申し込めます。主要国はふつう断りますが、同じ敵と戦っていれば受けることがあります。'}
           小国への宣戦の準備は{BALANCE.WAR_PREP_DAYS_MINOR}日。首都を取ると降伏し、すべての州・工場があなたのものに（人的資源は半分）。攻めるときは、同盟国は加わりません。
         </div>
       </Section>
+
+      {(inbox.pacts.length > 0 || inbox.loans.length > 0) && (
+        <Section title="約束と貸し借り">
+          {inbox.pacts.map((p) => (
+            <PactRow key={p.id} view={view} me={me} onCommand={onCommand} pact={p} />
+          ))}
+          {inbox.loans.map((l) => (
+            <LoanRow key={l.id} view={view} me={me} onCommand={onCommand} loan={l} />
+          ))}
+        </Section>
+      )}
 
       <Section title="戦争中">
         {wars.length === 0 ? (

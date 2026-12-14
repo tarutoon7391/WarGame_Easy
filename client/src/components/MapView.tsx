@@ -3,6 +3,7 @@ import { DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView, PlayerInfo } from '../../../shared/types';
 import geoJson from '../generated/geo.json';
 import { atWar, isFriendly } from '../lib/game';
+import { useLineDraw } from '../lib/lineDraw';
 import { usePlayers } from '../lib/players';
 
 type Geo = {
@@ -342,16 +343,31 @@ const CityMark = memo(function CityMark(p: CityProps) {
       </text>
       {p.badges &&
         p.badges.split(';').map((b, i) => {
-          const [color, textColor, label, mine, far] = b.split('|');
-          const w = 9 + label.length * 7.5;
-          const x = bx;
-          bx += w + 2;
+          // 師団の印：歩兵は丸、戦車はひし形（中に数）。同じ国に両方いれば並べる
+          const [color, textColor, infS, tankS, mine, far] = b.split('|');
+          const marks: { kind: 'inf' | 'tank'; n: string }[] = [];
+          if (infS !== '0') marks.push({ kind: 'inf', n: infS });
+          if (tankS !== '0') marks.push({ kind: 'tank', n: tankS });
           return (
-            <g key={i} transform={`translate(${x},${-r - 8})`} className={far ? 'far-hide' : undefined}>
-              <rect width={w} height={15} rx={2} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
-              <text x={w / 2} y={11.5} className="badge-text" fill={textColor}>
-                {label}
-              </text>
+            <g key={i} className={far ? 'far-hide' : undefined}>
+              {marks.map((m) => {
+                const half = m.kind === 'inf' ? Math.max(8, 3.5 + m.n.length * 3.6) : Math.max(10, 5.5 + m.n.length * 3.6);
+                const cx = bx + half;
+                bx += half * 2 + 1.5;
+                const cy = -r - 2 - half;
+                return (
+                  <g key={m.kind} transform={`translate(${cx},${cy})`} className={`unit-mark ${m.kind}`}>
+                    {m.kind === 'inf' ? (
+                      <circle r={half} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
+                    ) : (
+                      <path d={`M0,${-half}L${half},0L0,${half}L${-half},0Z`} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
+                    )}
+                    <text y={4} className="badge-text" fill={textColor}>
+                      {m.n}
+                    </text>
+                  </g>
+                );
+              })}
             </g>
           );
         })}
@@ -450,6 +466,11 @@ export function MapView({
   const [boxMode, setBoxMode] = useState(false);
   const box = useRef<{ x: number; y: number } | null>(null);
   const boxRef = useRef<SVGRectElement>(null);
+  // 割り当てのライン：なぞっている最中の点と州
+  const lineDraw = useLineDraw();
+  const lineMode = !!lineDraw.active;
+  const lineRec = useRef<{ pts: number[]; states: string[] } | null>(null);
+  const lineRef = useRef<SVGPolylineElement>(null);
   const stateAt = (el: Element | null) => el?.closest('[data-state]')?.getAttribute('data-state') ?? null;
   /** 地図の座標 (x, y) にある州。つなぎ目の右の1枚（<use>）の上では、押した要素から州が分からないので形で調べる */
   const stateAtPoint = (px: number, py: number): string | null => {
@@ -496,6 +517,24 @@ export function MapView({
   const endBox = () => {
     box.current = null;
     boxRef.current?.setAttribute('display', 'none');
+  };
+  const endLine = () => {
+    lineRec.current = null;
+    lineRef.current?.setAttribute('display', 'none');
+  };
+  const addLinePoint = (x: number, y: number) => {
+    const l = lineRec.current;
+    if (!l) return;
+    l.pts.push(x, y);
+    const id = stateAtPoint(x, y);
+    if (id && l.states[l.states.length - 1] !== id && !l.states.includes(id)) l.states.push(id);
+    const el = lineRef.current;
+    if (el) {
+      const pairs: string[] = [];
+      for (let i = 0; i < l.pts.length; i += 2) pairs.push(`${l.pts[i]},${l.pts[i + 1]}`);
+      el.setAttribute('points', pairs.join(' '));
+      el.removeAttribute('display');
+    }
   };
   const endOrder = () => {
     order.current = null;
@@ -591,6 +630,29 @@ export function MapView({
     });
   };
   const centerOn = (x: number, y: number, w: number) => setVb(clampVb({ x: x - w / 2, y: y - (w * aspect) / 2, w }, aspect));
+  // ラインを引き始めたら、相手国との国境が見えるように寄せる
+  const lineKey = lineDraw.active ? `${lineDraw.active.target}:${lineDraw.active.focus.length}` : '';
+  useEffect(() => {
+    const f = lineDraw.active?.focus;
+    if (!f?.length) return;
+    // つなぎ目をまたぐ国境（アメリカと日本など）は、近いほうの1枚にそろえる
+    const ref = GEO.states[f[0]].x;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const id of f) {
+      const g = GEO.states[id];
+      const sx = Math.abs(g.x - ref) > W / 2 ? (g.x > ref ? -W : W) : 0;
+      x0 = Math.min(x0, g.bb[0] + sx);
+      y0 = Math.min(y0, g.bb[1]);
+      x1 = Math.max(x1, g.bb[2] + sx);
+      y1 = Math.max(y1, g.bb[3]);
+    }
+    const w = Math.max(x1 - x0, (y1 - y0) / aspect) * 1.25 + 80;
+    centerOn((x0 + x1) / 2, (y0 + y1) / 2, Math.min(maxViewW(aspect), Math.max(MIN_VIEW_W, w)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lineKey]);
 
   const onWheel = (e: React.WheelEvent) => {
     const p = toSvg(e.clientX, e.clientY);
@@ -614,6 +676,7 @@ export function MapView({
       drag.current = null;
       endOrder();
       endBox();
+      endLine();
       for (const id of pointers.current.keys()) {
         try {
           svgRef.current?.setPointerCapture(id);
@@ -626,6 +689,13 @@ export function MapView({
     if (pointers.current.size > 2) return;
     down.current = { state: stateFrom(e.target as Element, e.clientX, e.clientY), t: performance.now() };
     drag.current = { x: e.clientX, y: e.clientY, vb: live.current ?? vb, moved: false };
+    // 割り当てのライン：地図を動かす代わりに線を引く
+    if (lineMode) {
+      const p = toSvg(e.clientX, e.clientY);
+      lineRec.current = { pts: [], states: [] };
+      addLinePoint(p.x, p.y);
+      return;
+    }
     // 範囲選択：地図を動かす代わりに四角を描く
     if (onBoxSelect && (boxMode || (e.pointerType === 'mouse' && e.shiftKey))) {
       const p = toSvg(e.clientX, e.clientY);
@@ -663,6 +733,15 @@ export function MapView({
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    if (lineRec.current) {
+      if (!d.moved) {
+        d.moved = true;
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      }
+      const p = toSvg(e.clientX, e.clientY);
+      addLinePoint(p.x, p.y);
+      return;
+    }
     if (box.current) {
       if (!d.moved) {
         d.moved = true;
@@ -734,6 +813,17 @@ export function MapView({
       suppressClick.current = true;
       drag.current = null;
       commitLive();
+      return;
+    }
+    const ln = lineRec.current;
+    if (ln) {
+      // ラインを引き終わった：なぞった州を渡す（押しただけなら、その州だけ）
+      const moved = !!drag.current?.moved;
+      endLine();
+      drag.current = null;
+      suppressClick.current = true;
+      if (e.type === 'pointerup' && ln.states.length) lineDraw.finish(ln.states);
+      else if (!moved) suppressClick.current = false;
       return;
     }
     const b = box.current;
@@ -960,7 +1050,7 @@ export function MapView({
   const related = (c: CountryId) => isFriendly(view, me, c) || wars.has(`${me}|${c}`);
 
   return (
-    <div className={`map-wrap ${boxMode ? 'box-mode' : ''} ${orderHint ? 'picking' : ''}`} ref={wrapRef}>
+    <div className={`map-wrap ${boxMode || lineMode ? 'box-mode' : ''} ${lineMode ? 'line-mode' : ''} ${orderHint ? 'picking' : ''}`} ref={wrapRef}>
       <svg
         ref={svgRef}
         className={`map lod-${lod}`}
@@ -1008,6 +1098,8 @@ export function MapView({
         {/* 選択中・移動先 */}
         {selectedState && <path d={GEO.states[selectedState].d} className="sel-outline" />}
         {groupStates?.map((id) => <path key={`g-${id}`} d={GEO.states[id].d} className="group-outline" />)}
+        {lineDraw.active?.focus.map((id) => <path key={`lf-${id}`} d={GEO.states[id].d} className="line-focus" />)}
+        {lineDraw.shown?.map((id) => <path key={`l-${id}`} d={GEO.states[id].d} className="line-pick" />)}
         {[...moveTargets].map((id) => (
           <path key={`t-${id}`} d={GEO.states[id].d} className={`target-outline ${atWar(view, me, states[id].owner) ? 'hostile' : ''}`} />
         ))}
@@ -1137,7 +1229,8 @@ export function MapView({
                 .map(([c, ds]) => {
                   const rel = related(c);
                   if (rel) relatedHere = true;
-                  return `${countries[c].color}|${countries[c].textColor}|${ds.length}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
+                  const inf = ds.filter((d) => d.type === 'infantry').length;
+                  return `${countries[c].color}|${countries[c].textColor}|${inf}|${ds.length - inf}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
                 })
                 .join(';');
             }
@@ -1169,6 +1262,7 @@ export function MapView({
         <use ref={copyRef} x={W} className="world-copy" onClick={onCopyClick} />
         {/* 引っぱって移動命令を出している最中の矢印と行き先（動かすたびに直接書き換える） */}
         <rect ref={boxRef} className="box-select" display="none" />
+        <polyline ref={lineRef} className="line-draw" display="none" />
         <path ref={overRef} className="drag-over" display="none" />
         <line ref={arrowRef} className="drag-arrow" markerEnd="url(#arrow)" display="none" />
       </svg>
@@ -1213,7 +1307,7 @@ export function MapView({
           </button>
         )}
       </div>
-      {orderHint && (
+      {orderHint && !lineMode && (
         <div className="map-order-hint" role="status">
           <span>{orderHint.text}</span>
           <button className="btn sm" onClick={orderHint.onCancel}>
@@ -1221,7 +1315,15 @@ export function MapView({
           </button>
         </div>
       )}
-      {boxMode && !orderHint && (
+      {lineMode && (
+        <div className="map-order-hint line-hint" role="status">
+          <span>国境をなぞってラインを引いてください（指2本で拡大縮小）</span>
+          <button className="btn sm" onClick={() => lineDraw.finish(null)}>
+            やめる
+          </button>
+        </div>
+      )}
+      {boxMode && !orderHint && !lineMode && (
         <div className="map-order-hint" role="status">
           <span>地図を引っぱって、師団を四角で囲んでください</span>
           <button className="btn sm" onClick={() => setBoxMode(false)}>
@@ -1267,6 +1369,14 @@ export function MapView({
           占領地
         </span>
         <span>★首都</span>
+        <span>
+          <i className="lg unit-inf" />
+          歩兵
+        </span>
+        <span>
+          <i className="lg unit-tank" />
+          戦車
+        </span>
         <span>
           <i className="lg cut" />
           補給切れ

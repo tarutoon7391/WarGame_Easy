@@ -1,8 +1,9 @@
 // 軍の命令（国境への割り当て・攻勢・首都に集結）で使う師団の数を決める欄。
 // 全部・半分・何個師団かを、州から引っぱる移動と同じ −／＋・打ち込み・「全部」「半分」で選ぶ
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Command, CountryId, Division, GameView } from '../../../shared/types';
 import { divisionsOf } from '../lib/game';
+import { useLineDraw } from '../lib/lineDraw';
 import { DivCount } from './DivCount';
 import { Chip } from './ui';
 
@@ -48,6 +49,33 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
     return candidates.map((d) => d.id);
   };
   const [selected, setSelected] = useState<string[]>(initial);
+  // 割り当てのライン（なぞった州）。null なら国境全体
+  const lineDraw = useLineDraw();
+  const [line, setLine] = useState<string[] | null>(null);
+  const drawing = mode.kind === 'assign' && lineDraw.active?.target === mode.target;
+  // 閉じたら、地図の強調となぞっている最中の線を消す
+  const lineRef = useRef(lineDraw);
+  lineRef.current = lineDraw;
+  useEffect(
+    () => () => {
+      const ld = lineRef.current;
+      ld.show(null);
+      if (ld.active) ld.finish(null);
+    },
+    [],
+  );
+  const startLine = () => {
+    if (mode.kind !== 'assign') return;
+    lineDraw.start(mode.target, (l) => {
+      if (!l) return;
+      setLine(l);
+      lineDraw.show(l);
+    });
+  };
+  const clearLine = () => {
+    setLine(null);
+    lineDraw.show(null);
+  };
   // 候補にいない師団（減った・別の国境へ行った）は数えない
   const live = selected.filter((id) => candidates.some((d) => d.id === id));
 
@@ -68,7 +96,7 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
     );
 
   const confirm = () => {
-    if (mode.kind === 'assign') onCommand({ type: 'assignFront', countryId: me, divisionIds: live, targetCountryId: mode.target });
+    if (mode.kind === 'assign') onCommand({ type: 'assignFront', countryId: me, divisionIds: live, targetCountryId: mode.target, line: line ?? undefined });
     else if (mode.kind === 'offensive') onCommand({ type: 'setOffensive', countryId: me, targetCountryId: mode.target, on: true, attackerIds: live });
     else onCommand({ type: 'rallyCapital', countryId: me, divisionIds: live });
     onClose();
@@ -79,7 +107,7 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
       ? '選ばなかった師団は国境の守りに残ります。'
       : mode.kind === 'rally'
         ? '元気な師団から選びます。集結を解除すると元の国境・州へ戻ります。'
-        : '割り当てていない師団から、首都にいない元気な師団を先に選びます。';
+        : '割り当てていない師団から、首都にいない元気な師団を先に選びます。ラインを引くと、国境のうちその近くだけに置きます（引かなければ国境全体）。';
 
   return (
     <div className={`army-amount ${phone ? 'phone' : ''}`}>
@@ -89,6 +117,21 @@ export function ArmyAmount({ view, me, mode, onCommand, onClose, phone }: Props)
       ) : (
         <div className="aa-count">
           <DivCount mine={candidates} selected={live} onChange={setSelected} rank={rank} />
+        </div>
+      )}
+      {mode.kind === 'assign' && candidates.length > 0 && (
+        <div className="aa-line">
+          <span className={line ? 'ph-accent' : 'muted'}>{drawing ? '地図をなぞっています…' : line ? `ラインの近く（${line.length}州）` : '国境全体'}</span>
+          {!drawing && (
+            <button className={phone ? 'ph-btn' : 'btn sm'} onClick={startLine}>
+              {line ? '引き直す' : 'ラインを引く'}
+            </button>
+          )}
+          {line && !drawing && (
+            <button className={phone ? 'ph-btn' : 'btn sm'} onClick={clearLine}>
+              全体に戻す
+            </button>
+          )}
         </div>
       )}
       <div className="muted small aa-hint">{hint}</div>

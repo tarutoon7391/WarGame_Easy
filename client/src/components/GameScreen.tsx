@@ -61,6 +61,8 @@ export function GameScreen(props: Props) {
   // 割り当てのライン（地図をなぞって国境の一部を選ぶ）
   const [lineActive, setLineActive] = useState<LineDraw['active']>(null);
   const [lineShown, setLineShown] = useState<string[] | null>(null);
+  /** 直前に押した州と時刻（ダブルクリックを見分ける） */
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
   const lineDone = useRef<((line: string[] | null) => void) | null>(null);
   // 範囲で割り当てる・攻勢に使う（次に地図を四角で囲んだ師団に命令する）
   const [areaPick, setAreaPick] = useState<LineDraw['area']>(null);
@@ -275,6 +277,18 @@ export function GameScreen(props: Props) {
   };
 
   const onStateClick = (id: string) => {
+    // 同じ州をすばやく2回押した（ダブルクリック・ダブルタップ）：移動の確認は出さず、その州を選ぶだけにする
+    const now = performance.now();
+    const dbl = lastTap.current !== null && lastTap.current.id === id && now - lastTap.current.t < 400;
+    lastTap.current = dbl ? null : { id, t: now };
+    if (dbl) {
+      setConfirm(null);
+      setGroup(null);
+      setSelectedState(id);
+      setOffshore(null);
+      setSelectedDivs(myDivsIn(id).map((d) => d.id));
+      return;
+    }
     if (confirm) {
       // 確認を出している間に別の州を押した：行き先をその州に変える
       if (id !== confirm.to) askMove(confirm.ids, id, confirm.then);

@@ -34,6 +34,19 @@ body,
   height: 100%;
   overflow: hidden;
 }
+/* 見えている高さ（main.tsx で向きが変わるたびに測る）。iPhone のホーム画面版で上に空白が残らないように */
+html,
+body,
+#root {
+  height: var(--app-h, 100%);
+}
+#root {
+  position: fixed;
+  inset: 0 0 auto 0;
+  /* 上の帯（時計など）を画面に重ねているので、帯がある向きではその分だけ下げる（スマホの横向きは0） */
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+}
 
 body {
   font-size: 13px;

@@ -8,6 +8,7 @@ import {
   divisionsOf,
   factoryTotals,
   frontTargets,
+  ownBorderCountries,
   majors,
   minors,
   neighborCountries,
@@ -29,13 +30,15 @@ const FOCUS_DAYS = 35;
 type Base = { view: GameView; me: CountryId; onCommand: (cmd: Command) => void };
 
 // ---------- 軍 ----------
-export function PhoneMilitary({ view, me, onCommand }: Base) {
+export function PhoneMilitary({ view, me, onCommand, staticData }: Base & { staticData: StaticData }) {
+  const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const divs = divisionsOf(view, me);
   const inf = divs.filter((d) => d.type === 'infantry').length;
   const unassigned = divs.filter((d) => !d.front);
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const mine = view.countries[me];
-  const targets = frontTargets(view, me);
+  const targets = frontTargets(view, me, adjacency);
+  const touching = ownBorderCountries(view, adjacency, me);
   // 数を決めている命令。開いている間は、引き出し全体を数を決める画面にする（詰めすぎないように）
   const [amount, setAmount] = useState<AmountMode | null>(null);
   if (amount) {
@@ -67,6 +70,7 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
           const decl = view.declarations.find((d) => (d.from === me && d.to === t) || (d.from === t && d.to === me));
           const on = mine.offensives.includes(t);
           const attackers = on ? offensiveAttackers(view, me, t).length : 0;
+          const touch = touching.has(t);
           return (
             <div className={`ph-card ${war ? 'war' : ''}`}>
               <div className="ph-card-main">
@@ -76,12 +80,13 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
                 </span>
                 <span className={`ph-sub ${war ? 'danger' : decl ? 'warn' : ''}`}>
                   {war ? '戦争中・' : decl ? `開戦まで${decl.daysLeft}日・` : ''}
+                  {touch ? '' : '接していない・'}
                   {assigned.length}師団{on && attackers < assigned.length ? `（攻勢${attackers}）` : ''}
                 </span>
               </div>
               <button
                 className="ph-btn"
-                disabled={divs.length === assigned.length}
+                disabled={!touch || divs.length === assigned.length}
                 onClick={() => setAmount({ kind: 'assign', target: t })}
                 aria-label={`${view.countries[t].name}国境へ割り当てる師団の数を選ぶ`}
               >
@@ -97,7 +102,7 @@ export function PhoneMilitary({ view, me, onCommand }: Base) {
               <button
                 className={`ph-btn wide ${on ? 'on' : ''}`}
                 aria-pressed={on}
-                disabled={!on && assigned.length === 0}
+                disabled={!on && (!touch || assigned.length === 0)}
                 onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : setAmount({ kind: 'offensive', target: t }))}
                 aria-label={on ? '攻勢をやめる' : '攻勢に使う師団の数を選ぶ'}
               >

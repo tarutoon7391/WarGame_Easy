@@ -182,7 +182,7 @@ export function PhoneLayout(props: Props) {
 
       {tab && (
         <div className={`ph-drawer fade-in${lineDraw.active ? ' drawing' : ''}`} key={tab}>
-          {tab === 'mil' && <PhoneMilitary view={view} me={me} onCommand={onCommand} />}
+          {tab === 'mil' && <PhoneMilitary view={view} me={me} onCommand={onCommand} staticData={staticData} />}
           {tab === 'prod' && <PhoneProduction view={view} me={me} onCommand={onCommand} />}
           {tab === 'focus' && <PhoneFocus view={view} me={me} onCommand={onCommand} staticData={staticData} />}
           {tab === 'dip' && <PhoneDiplomacy view={view} me={me} onCommand={onCommand} staticData={staticData} selectedState={selectedState} />}

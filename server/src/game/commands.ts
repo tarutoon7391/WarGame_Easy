@@ -7,6 +7,7 @@ import { answerJoinRequest, beginDeclaration, canAlly, cancelLeaveAlliance, canc
 import { lend, recallLoan } from './loans';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
+import { sharesOwnBorder } from './fronts';
 
 export { stopDivision };
 import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
@@ -41,6 +42,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       return applyAssignFront(state, cmd);
     case 'setOffensive': {
       if (!isCountryId(state, cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
+      if (cmd.on && country.controller === 'human' && !sharesOwnBorder(state, cmd.countryId, cmd.targetCountryId)) return '自国が接していない国には攻勢をかけられません';
       const set = new Set(country.offensives);
       if (cmd.on) set.add(cmd.targetCountryId);
       else set.delete(cmd.targetCountryId);
@@ -270,6 +272,8 @@ function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assig
   }
   if (state.countries[t].capitulated) return '相手はすでに降伏しています';
   if (sameFaction(state, cmd.countryId, t)) return '同盟国との国境には割り当てられません';
+  // 人間の国は、自国が接している国（陸か海上ルート。戦争前でも小国でもよい）だけ。AIは今までどおり同盟国の国境も使う
+  if (state.countries[cmd.countryId].controller === 'human' && !sharesOwnBorder(state, cmd.countryId, t)) return '自国が接していない国には割り当てられません';
   let line: string[] | undefined;
   if (Array.isArray(cmd.line) && cmd.line.length) {
     line = [...new Set(cmd.line.filter((x): x is string => typeof x === 'string' && Object.hasOwn(state.states, x)))].slice(0, 300).sort();

@@ -65,15 +65,30 @@ export function declared(v: GameView, a: CountryId, b: CountryId): boolean {
  * 戦線の候補：主要国すべて＋戦争中・開戦前・師団を割り当て済みの小国。
  * 小国は数が多いので、関わりのある国だけ出す（宣戦すれば開戦までに割り当てられる）
  */
-export function frontTargets(v: GameView, me: CountryId): CountryId[] {
+export function frontTargets(v: GameView, me: CountryId, adjacency: Adjacency): CountryId[] {
   const mine = v.countries[me];
   const assigned = new Set(divisionsOf(v, me).map((d) => d.front));
+  const border = ownBorderCountries(v, adjacency, me);
+  // 自国が接している国（戦争前でも、小国でも）。接していなくても、割り当て済み・攻勢中なら解除できるように出す
   const ids = Object.values(v.countries)
     .filter((c) => c.id !== me && !c.capitulated && !sameFaction(v, me, c.id))
-    .filter((c) => c.major || atWar(v, me, c.id) || declared(v, me, c.id) || assigned.has(c.id) || mine.offensives.includes(c.id))
+    .filter((c) => border.has(c.id) || assigned.has(c.id) || mine.offensives.includes(c.id))
     .map((c) => c.id);
   const rank = (c: CountryId) => (atWar(v, me, c) ? 0 : declared(v, me, c) ? 1 : v.countries[c].major ? 2 : 3);
   return ids.sort((a, b) => rank(a) - rank(b) || MAJOR_IDS.indexOf(a) - MAJOR_IDS.indexOf(b) || v.countries[a].name.localeCompare(v.countries[b].name, 'ja'));
+}
+
+/** 自国の州（同盟国の州は含めない）が、陸か海上ルートで接している国。割り当てられるのはこの国だけ */
+export function ownBorderCountries(v: GameView, adjacency: Adjacency, me: CountryId): Set<CountryId> {
+  const out = new Set<CountryId>();
+  for (const s of Object.values(v.states)) {
+    if (s.owner !== me) continue;
+    for (const n of adjacency.get(s.id) ?? []) {
+      const o = v.states[n.id].owner;
+      if (o !== me) out.add(o);
+    }
+  }
+  return out;
 }
 
 /** 州の人的資源のうち持ち主が使える割合（中核州は全部・併合地は半分・占領地は3割） */

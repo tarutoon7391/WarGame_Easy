@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio, seaAttackPct } from '../../lib/game';
+import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio, ownBorderCountries, seaAttackPct } from '../../lib/game';
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
 import { Bar, Chip, Section, UnitCount } from '../ui';
@@ -27,7 +27,8 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const me_ = view.countries[me];
 
-  const targets = frontTargets(view, me);
+  const targets = frontTargets(view, me, adjacency);
+  const touching = ownBorderCountries(view, adjacency, me);
 
   const borderCount = (t: CountryId) => {
     let n = 0;
@@ -87,6 +88,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
             const on = me_.offensives.includes(t);
             const attackers = on ? offensiveAttackers(view, me, t).length : 0;
             const open = amount && 'target' in amount && amount.target === t ? amount : null;
+            const touch = touching.has(t);
             return (
               <div key={t} className={`front-row ${war ? 'war' : ''}`}>
                 <div className="front-top">
@@ -95,7 +97,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
                   <span className={`tag ${war ? 'danger' : decl ? 'warn' : ''}`}>
                     {war ? '戦争中' : decl ? `開戦まで${decl.daysLeft}日` : '平時'}
                   </span>
-                  <span className="muted small">{border > 0 ? `国境${border}州` : '国境なし'}</span>
+                  <span className="muted small">{touch ? `国境${border}州` : '接していない'}</span>
                   <span className="front-count">
                     {assigned.length}師団
                     {on && attackers < assigned.length && <span className="muted small">（攻勢{attackers}）</span>}
@@ -104,8 +106,8 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
                 <div className="front-actions">
                   <button
                     className={`btn sm ${open?.kind === 'assign' ? 'on' : ''}`}
-                    disabled={divs.length === assigned.length}
-                    title="未割り当て・ほかの国境の師団から、数を選んで割り当てる"
+                    disabled={!touch || divs.length === assigned.length}
+                    title={touch ? '未割り当て・ほかの国境の師団から、数を選んで割り当てる' : '自国が接していない国には割り当てられません'}
                     onClick={() => toggleAmount({ kind: 'assign', target: t })}
                   >
                     割り当て…
@@ -119,9 +121,9 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
                   </button>
                   <button
                     className={`btn sm toggle ${on ? 'on' : ''}`}
-                    disabled={!on && assigned.length === 0}
+                    disabled={!on && (!touch || assigned.length === 0)}
                     onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : toggleAmount({ kind: 'offensive', target: t }))}
-                    title={on ? '攻勢をやめる' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
+                    title={on ? '攻勢をやめる' : !touch ? '自国が接していない国には攻勢をかけられません' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
                   >
                     攻勢 {on ? 'ON' : 'OFF'}
                   </button>
@@ -136,7 +138,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
             );
           })}
         </div>
-        <div className="hint">攻勢ONの国境では、攻勢に選んだ師団のうち組織力が7割以上の師団が、勝てそうな敵州へ自動で攻め込みます。選ばなかった師団は守りに残ります。小国はここに出ていなくても、宣戦布告すると現れます。</div>
+        <div className="hint">攻勢ONの国境では、攻勢に選んだ師団のうち組織力が7割以上の師団が、勝てそうな敵州へ自動で攻め込みます。選ばなかった師団は守りに残ります。ここに出るのは自国が接している国（海上ルートを含む・小国も）で、戦争の前から割り当てておけます。接していない国には割り当てられません。</div>
       </Section>
 
       <Section title={`戦闘 ${myBattles.length}`}>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
-import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, neighborCountries, offshoreDivisions, orgRatio } from '../../lib/game';
+import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, offshoreDivisions, orgRatio, ownBorderCountries } from '../../lib/game';
 import { DivCount } from '../DivCount';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
@@ -45,10 +45,9 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
   const others = [...byOwner].map(([c, ds]) => ({ c, ds }));
   const free = s.factorySlots - s.civFactories - s.milFactories - view.countries[me].constructionQueue.filter((q) => q.stateId === s.id).length;
   const battle = view.battles.find((b) => b.stateId === s.id);
-  // 戦線の候補＋接している国（小国も含む）
-  const frontOptions = [...new Set([...frontTargets(view, me), ...neighborCountries(view, adjacency, me)])].filter(
-    (c) => !view.countries[c].capitulated,
-  );
+  // 割り当てられる国：自国が接している国（戦争前でも、小国でも）
+  const touching = ownBorderCountries(view, adjacency, me);
+  const frontOptions = frontTargets(view, me, adjacency).filter((c) => touching.has(c));
   const selectedSet = new Set(selectedDivs);
 
   const toggle = (id: string) => {

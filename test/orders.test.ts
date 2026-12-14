@@ -162,3 +162,21 @@ test('割り当てでラインを引くと、ラインの近くの国境にだ�
   applyCommand(state, newContext(), { type: 'assignFront', countryId: 'GER', divisionIds: ids, targetCountryId: 'FRA' });
   assert.equal(state.divisions[ids[0]].frontLine, undefined);
 });
+
+test('人間の国は、戦争前でも接している国（小国も）に割り当てられ、接していない国には割り当てられない', () => {
+  const state = quietState();
+  clearDivisions(state);
+  const cap = state.countries.GER.capital;
+  const ids = spawn(state, 'GER', 'infantry', cap, 2);
+  // 戦争前の小国（接している）
+  assert.equal(applyCommand(state, newContext(), { type: 'assignFront', countryId: 'GER', divisionIds: ids, targetCountryId: 'POL' }), null);
+  assert.equal(state.divisions[ids[0]].front, 'POL');
+  assert.equal(applyCommand(state, newContext(), { type: 'setOffensive', countryId: 'GER', targetCountryId: 'POL', on: true }), null);
+  // 接していない主要国には割り当ても攻勢もできない
+  assert.match(applyCommand(state, newContext(), { type: 'assignFront', countryId: 'GER', divisionIds: ids, targetCountryId: 'ITA' }) ?? '', /接していない/);
+  assert.match(applyCommand(state, newContext(), { type: 'setOffensive', countryId: 'GER', targetCountryId: 'ITA', on: true }) ?? '', /接していない/);
+  assert.equal(state.divisions[ids[0]].front, 'POL', '前の割り当てはそのまま');
+  // AIの国は今までどおり（同盟国の国境も使う）
+  state.countries.GER.controller = 'ai';
+  assert.equal(applyCommand(state, newContext(), { type: 'assignFront', countryId: 'GER', divisionIds: ids, targetCountryId: 'ITA' }), null);
+});

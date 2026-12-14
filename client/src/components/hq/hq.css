@@ -1,0 +1,915 @@
+/* 戦争中のメイン画面「参謀本部」：紺地に真鍮の二重枠、明朝の見出し、数字は Oswald */
+.game.hq-on {
+  display: block;
+  height: 100%;
+}
+
+.hq {
+  --bg: #0b1424;
+  --panel: #101c31;
+  --panel2: #15243d;
+  --panel3: #1d3152;
+  --line: #2a3d5e;
+  --text: #ecebe4;
+  --muted: #94a1b8;
+  --accent: #d4b46a;
+  --accent-dim: #6e5a2c;
+  --r-btn: 1px;
+  --r-panel: 1px;
+  --hq-glass: rgba(16, 28, 49, 0.92);
+  --hq-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --hq-brass: linear-gradient(90deg, #8c6d2e, #f1d58a 45%, #9b7a35);
+  --hq-gold-btn: linear-gradient(#e9cd83, #a9853d);
+  --hq-frame-bg: linear-gradient(160deg, rgba(25, 41, 68, 0.97), rgba(12, 22, 38, 0.97));
+  --hq-font: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+  --hq-head: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --hq-num: 'Oswald', 'Zen Kaku Gothic New', sans-serif;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--hq-font);
+}
+.hq button,
+.hq input,
+.hq select {
+  font-family: inherit;
+}
+.hq .muted {
+  color: var(--muted);
+}
+.hq-accent {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 地図：塗りを少し落ち着かせ、地名は明朝 */
+.hq .map-wrap svg g.territories,
+.hq .map-wrap svg .neutral-layer {
+  filter: saturate(0.85) brightness(0.95);
+}
+.hq .map-wrap svg text {
+  font-family: var(--hq-head);
+}
+.hq .map-zoom {
+  left: 10px;
+  right: auto;
+}
+.hq .map-zoom .btn {
+  background: var(--hq-glass);
+  color: var(--text);
+  border-color: var(--line);
+}
+/* 地図の縁：内側を暗くして、真鍮の細い二重枠 */
+.hq-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 0 120px rgba(4, 9, 18, 0.75);
+}
+.hq-frame::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(212, 180, 106, 0.35);
+  outline: 1px solid rgba(212, 180, 106, 0.15);
+  outline-offset: 3px;
+}
+
+/* ---------- 上のバー ---------- */
+.hq-top,
+.hq-ptop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(#13223b, #0d1829);
+  border-bottom: 1px solid #000;
+  box-shadow: 0 1px 0 #6e5a2c, 0 3px 0 #0b1424, 0 4px 0 #3e3218;
+  z-index: 10;
+}
+.hq-top {
+  height: 50px;
+  gap: 16px;
+  padding: 0 12px;
+}
+.hq-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.05;
+  padding-right: 12px;
+  margin-right: -4px;
+  border-right: 1px double var(--accent-dim);
+  white-space: nowrap;
+  flex: none;
+}
+.hq-brand b {
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  background: var(--hq-brass);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hq-brand i {
+  font-style: normal;
+  font-family: var(--hq-num);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+.hq-brand.ph {
+  padding-right: 8px;
+  margin-right: 0;
+}
+.hq-brand.ph b {
+  font-size: 15px;
+}
+.hq-brand.ph i {
+  display: none;
+}
+.hq-country {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--hq-head);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.hq-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.hq-date {
+  font-family: var(--hq-num);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hq-paused,
+.hq-pending {
+  font-size: 11px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.hq-pending {
+  border-color: var(--line);
+  color: var(--muted);
+}
+.hq-speed {
+  display: flex;
+  gap: 4px;
+}
+.hq-speed.locked {
+  opacity: 0.55;
+}
+.hq-ctl {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  background: linear-gradient(#1b2c48, #111d32);
+  border: 1px solid #4b5f84;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--hq-num);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hq-ctl.on {
+  background: var(--hq-gold-btn);
+  border-color: #f4dc98;
+  color: #1a1408;
+  font-weight: 700;
+}
+.hq-stats {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+}
+.hq-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--hq-num);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hq-stat b {
+  font-weight: 500;
+}
+.hq-stat .icon {
+  width: 20px;
+  height: 20px;
+}
+.hq-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- 本体（PC） ---------- */
+.hq-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.hq-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hq-mapbox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 右端の縦タブ */
+.hq-tabs {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 66px;
+  gap: 2px;
+  padding: 6px 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.hq-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 2px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hq-tab .icon {
+  width: 18px;
+  height: 18px;
+}
+.hq-tab.on {
+  color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--panel2);
+}
+.hq-tab .dot,
+.hq-ptab .dot {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger, #d0473a);
+}
+
+/* 右に重ねる欄 */
+.hq-overlay-panel {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  bottom: 12px;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  background: var(--hq-frame-bg);
+  border: 1px solid #6e5a2c;
+  outline: 1px solid #2a2212;
+  outline-offset: 2px;
+  box-shadow: var(--hq-shadow);
+  z-index: 7;
+  overflow: hidden;
+}
+.hq-overlay-panel::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(212, 180, 106, 0.25);
+  pointer-events: none;
+}
+.hq-overlay-panel .side-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.hq-panel-title,
+.hq-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-family: var(--hq-head);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  border-bottom: 1px solid #6e5a2c;
+}
+.hq-x {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.hq.panel-open .chat-dock {
+  right: 386px;
+}
+
+/* 欄の中身（軍・外交など）も真鍮の調子に */
+.hq .section-head {
+  font-family: var(--hq-head);
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+.hq .front-row {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: #2d3e5d;
+  border-left: 3px solid #6e5a2c;
+}
+.hq .front-row.war {
+  border-left-color: #b5432f;
+}
+.hq .btn {
+  background: linear-gradient(#1b2c48, #111d32);
+  border: 1px solid #4b5f84;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-weight: 700;
+}
+.hq .btn:disabled {
+  opacity: 0.45;
+}
+.hq .btn.primary,
+.hq .btn.toggle.on,
+.hq .btn.on {
+  background: var(--hq-gold-btn);
+  border-color: #f4dc98;
+  color: #1a1408;
+}
+.hq .front-count,
+.hq .kv-grid b,
+.hq .dc-num {
+  font-family: var(--hq-num);
+  font-weight: 500;
+}
+
+/* ---------- ニュース ---------- */
+.hq-topline {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 50%;
+  z-index: 5;
+}
+.hq-mapbox:has(.map-order-hint) .hq-topline {
+  display: none;
+}
+.hq.panel-open .hq-topline {
+  left: calc(50% - 186px);
+  max-width: calc(100% - 520px);
+}
+.hq-newsline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 14px 6px 6px;
+  background: var(--hq-glass);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: var(--hq-shadow);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.hq-newsline[aria-expanded='true'] {
+  border-color: #6e5a2c;
+}
+.hq-tag {
+  flex: none;
+  background: var(--hq-gold-btn);
+  color: #1a1408;
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 8px;
+}
+.hq-newsdate {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--hq-num);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hq-newstext {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ---------- 戦線バー ---------- */
+.hq-frontbar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+}
+.hq-fb-title {
+  writing-mode: vertical-rl;
+  font-family: var(--hq-head);
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  align-self: center;
+  font-size: 12px;
+}
+.hq-front {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  min-width: 150px;
+  padding: 6px 10px;
+  background: var(--hq-frame-bg);
+  border: 1px solid #6e5a2c;
+  outline: 1px solid #2a2212;
+  outline-offset: 2px;
+  border-radius: 2px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.hq-front:hover {
+  border-color: var(--accent);
+}
+.hq-front.war {
+  border-color: #b08a45;
+}
+.hq-front.attack {
+  background: linear-gradient(160deg, rgba(92, 72, 30, 0.55), rgba(12, 22, 38, 0.97));
+}
+.hq-front .flag {
+  grid-row: span 2;
+}
+.hq-front-name {
+  font-family: var(--hq-head);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hq-front-n {
+  grid-row: span 2;
+  font-family: var(--hq-num);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.hq-front-st {
+  font-size: 11px;
+  color: var(--muted);
+}
+.hq-front-st.atk {
+  color: var(--accent);
+  font-weight: 700;
+}
+.hq-front-st.def {
+  color: var(--text);
+}
+.hq-front.more,
+.hq-front.free,
+.hq-front.empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+}
+.hq-front.empty {
+  cursor: default;
+  background: none;
+  border-color: transparent;
+  outline: none;
+}
+.hq-front.free {
+  margin-left: auto;
+}
+.hq-front.free b {
+  font-family: var(--hq-num);
+  font-weight: 500;
+  color: var(--text);
+  font-size: 18px;
+}
+
+/* ---------- コマンドバー ---------- */
+.hq-cmdbar {
+  flex: none;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  background: var(--hq-frame-bg);
+  border: 1px solid #6e5a2c;
+  outline: 1px solid #2a2212;
+  outline-offset: -4px;
+}
+.hq-cmdbar.idle {
+  justify-content: space-between;
+}
+.hq-cmd-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hq-cmd-sel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.hq-cmd-sel b {
+  font-family: var(--hq-head);
+  font-size: 15px;
+}
+.hq-cmd-sel .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hq-cmd-acts {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.hq-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  min-width: 64px;
+  padding: 0 12px;
+  background: linear-gradient(#1b2c48, #111d32);
+  border: 1px solid #4b5f84;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 1px;
+  color: var(--text);
+  font-family: var(--hq-head);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hq-act:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.hq-act:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.hq-act.primary,
+.hq-act.on {
+  background: var(--hq-gold-btn);
+  border-color: #f4dc98;
+  color: #1a1408;
+}
+.hq-cmdbar .dc {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.hq-cmdbar .dc-num {
+  font-family: var(--hq-num);
+}
+
+/* ---------- 地図の上に開く欄 ---------- */
+.hq-pop {
+  position: absolute;
+  left: 64px;
+  bottom: 12px;
+  width: 440px;
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--hq-frame-bg);
+  border: 1px solid #6e5a2c;
+  outline: 1px solid #2a2212;
+  outline-offset: 2px;
+  box-shadow: var(--hq-shadow);
+  z-index: 8;
+}
+.hq-pop.k-news {
+  left: 50%;
+  bottom: auto;
+  top: 52px;
+  transform: translateX(-50%);
+  width: 560px;
+  height: min(360px, calc(100% - 64px));
+}
+.hq.panel-open .hq-pop.k-news {
+  left: calc(50% - 186px);
+}
+.hq-pop.drawing {
+  visibility: hidden;
+}
+.hq-pop-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+.hq-pop.k-news .hq-pop-body {
+  padding: 0;
+  display: flex;
+}
+.hq-pop .news-head > span:first-child {
+  display: none;
+}
+.hq-pop .news-head {
+  justify-content: flex-end;
+}
+.hq-pop.k-news .news {
+  flex: 1;
+  border: none;
+  background: none;
+}
+.hq-pop .front-list {
+  margin: 0;
+}
+.hq-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ================= スマホ（横） ================= */
+.hq-ph {
+  font-size: 12px;
+}
+.hq-ptop {
+  height: 40px;
+  gap: 8px;
+  padding: 0 8px 0 max(8px, env(safe-area-inset-left, 0px));
+}
+.hq-ptop .hq-country {
+  font-size: 13px;
+}
+.hq-ptop .hq-date {
+  font-size: 15px;
+}
+.hq-ptop .hq-ctl {
+  height: 30px;
+  font-size: 12px;
+}
+.hq-ptop .hq-stats {
+  gap: 9px;
+}
+.hq-ptop .hq-stat .icon {
+  width: 17px;
+  height: 17px;
+}
+.hq-pbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+.hq-ptabs {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 58px;
+  padding-right: env(safe-area-inset-right, 0px);
+  box-sizing: content-box;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.hq-ptab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hq-ptab .icon {
+  width: 20px;
+  height: 20px;
+}
+.hq-ptab.on {
+  color: var(--accent);
+  background: var(--panel2);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.hq-ptab .dot {
+  right: 12px;
+}
+.hq-ph .map-zoom {
+  left: max(8px, env(safe-area-inset-left, 0px));
+}
+.hq-drawer {
+  gap: 8px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 300px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--hq-frame-bg);
+  border-left: 1px solid #6e5a2c;
+  box-shadow: var(--hq-shadow);
+  z-index: 8;
+}
+.hq-drawer.drawing {
+  visibility: hidden;
+}
+.hq-pbottom {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: 8px;
+  bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 6;
+}
+.hq-pbottom.drawing {
+  visibility: hidden;
+}
+.hq-ph.drawer-open .hq-pbottom {
+  right: 308px;
+}
+.hq-frontbar.ph {
+  padding: 0;
+  background: none;
+  border: none;
+  gap: 6px;
+  overflow: visible;
+}
+.hq-frontbar.ph .hq-front {
+  min-width: 0;
+  padding: 3px 8px;
+  column-gap: 5px;
+  box-shadow: var(--hq-shadow);
+}
+.hq-frontbar.ph .hq-front-n {
+  font-size: 20px;
+}
+.hq-frontbar.ph .hq-front-name {
+  font-size: 12px;
+}
+.hq-frontbar.ph .hq-front.more,
+.hq-frontbar.ph .hq-front.free {
+  padding: 3px 10px;
+}
+.hq-cmdbar.ph {
+  min-height: 46px;
+  padding: 4px 6px 4px 10px;
+  gap: 8px;
+  outline-offset: 2px;
+  box-shadow: var(--hq-shadow);
+}
+.hq-cmdbar.ph.idle {
+  padding: 4px 6px;
+}
+.hq-cmdbar.ph .hq-newsline {
+  flex: 1;
+  border: none;
+  box-shadow: none;
+  background: none;
+  padding: 4px;
+  font-size: 12px;
+}
+.hq-cmdbar.ph .hq-act {
+  min-width: 52px;
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.hq-cmdbar.ph .hq-cmd-sel b {
+  font-size: 13px;
+}
+.hq-pop.ph {
+  left: 50%;
+  transform: translateX(-50%);
+  top: auto;
+  bottom: 60px;
+  width: min(460px, calc(100% - 96px));
+  max-height: calc(100% - 66px);
+}
+.hq-pop.ph .hq-pop-head {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.hq-pop.ph .hq-pop-body {
+  padding: 6px 8px;
+}
+.hq-pop.ph.k-news {
+  top: 6px;
+  bottom: auto;
+  height: auto;
+  max-height: calc(100% - 66px);
+}
+.hq-news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hq-news-row {
+  display: flex;
+  gap: 8px;
+  line-height: 1.35;
+}
+.hq-news-text {
+  min-width: 0;
+}
+/* スマホ：数の欄は指で押しやすく、1行に収める（合計の欄は出さない） */
+.hq-cmdbar.ph .dc {
+  gap: 6px;
+}
+.hq-cmdbar.ph .dc-type {
+  gap: 2px;
+}
+.hq-cmdbar.ph .dc-step,
+.hq-cmdbar.ph .dc-preset {
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  font-weight: 700;
+}
+.hq-cmdbar.ph .dc-preset {
+  min-width: 44px;
+  padding: 0 6px;
+}
+.hq-cmdbar.ph .dc-input {
+  width: 42px;
+  height: 36px;
+  font-size: 16px;
+}
+.hq-cmdbar.ph .dc-sum {
+  display: none;
+}
+/* 引っぱって命令している間は、地図に重なる表示を薄くして行き先を見えるようにする */
+.hq-pbottom,
+.hq-drawer,
+.hq-pop,
+.hq-overlay-panel {
+  transition: opacity 0.12s;
+}
+.order-drag .hq-pbottom,
+.order-drag .hq-drawer,
+.order-drag .hq-pop,
+.order-drag .hq-overlay-panel {
+  opacity: 0.2;
+}

@@ -4,16 +4,12 @@ import type { Command, CountryId, GameView, StaticData } from '../../../shared/t
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
 import { LineDrawContext, type LineDraw } from '../lib/lineDraw';
-import { ChatDock } from './ChatPanel';
 import { Breaking } from './Breaking';
 import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
-import { MapView } from './MapView';
-import { NewsFeed } from './NewsFeed';
-import { PhoneLayout } from './phone/PhoneLayout';
 import { EndOverlay } from './EndOverlay';
-import { SidePanel, type TabId } from './SidePanel';
-import { TopBar } from './TopBar';
+import { HqPC } from './hq/HqPC';
+import { HqPhone } from './hq/HqPhone';
 
 type Props = {
   staticData: StaticData;
@@ -56,7 +52,6 @@ export function GameScreen(props: Props) {
   };
   /** まとめて選んだ師団（範囲選択・「遠くへ移動」）。次に押した州へ送る */
   const [group, setGroup] = useState<{ ids: string[]; label: string } | null>(null);
-  const [tab, setTab] = useState<TabId>('state');
   // 割り当てのライン（地図をなぞって国境の一部を選ぶ）
   const [lineActive, setLineActive] = useState<LineDraw['active']>(null);
   const [lineShown, setLineShown] = useState<string[] | null>(null);
@@ -241,7 +236,6 @@ export function GameScreen(props: Props) {
     setSelectedState(id);
     setOffshore(null);
     setSelectedDivs(myDivsIn(id).map((d) => d.id));
-    setTab('state');
   };
 
   /** 地図の「沖の師団」の印を押した：その師団だけを選ぶ（目標を押せばもう一度上陸、出発地を押せば帰還） */
@@ -251,7 +245,6 @@ export function GameScreen(props: Props) {
     setSelectedState(from);
     setOffshore(to);
     setSelectedDivs(ids);
-    setTab('state');
     pushToast(`沖の${ids.length}師団を選択。「${view.states[to].name}」を押すともう一度上陸、「${view.states[from].name}」を押すと帰還`, 'info');
   };
 
@@ -275,84 +268,40 @@ export function GameScreen(props: Props) {
   const endKind = view.gameOver ? 'over' : myCountry.capitulated ? 'capitulated' : null;
   const showEnd = endKind !== null && dismissedEnd !== endKind;
 
+  const hq = {
+    view,
+    staticData,
+    me,
+    llmMode,
+    pending,
+    canControl,
+    hostName,
+    selectedState,
+    selectedDivs,
+    setSelectedDivs,
+    offshore,
+    moveTargets,
+    onStateClick,
+    onBackgroundClick: clearAll,
+    onPickOffshore,
+    canDragFrom,
+    onDragOrder,
+    onBoxSelect,
+    onStateContext,
+    groupStates,
+    orderHint,
+    onFarMove: startFarMove,
+    onCommand,
+    onSpeed,
+    onPause,
+    onMenu: () => setMenu(true),
+    pushToast,
+  };
+
   return (
     <LineDrawContext.Provider value={lineDraw}>
-    <div className={`game ${phone ? 'phone' : ''}`}>
-      {phone ? (
-        <PhoneLayout
-          view={view}
-          staticData={staticData}
-          edges={staticData.edges}
-          me={me}
-          pending={pending}
-          selectedState={selectedState}
-          selectedDivs={selectedDivs}
-          moveTargets={moveTargets}
-          onStateClick={onStateClick}
-          onBackgroundClick={clearAll}
-          setSelectedDivs={setSelectedDivs}
-          onBoxSelect={onBoxSelect}
-          groupStates={groupStates}
-          orderHint={orderHint}
-          onFarMove={startFarMove}
-          offshore={offshore}
-          onPickOffshore={onPickOffshore}
-          canDragFrom={canDragFrom}
-          onDragOrder={onDragOrder}
-          onCommand={onCommand}
-          onSpeed={onSpeed}
-          onPause={onPause}
-          onMenu={() => setMenu(true)}
-        />
-      ) : (
-        <>
-          <TopBar
-            view={view}
-            me={me}
-            speeds={staticData.speedOptions}
-            llmMode={llmMode}
-            pending={pending}
-            canControl={canControl}
-            hostName={hostName}
-            onSpeed={onSpeed}
-            onPause={onPause}
-            onMenu={() => setMenu(true)}
-          />
-          <div className="map-area">
-            <MapView
-              view={view}
-              edges={staticData.edges}
-              me={me}
-              selectedState={selectedState}
-              moveTargets={moveTargets}
-              onStateClick={onStateClick}
-              onPickOffshore={onPickOffshore}
-              canDragFrom={canDragFrom}
-              onDragOrder={onDragOrder}
-              onBackgroundClick={clearAll}
-              onBoxSelect={onBoxSelect}
-              onStateContext={onStateContext}
-              groupStates={groupStates}
-              orderHint={orderHint}
-            />
-            <ChatDock view={view} me={me} />
-          </div>
-          <SidePanel
-            tab={tab}
-            setTab={setTab}
-            view={view}
-            staticData={staticData}
-            me={me}
-            selectedState={selectedState}
-            selectedDivs={selectedDivs}
-            setSelectedDivs={setSelectedDivs}
-            offshore={offshore}
-            onCommand={onCommand}
-            onFarMove={startFarMove}
-          />
-          <NewsFeed view={view} me={me} />
-        </>
-      )}
+    <div className={`game hq-on ${phone ? 'phone' : ''}`}>
+      {phone ? <HqPhone {...hq} /> : <HqPC {...hq} />}
       {phone && portrait && (
         <div className="ph-rotate">
           <b>スマホを横向きにしてください</b>

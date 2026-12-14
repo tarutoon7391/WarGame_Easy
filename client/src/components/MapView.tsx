@@ -53,6 +53,8 @@ type Props = {
   groupStates?: string[];
   /** 地図の上に出す「行き先の州を押してください」の帯 */
   orderHint?: { text: string; onCancel: () => void };
+  /** 外のボタンから範囲選択を始める合図（数が増えるたびに範囲選択に切り替える） */
+  boxRequest?: number;
 };
 
 type ViewBox = { x: number; y: number; w: number };
@@ -440,6 +442,7 @@ export function MapView({
   onStateContext,
   groupStates,
   orderHint,
+  boxRequest,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -464,6 +467,9 @@ export function MapView({
   const copyRef = useRef<SVGUseElement>(null);
   // 範囲選択：ボタンで切り替える（PC は Shift を押しながら引っぱっても）
   const [boxMode, setBoxMode] = useState(false);
+  useEffect(() => {
+    if (boxRequest) setBoxMode(true);
+  }, [boxRequest]);
   const box = useRef<{ x: number; y: number } | null>(null);
   const boxRef = useRef<SVGRectElement>(null);
   // 割り当てのライン：なぞっている最中の点と州

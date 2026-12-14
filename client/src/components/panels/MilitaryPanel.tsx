@@ -30,15 +30,6 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const targets = frontTargets(view, me, adjacency);
   const touching = ownBorderCountries(view, adjacency, me);
 
-  const borderCount = (t: CountryId) => {
-    let n = 0;
-    for (const s of Object.values(view.states)) {
-      if (!isFriendly(view, me, s.owner)) continue;
-      if ((adjacency.get(s.id) ?? []).some((x) => view.states[x.id].owner === t)) n++;
-    }
-    return n;
-  };
-
   const myBattles = view.battles.filter((b) => b.attackers.includes(me) || b.defenders.includes(me));
 
   return (
@@ -80,63 +71,9 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
 
       <Section title="戦線（国境への割り当て）">
         <div className="front-list">
-          {targets.map((t) => {
-            const assigned = divs.filter((d) => d.front === t);
-            const war = atWar(view, me, t);
-            const decl = view.declarations.find((d) => (d.from === me && d.to === t) || (d.from === t && d.to === me));
-            const border = borderCount(t);
-            const on = me_.offensives.includes(t);
-            const attackers = on ? offensiveAttackers(view, me, t).length : 0;
-            const open = amount && 'target' in amount && amount.target === t ? amount : null;
-            const touch = touching.has(t);
-            return (
-              <div key={t} className={`front-row ${war ? 'war' : ''}`}>
-                <div className="front-top">
-                  <Chip view={view} id={t} />
-                  <PlayerTag countryId={t} humanOnly />
-                  <span className={`tag ${war ? 'danger' : decl ? 'warn' : ''}`}>
-                    {war ? '戦争中' : decl ? `開戦まで${decl.daysLeft}日` : '平時'}
-                  </span>
-                  <span className="muted small">{touch ? `国境${border}州` : '接していない'}</span>
-                  <span className="front-count">
-                    {assigned.length}師団
-                    {on && attackers < assigned.length && <span className="muted small">（攻勢{attackers}）</span>}
-                  </span>
-                </div>
-                <div className="front-actions">
-                  <button
-                    className={`btn sm ${open?.kind === 'assign' ? 'on' : ''}`}
-                    disabled={!touch || divs.length === assigned.length}
-                    title={touch ? '未割り当て・ほかの国境の師団から、数を選んで割り当てる' : '自国が接していない国には割り当てられません'}
-                    onClick={() => toggleAmount({ kind: 'assign', target: t })}
-                  >
-                    割り当て…
-                  </button>
-                  <button
-                    className="btn sm"
-                    disabled={assigned.length === 0}
-                    onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: assigned.map((d) => d.id), targetCountryId: me })}
-                  >
-                    解除
-                  </button>
-                  <button
-                    className={`btn sm toggle ${on ? 'on' : ''}`}
-                    disabled={!on && (!touch || assigned.length === 0)}
-                    onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : toggleAmount({ kind: 'offensive', target: t }))}
-                    title={on ? '攻勢をやめる' : !touch ? '自国が接していない国には攻勢をかけられません' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
-                  >
-                    攻勢 {on ? 'ON' : 'OFF'}
-                  </button>
-                  {on && (
-                    <button className={`btn sm ${open?.kind === 'offensive' ? 'on' : ''}`} onClick={() => toggleAmount({ kind: 'offensive', target: t })}>
-                      攻勢の数…
-                    </button>
-                  )}
-                </div>
-                {open && <ArmyAmount key={open.kind} view={view} me={me} mode={open} onCommand={onCommand} onClose={() => setAmount(null)} />}
-              </div>
-            );
-          })}
+          {targets.map((t) => (
+            <FrontRow key={t} view={view} me={me} target={t} adjacency={adjacency} touching={touching} amount={amount} toggleAmount={toggleAmount} setAmount={setAmount} onCommand={onCommand} />
+          ))}
         </div>
         <div className="hint">攻勢ONの国境では、攻勢に選んだ師団のうち組織力が7割以上の師団が、勝てそうな敵州へ自動で攻め込みます。選ばなかった師団は守りに残ります。ここに出るのは自国が接している国（海上ルートを含む・小国も）で、戦争の前から割り当てておけます。接していない国には割り当てられません。</div>
       </Section>
@@ -163,6 +100,79 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
           })
         )}
       </Section>
+    </div>
+  );
+}
+
+type FrontRowProps = {
+  view: GameView;
+  me: CountryId;
+  target: CountryId;
+  adjacency: ReturnType<typeof buildAdjacency>;
+  /** 自国が接している国 */
+  touching: Set<CountryId>;
+  /** 開いている「数を決める欄」 */
+  amount: AmountMode | null;
+  toggleAmount: (m: AmountMode) => void;
+  setAmount: (m: AmountMode | null) => void;
+  onCommand: (cmd: Command) => void;
+};
+
+/** 戦線1つ（相手の国）：割り当て・解除・攻勢。軍の欄と、地図の下の戦線バーから開く欄で使う */
+export function FrontRow({ view, me, target: t, adjacency, touching, amount, toggleAmount, setAmount, onCommand }: FrontRowProps) {
+  const divs = divisionsOf(view, me);
+  const me_ = view.countries[me];
+  const assigned = divs.filter((d) => d.front === t);
+  const war = atWar(view, me, t);
+  const decl = view.declarations.find((d) => (d.from === me && d.to === t) || (d.from === t && d.to === me));
+  let border = 0;
+  for (const s of Object.values(view.states)) {
+    if (!isFriendly(view, me, s.owner)) continue;
+    if ((adjacency.get(s.id) ?? []).some((x) => view.states[x.id].owner === t)) border++;
+  }
+  const on = me_.offensives.includes(t);
+  const attackers = on ? offensiveAttackers(view, me, t).length : 0;
+  const open = amount && 'target' in amount && amount.target === t ? amount : null;
+  const touch = touching.has(t);
+  return (
+    <div className={`front-row ${war ? 'war' : ''}`}>
+      <div className="front-top">
+        <Chip view={view} id={t} />
+        <PlayerTag countryId={t} humanOnly />
+        <span className={`tag ${war ? 'danger' : decl ? 'warn' : ''}`}>{war ? '戦争中' : decl ? `開戦まで${decl.daysLeft}日` : '平時'}</span>
+        <span className="muted small">{touch ? `国境${border}州` : '接していない'}</span>
+        <span className="front-count">
+          {assigned.length}師団
+          {on && attackers < assigned.length && <span className="muted small">（攻勢{attackers}）</span>}
+        </span>
+      </div>
+      <div className="front-actions">
+        <button
+          className={`btn sm ${open?.kind === 'assign' ? 'on' : ''}`}
+          disabled={!touch || divs.length === assigned.length}
+          title={touch ? '未割り当て・ほかの国境の師団から、数を選んで割り当てる' : '自国が接していない国には割り当てられません'}
+          onClick={() => toggleAmount({ kind: 'assign', target: t })}
+        >
+          割り当て…
+        </button>
+        <button className="btn sm" disabled={assigned.length === 0} onClick={() => onCommand({ type: 'assignFront', countryId: me, divisionIds: assigned.map((d) => d.id), targetCountryId: me })}>
+          解除
+        </button>
+        <button
+          className={`btn sm toggle ${on ? 'on' : ''}`}
+          disabled={!on && (!touch || assigned.length === 0)}
+          onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : toggleAmount({ kind: 'offensive', target: t }))}
+          title={on ? '攻勢をやめる' : !touch ? '自国が接していない国には攻勢をかけられません' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
+        >
+          攻勢 {on ? 'ON' : 'OFF'}
+        </button>
+        {on && (
+          <button className={`btn sm ${open?.kind === 'offensive' ? 'on' : ''}`} onClick={() => toggleAmount({ kind: 'offensive', target: t })}>
+            攻勢の数…
+          </button>
+        )}
+      </div>
+      {open && <ArmyAmount key={open.kind} view={view} me={me} mode={open} onCommand={onCommand} onClose={() => setAmount(null)} />}
     </div>
   );
 }

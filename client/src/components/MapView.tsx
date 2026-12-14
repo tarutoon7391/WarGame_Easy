@@ -340,6 +340,28 @@ type CityProps = {
   tip: string;
 };
 
+/** 師団の印の大きさ（半径）：歩兵は丸、戦車はひし形 */
+function unitHalf(kind: 'inf' | 'tank', n: string): number {
+  return kind === 'inf' ? Math.max(8, 3.5 + n.length * 3.6) : Math.max(10, 5.5 + n.length * 3.6);
+}
+
+/** 師団の印ひとつ（中心が原点）。州の印と、移動中の師団の印で同じ形を使う */
+function UnitMark({ kind, n, color, textColor, mine }: { kind: 'inf' | 'tank'; n: string; color: string; textColor: string; mine: boolean }) {
+  const half = unitHalf(kind, n);
+  return (
+    <>
+      {kind === 'inf' ? (
+        <circle r={half} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
+      ) : (
+        <path d={`M0,${-half}L${half},0L0,${half}L${-half},0Z`} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
+      )}
+      <text y={4} className="badge-text" fill={textColor}>
+        {n}
+      </text>
+    </>
+  );
+}
+
 /** 州の印（都市）・名前・師団数。中身が変わった州だけ描き直す */
 const CityMark = memo(function CityMark(p: CityProps) {
   const g = GEO.states[p.id];
@@ -370,20 +392,13 @@ const CityMark = memo(function CityMark(p: CityProps) {
           return (
             <g key={i} className={far ? 'far-hide' : undefined}>
               {marks.map((m) => {
-                const half = m.kind === 'inf' ? Math.max(8, 3.5 + m.n.length * 3.6) : Math.max(10, 5.5 + m.n.length * 3.6);
+                const half = unitHalf(m.kind, m.n);
                 const cx = bx + half;
                 bx += half * 2 + 1.5;
                 const cy = -r - 2 - half;
                 return (
                   <g key={m.kind} transform={`translate(${cx},${cy})`} className={`unit-mark ${m.kind}`}>
-                    {m.kind === 'inf' ? (
-                      <circle r={half} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
-                    ) : (
-                      <path d={`M0,${-half}L${half},0L0,${half}L${-half},0Z`} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
-                    )}
-                    <text y={4} className="badge-text" fill={textColor}>
-                      {m.n}
-                    </text>
+                    <UnitMark kind={m.kind} n={m.n} color={color} textColor={textColor} mine={!!mine} />
                   </g>
                 );
               })}
@@ -1089,6 +1104,7 @@ export function MapView({
     const m = new Map<string, Map<CountryId, Division[]>>();
     for (const d of Object.values(view.divisions)) {
       if (d.afloat) continue; // 沖にいる師団は、相手の州の沖に別の印で出す
+      if (d.moveTo && !d.attacking) continue; // 移動中の師団は、矢印の上に同じ形の印で出す
       if (!m.has(d.stateId)) m.set(d.stateId, new Map());
       const byOwner = m.get(d.stateId)!;
       if (!byOwner.has(d.owner)) byOwner.set(d.owner, []);
@@ -1099,17 +1115,19 @@ export function MapView({
 
   // 移動中の矢印（出発州→行き先州、国ごと）
   const arrows = useMemo(() => {
-    const m = new Map<string, { from: string; to: string; owner: CountryId; count: number; progress: number; hostile: boolean }>();
+    const m = new Map<string, { from: string; to: string; owner: CountryId; count: number; inf: number; progress: number; hostile: boolean }>();
     for (const d of Object.values(view.divisions)) {
       if (!d.moveTo || d.attacking) continue;
       const key = `${d.stateId}>${d.moveTo}>${d.owner}`;
       const hostile = !isFriendly(view, d.owner, states[d.moveTo].owner);
-      const prog = d.moveDaysTotal > 0 ? 1 - d.moveDaysLeft / d.moveDaysTotal : 0;
+      const prog = d.moveDaysTotal > 0 ? Math.max(0, Math.min(1, 1 - d.moveDaysLeft / d.moveDaysTotal)) : 0;
+      const inf = d.type === 'infantry' ? 1 : 0;
       const a = m.get(key);
       if (a) {
         a.count++;
+        a.inf += inf;
         a.progress = Math.max(a.progress, prog);
-      } else m.set(key, { from: d.stateId, to: d.moveTo, owner: d.owner, count: 1, progress: prog, hostile });
+      } else m.set(key, { from: d.stateId, to: d.moveTo, owner: d.owner, count: 1, inf, progress: prog, hostile });
     }
     return [...m.values()];
   }, [view, states]);
@@ -1278,34 +1296,20 @@ export function MapView({
             {moves.map((mv) => {
               const pts = routePoints(mv.route);
               if (pts.length < 2) return null;
-              const first = routePoints(mv.route.slice(0, 2));
-              // 出発の州の点に重ならないよう、1区間目のなかほどより先に置く
-              const [bx, by] = pointAlong(first, Math.min(0.85, Math.max(0.5, mv.progress)));
               const end = pts[pts.length - 1];
-              const picked = pickedMove === mv.key;
-              const label = String(mv.count);
-              const w = 12 + label.length * 7.5;
+              const picked = pickedMove === mv.key || (!!pickedMove && pickedMove === `leg:${mv.route[0]}>${mv.route[1]}`);
               return wrapShifts(pts).map((dx) => (
                 <g key={`mv-${mv.key}@${dx}`} transform={shift(dx)} className={`my-move ${picked ? 'picked' : ''}`}>
                   <polyline points={polyPoints(pts)} className="my-move-line" markerEnd="url(#arrow)" />
-                  <circle cx={end[0]} cy={end[1]} r={6 * markScale} className="my-move-goal" />
-                  <g
-                    transform={`translate(${bx},${by})`}
-                    className="my-move-mark"
+                  {/* 道すじそのものも押せる（まだ出発していない師団は、ここを押して行き先を変える） */}
+                  <polyline
+                    points={polyPoints(pts)}
+                    className="my-move-hitline"
                     onClick={onPickMove ? clickGuard(() => onPickMove(mv.key)) : undefined}
-                    role="button"
-                    aria-label={mv.title}
                   >
                     <title>{mv.title}</title>
-                    <g className="ms">
-                      <circle r={16} className="my-move-hit" />
-                      <rect x={-w / 2} y={-9} width={w} height={18} rx={9} className="my-move-badge" />
-                      <path d={`M${w / 2 - 1},-4 l6,4 l-6,4z`} className="my-move-tip" />
-                      <text y={4.5} className="badge-text my-move-text">
-                        {label}
-                      </text>
-                    </g>
-                  </g>
+                  </polyline>
+                  <circle cx={end[0]} cy={end[1]} r={6 * markScale} className="my-move-goal" />
                 </g>
               ));
             })}
@@ -1333,7 +1337,6 @@ export function MapView({
             const pts = line(a.from, a.to);
             const end = pointAlong(pts, 0.94);
             const drawn = [...pts.slice(0, -1), end];
-            const [px, py] = pointAlong(pts, a.progress * 0.94);
             return wrapShifts(pts).map((dx) => (
               <g
                 key={`${a.from}>${a.to}>${a.owner}@${dx}`}
@@ -1341,7 +1344,6 @@ export function MapView({
                 className={`arrow ${a.hostile ? 'hostile' : ''} ${a.owner === me ? 'mine' : ''} ${related(a.owner) ? '' : 'far-hide'}`}
               >
                 <polyline points={polyPoints(drawn)} stroke={color} fill="none" markerEnd="url(#arrow)" />
-                <circle cx={px} cy={py} r={4 * markScale} fill={color} className="arrow-dot" />
               </g>
             ));
           })}
@@ -1449,6 +1451,60 @@ export function MapView({
                 tip={hover === s.id ? hoverTip : ''}
               />
             );
+          })}
+        </g>
+
+        {/* 移動中の師団：州にいる師団と同じ丸（歩兵）・ひし形（戦車）の印を、矢印の上の今いるあたりに出す。
+            自国の印は押すと、行き先を変える・戻す */}
+        <g className="moving-marks">
+          {arrows.map((a) => {
+            const c = countries[a.owner];
+            const pts = line(a.from, a.to);
+            const mine = a.owner === me;
+            const marks: { kind: 'inf' | 'tank'; n: string }[] = [];
+            if (a.inf > 0) marks.push({ kind: 'inf', n: String(a.inf) });
+            if (a.count - a.inf > 0) marks.push({ kind: 'tank', n: String(a.count - a.inf) });
+            const halves = marks.map((m) => unitHalf(m.kind, m.n));
+            const total = halves.reduce((t, h) => t + h * 2, 0) + (marks.length - 1) * 1.5;
+            // 出発・行き先の州の点に重ならない範囲で、進んだぶんだけ前へ（短い区間ではまんなか）
+            let len = 0;
+            for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+            const gap = len > 0 ? ((total / 2 + 10) * markScale) / len : 0.5;
+            const at = gap >= 0.5 ? 0.5 : Math.min(1 - gap, Math.max(gap, a.progress));
+            const [px, py] = pointAlong(pts, at);
+            const [qx, qy] = pointAlong(pts, Math.min(1, at + 0.05));
+            const heading = (Math.atan2(qy - py, qx - px) * 180) / Math.PI;
+            const legKey = `leg:${a.from}>${a.to}`;
+            const picked = mine && !!pickedMove && (pickedMove === legKey || pickedMove.startsWith(`${a.from}>${a.to}>`));
+            let bx = -total / 2;
+            const tip = `${c.name} ${a.count}師団：${states[a.from].name}から${states[a.to].name}へ${a.hostile ? '進軍' : '移動'}中${mine && onPickMove ? '（押すと行き先を変える・戻す）' : ''}`;
+            const click = mine && onPickMove ? clickGuard(() => onPickMove(legKey)) : undefined;
+            return wrapShifts(pts).map((dx) => (
+              <g
+                key={`mvm-${a.from}>${a.to}>${a.owner}@${dx}`}
+                transform={`${dx ? `translate(${dx},0) ` : ''}translate(${px},${py})`}
+                className={`moving-mark ${mine ? 'mine' : ''} ${picked ? 'picked' : ''} ${related(a.owner) ? '' : 'far-hide'}`}
+                onClick={click}
+                role={click ? 'button' : undefined}
+                aria-label={click ? tip : undefined}
+              >
+                <title>{tip}</title>
+                <g className="ms">
+                  {click && <circle r={total / 2 + 3} className="moving-hit" />}
+                  {marks.map((m, i) => {
+                    const cx = bx + halves[i];
+                    bx += halves[i] * 2 + 1.5;
+                    return (
+                      <g key={m.kind} transform={`translate(${cx},0)`} className={`unit-mark ${m.kind}`}>
+                        <UnitMark kind={m.kind} n={m.n} color={c.color} textColor={c.textColor} mine={mine} />
+                      </g>
+                    );
+                  })}
+                  {/* 進む向きを示す小さな三角 */}
+                  <path transform={`rotate(${heading})`} d={`M${total / 2 + 2},-4 l6,4 l-6,4z`} fill={c.color} className="moving-tip" />
+                </g>
+              </g>
+            ));
           })}
         </g>
         </g>

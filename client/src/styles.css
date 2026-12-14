@@ -550,12 +550,6 @@ select {
 .arrow.mine polyline {
   opacity: 0.95;
 }
-.arrow-dot {
-  stroke: #0c0f13;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-}
 .battle-line {
   fill: none;
   stroke: #ff5a4a;
@@ -4469,35 +4463,47 @@ body {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
-.my-move-mark {
-  cursor: pointer;
-}
-.my-move-hit {
-  fill: transparent;
-}
-.my-move-badge {
-  fill: #1a1408;
-  stroke: var(--accent);
-  stroke-width: 1.6;
-}
-.my-move-tip {
-  fill: var(--accent);
-}
-.my-move-text {
-  fill: var(--accent);
-}
-.my-move-mark:hover .my-move-badge,
-.my-move.picked .my-move-badge {
-  fill: var(--accent);
-}
-.my-move-mark:hover .my-move-text,
-.my-move.picked .my-move-text {
-  fill: #1a1408;
-}
 .my-move.picked .my-move-line {
   stroke-width: 3.6;
   opacity: 1;
 }
 .map-order-hint .btn.danger {
   border-color: #a4523f;
+}
+
+/* ---------- 移動中の師団（矢印の上の、州と同じ丸・ひし形の印） ---------- */
+.moving-mark {
+  pointer-events: none;
+}
+.moving-mark.mine[role='button'] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.moving-hit {
+  fill: transparent;
+}
+.moving-tip {
+  stroke: #0c0f13;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.moving-mark.mine:hover .badge-rect,
+.moving-mark.picked .badge-rect {
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+.moving-mark.picked .moving-hit {
+  fill: rgba(255, 214, 120, 0.22);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.my-move-hitline {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  cursor: pointer;
+  pointer-events: stroke;
 }

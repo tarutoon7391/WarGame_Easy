@@ -277,15 +277,29 @@ export function GameScreen(props: Props) {
     route: g.route,
     count: g.ids.length,
     progress: g.progress,
-    title: `${g.ids.length}師団：${view.states[g.from].name}から${view.states[g.goal].name}へ移動中（押すと止める・行き先を変える）`,
+    title: `${g.ids.length}師団：${view.states[g.from].name}から${view.states[g.goal].name}へ移動中（押すと行き先を変える・戻す）`,
   }));
   const onPickMove = (key: string) => {
-    const g = moveGroups.find((x) => x.key === key);
-    if (!g) return;
+    let ids: string[];
+    let where: string;
+    if (key.startsWith('leg:')) {
+      // 矢印の上の印：その区間を動いている自国の師団（行き先が違っても、いま同じ区間にいればまとめて）
+      const [from, to] = key.slice(4).split('>');
+      const divs = Object.values(view.divisions).filter((d) => d.owner === me && d.stateId === from && d.moveTo === to && !d.attacking);
+      if (divs.length === 0) return;
+      ids = divs.map((d) => d.id);
+      const goals = new Set(divs.map((d) => d.goal ?? to));
+      where = goals.size === 1 ? view.states[[...goals][0]].name : view.states[to].name;
+    } else {
+      const g = moveGroups.find((x) => x.key === key);
+      if (!g) return;
+      ids = g.ids;
+      where = view.states[g.goal].name;
+    }
     setSelectedState(null);
     setSelectedDivs([]);
     setOffshore(null);
-    setGroup({ ids: g.ids, label: `${view.states[g.goal].name}へ移動中の${g.ids.length}師団`, kind: 'move', key });
+    setGroup({ ids, label: `${where}へ移動中の${ids.length}師団`, kind: 'move', key });
   };
   /** 撤退：師団を、いまいる州の隣のいちばん安全な味方の州へ下げる（州ごとに下げ先を選ぶ） */
   const retreat = (ids: string[]): boolean => {
@@ -308,9 +322,11 @@ export function GameScreen(props: Props) {
       byState.set(sid, [...(byState.get(sid) ?? []), id]);
     }
     for (const [sid, ids] of byState) onCommand({ type: 'move', countryId: me, divisionIds: ids, toStateId: sid });
-    pushToast(`${groupIds.length}師団の移動を止めました（${[...byState.keys()].map((sid) => view.states[sid].name).join('・')}にとどまる）`, 'info');
+    pushToast(`${groupIds.length}師団を${[...byState.keys()].map((sid) => view.states[sid].name).join('・')}へ戻しました`, 'info');
     setGroup(null);
   };
+  /** 移動中のまとまりを戻す先（出発した州）。1州ならその名前 */
+  const backTo = group?.kind === 'move' && groupStates.length === 1 ? view.states[groupStates[0]].name : null;
   const orderHint = group
     ? {
         text:
@@ -320,7 +336,7 @@ export function GameScreen(props: Props) {
         onCancel: () => setGroup(null),
         actions:
           group.kind === 'move'
-            ? [{ label: 'その場で止める', on: stopGroup, danger: true }]
+            ? [{ label: backTo ? `${backTo}へ戻す` : '出発した州へ戻す', on: stopGroup, danger: true, title: '移動をやめて、出発した州にとどまる' }]
             : [{ label: '撤退', on: () => retreat(groupIds) && setGroup(null), danger: true, title: 'それぞれの州の隣の、いちばん安全な味方の州へ下げる' }],
       }
     : undefined;

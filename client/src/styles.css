@@ -415,13 +415,41 @@ select {
   position: absolute;
   inset: 0;
 }
+/* 地図は2枚の <svg> を重ねる：下＝動かない地図（塗り・国境・名前・道）、上＝州の印・師団・操作。
+   動かしている間は .map-stage ごと絵としてずらすので、はみ出した分はここで切る */
+.map-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.map-stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.map-wrap.panning .map-stage {
+  will-change: transform;
+}
+/* 動かしている間は点滅を止める（点滅のたびに、ずらしている絵を全部作り直すことになるため） */
+.map-wrap.panning .map * {
+  animation-play-state: paused !important;
+}
 .map {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  overflow: visible;
   cursor: grab;
   user-select: none;
   touch-action: none;
+}
+.map-base {
+  pointer-events: none;
+}
+.map-hit {
+  fill: transparent;
 }
 .map:active {
   cursor: grabbing;

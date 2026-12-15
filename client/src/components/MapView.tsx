@@ -226,6 +226,14 @@ function clampVb(v: ViewBox, asp: number): ViewBox {
 /** 画面の右端が地図の東の端を越えているか（越えていれば、地図の西側をもう1枚右につないで見せる） */
 const needsCopy = (v: ViewBox) => v.w < W && v.x + v.w > W;
 const WORLD_ID = 'wg-world';
+const BASE_ID = 'wg-world-base';
+
+/** viewBox を画面の枠に「slice」で合わせたときの、1単位あたりの画素と余白 */
+function fitOf(v: ViewBox, aspect: number, rw: number, rh: number) {
+  const vh = v.w * aspect;
+  const s = Math.max(rw / v.w, rh / vh);
+  return { s, ox: (rw - v.w * s) / 2, oy: (rh - vh * s) / 2 };
+}
 
 /** どの国にも属さない小さな島など（変わらない層） */
 const NeutralLayer = memo(function NeutralLayer() {
@@ -612,6 +620,11 @@ export function MapView({
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  // 動かない地図（州の塗り・国境・国名・道）は別の <svg> に分けて、毎日の更新で描き直さないようにする
+  const baseRef = useRef<SVGSVGElement>(null);
+  const baseCopyRef = useRef<SVGUseElement>(null);
+  // 2枚の <svg> をまとめて、動かしている間だけ絵としてずらす
+  const stageRef = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(0.52);
   const [vb, setVb] = useState<ViewBox>(() => {
     const cap = GEO.states[view.countries[me].capital];
@@ -646,7 +659,7 @@ export function MapView({
   const stateAt = (el: Element | null) => el?.closest('[data-state]')?.getAttribute('data-state') ?? null;
   /** 地図の座標 (x, y) にある州。つなぎ目の右の1枚（<use>）の上では、押した要素から州が分からないので形で調べる */
   const stateAtPoint = (px: number, py: number): string | null => {
-    const svg = svgRef.current;
+    const svg = baseRef.current;
     if (!svg) return null;
     const x = wrapX(px);
     const pt = svg.createSVGPoint();
@@ -661,9 +674,11 @@ export function MapView({
     return null;
   };
   const isCopy = (el: Element | null) => !!el && el === copyRef.current;
+  /** 州の形は下の <svg> にあるので、上の地図の地肌・つなぎ目の1枚を指したときは位置から州を調べる */
+  const isGround = (el: Element | null) => !!el && (isCopy(el) || el === svgRef.current || el.classList.contains('map-hit'));
   /** 押した・指した要素とその画面の位置から、州を決める */
   const stateFrom = (el: Element | null, clientX: number, clientY: number) => {
-    if (isCopy(el)) {
+    if (isGround(el)) {
       const p = toSvg(clientX, clientY);
       return stateAtPoint(p.x, p.y);
     }
@@ -683,8 +698,14 @@ export function MapView({
     if (!el) return;
     const on = needsCopy(v);
     if (on === el.hasAttribute('href')) return;
-    if (on) el.setAttribute('href', `#${WORLD_ID}`);
-    else el.removeAttribute('href');
+    const base = baseCopyRef.current;
+    if (on) {
+      el.setAttribute('href', `#${WORLD_ID}`);
+      base?.setAttribute('href', `#${BASE_ID}`);
+    } else {
+      el.removeAttribute('href');
+      base?.removeAttribute('href');
+    }
   };
   const endBox = () => {
     box.current = null;
@@ -770,37 +791,57 @@ export function MapView({
   // 右ボタンの長押し（または押したまま動かす）で範囲選択。短く押して離したら、行き先へ送る（onStateContext）
   const rdown = useRef<{ x: number; y: number; state: string | null; box: boolean; timer: number } | null>(null);
   const rightAt = useRef(-1e9);
-  // 指やマウスで動かしている間の表示範囲。動かすたびに画面全体を描き直すとスマホでは重いので、
-  // 動かしている間は SVG の viewBox だけを直接書き換え、指を離したときに state に入れる
+  // 指やマウスで動かしている間の表示範囲。動かすたびに地図（9,000個ほどの部品）を描き直すと
+  // スマホでは1回0.2秒ほどかかって止まって見えるので、動かしている間は描いた地図を絵として
+  // ずらす・拡大するだけにして（CSS の transform）、指を離したときに一度だけ描き直す
   const live = useRef<ViewBox | null>(null);
   const frame = useRef(0);
-  const liveW = useRef(0);
+  const vbRef = useRef<ViewBox>(vb);
+  vbRef.current = vb;
   const showLive = (next: ViewBox) => {
     live.current = next;
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
       const v = live.current;
-      if (!v || !svgRef.current) return;
-      svgRef.current.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.w * aspect}`);
+      const stage = stageRef.current;
+      const wrap = wrapRef.current;
+      if (!v || !stage || !wrap) return;
+      const rw = wrap.clientWidth;
+      const rh = wrap.clientHeight;
+      const base = vbRef.current;
+      const f0 = fitOf(base, aspect, rw, rh);
+      const f1 = fitOf(v, aspect, rw, rh);
+      const k = f1.s / f0.s;
+      const tx = f1.ox + (base.x - v.x) * f1.s - k * f0.ox;
+      const ty = f1.oy + (base.y - v.y) * f1.s - k * f0.oy;
+      if (!wrap.classList.contains('panning')) wrap.classList.add('panning');
+      stage.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
       syncCopy(v);
-      // 横幅が変わったとき（拡大縮小）だけ、印の大きさと省き方を切り替える。
-      // どちらも CSS の変数・クラスひとつで決まるので、州ごとに描き直さなくてよい。
-      // 移動だけのときは触らない（同じ値でも書き込むと、ブラウザが全部の印を計算し直すことがある）
-      if (v.w !== liveW.current) {
-        liveW.current = v.w;
-        svgRef.current.style.setProperty('--ms', String(markScaleFor(v.w)));
-        const cls = `map lod-${lodFor(v.w)}`;
-        if (svgRef.current.getAttribute('class') !== cls) svgRef.current.setAttribute('class', cls);
-      }
     });
   };
-  const commitLive = () => {
-    if (live.current) setVb(live.current);
+  const clearLive = () => {
+    if (frame.current) cancelAnimationFrame(frame.current);
+    frame.current = 0;
     live.current = null;
+    if (stageRef.current) stageRef.current.style.transform = '';
+    wrapRef.current?.classList.remove('panning');
   };
+  const commitLive = () => {
+    const v = live.current;
+    if (!v) return;
+    const cur = vbRef.current;
+    // 描き直しが済んでから絵のずれを外す（下の useLayoutEffect）。同じ位置なら描き直さないのでここで外す
+    if (v.x === cur.x && v.y === cur.y && v.w === cur.w) clearLive();
+    else setVb(v);
+  };
+  useLayoutEffect(() => {
+    if (live.current) clearLive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vb]);
+  const wheelTimer = useRef(0);
   const vbH = vb.w * aspect;
-  const shown = live.current ?? vb; // 途中で描き直しが入っても、動かしている最中の位置を保つ
+  const shown = vb;
 
   // 動かし終わった・拡大縮小したあとも、つなぎ目の右の1枚を合わせる
   useLayoutEffect(() => {
@@ -839,15 +880,14 @@ export function MapView({
     };
   }, []);
 
+  /** 画面の位置 → 地図の座標。動かしている最中（絵をずらしている間）も、今見えている範囲で計算する */
   const toSvg = (clientX: number, clientY: number) => {
-    const svg = svgRef.current!;
-    const pt = svg.createSVGPoint();
-    pt.x = clientX;
-    pt.y = clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return { x: 0, y: 0 };
-    const p = pt.matrixTransform(ctm.inverse());
-    return { x: p.x, y: p.y };
+    const wrap = wrapRef.current;
+    if (!wrap) return { x: 0, y: 0 };
+    const r = wrap.getBoundingClientRect();
+    const v = live.current ?? vbRef.current;
+    const f = fitOf(v, aspect, r.width, r.height);
+    return { x: v.x + (clientX - r.left - f.ox) / f.s, y: v.y + (clientY - r.top - f.oy) / f.s };
   };
 
   const zoomAt = (factor: number, cx: number, cy: number) => {
@@ -882,9 +922,17 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineKey]);
 
+  // ホイールも、回している間は絵の拡大だけにして、止まってから描き直す
   const onWheel = (e: React.WheelEvent) => {
     const p = toSvg(e.clientX, e.clientY);
-    zoomAt(e.deltaY > 0 ? 1.18 : 1 / 1.18, p.x, p.y);
+    const v = live.current ?? vb;
+    const w = Math.min(maxViewW(aspect), Math.max(MIN_VIEW_W, v.w * (e.deltaY > 0 ? 1.18 : 1 / 1.18)));
+    const k = w / v.w;
+    showLive(clampVb({ x: p.x - (p.x - v.x) * k, y: p.y - (p.y - v.y) * k, w }, aspect));
+    window.clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(() => {
+      if (!drag.current && pinch.current === null) commitLive();
+    }, 180);
   };
   const pinchDist = () => {
     const [p, q] = [...pointers.current.values()];
@@ -1063,8 +1111,8 @@ export function MapView({
       }
       return;
     }
-    const ctm = svgRef.current?.getScreenCTM();
-    const scale = ctm ? ctm.a : 1;
+    const wrap = wrapRef.current;
+    const scale = wrap ? fitOf(d.vb, aspect, wrap.clientWidth, wrap.clientHeight).s : 1;
     showLive(clampVb({ ...d.vb, x: d.vb.x - dx / scale, y: d.vb.y - dy / scale }, aspect));
   };
   const onPointerUp = (e: React.PointerEvent) => {
@@ -1133,9 +1181,6 @@ export function MapView({
     if (suppressClick.current) return;
     fn();
   };
-  const onBackground = () => {
-    if (!suppressClick.current) onBackgroundClick();
-  };
   /** つなぎ目の右の1枚を押した：形から州を調べる */
   const onCopyClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1156,6 +1201,13 @@ export function MapView({
   };
 
   const states = view.states;
+  // 下の地図（塗り・国境・道・国名）は、州の持ち主が変わったときだけ描き直す。
+  // 工場の数など毎日のように変わる値で、9,000個近い部品を毎回比べ直さないように
+  const ownKey = Object.values(states)
+    .map((s) => s.owner + s.core)
+    .join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mapStates = useMemo(() => states, [ownKey]);
   const ui = vb.w / BASE_VIEW_W; // 拡大率（1 = 基準）
   // 国の色・名前・降伏は、降伏が起きたときだけ変わる（毎日変わる数字は地図では使わない）
   const polKey = Object.values(view.countries)
@@ -1199,13 +1251,13 @@ export function MapView({
   }, [countries, allianceMode, factionKey]);
   // 持ち主が変わったときだけ国名の位置を計算し直す
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const labels = useMemo(() => countryLabels(view), [states, countries]);
+  const labels = useMemo(() => countryLabels(view), [mapStates, countries]);
   // 占領地（持ち主が戦争中に取った州）の斜線。降伏した国の州（併合地）には付けない
   const occupiedCores = useMemo(() => {
     const set = new Set<CountryId>();
-    for (const s of Object.values(states)) if (s.owner !== s.core && !countries[s.core].capitulated) set.add(s.core);
+    for (const s of Object.values(mapStates)) if (s.owner !== s.core && !countries[s.core].capitulated) set.add(s.core);
     return [...set].sort();
-  }, [states, countries]);
+  }, [mapStates, countries]);
   const markScale = markScaleFor(shown.w);
   const lod = lodFor(shown.w);
 
@@ -1355,11 +1407,42 @@ export function MapView({
 
   return (
     <div className={`map-wrap ${boxMode || lineMode || lineDraw.area ? 'box-mode' : ''} ${lineMode ? 'line-mode' : ''} ${orderHint ? 'picking' : ''}`} ref={wrapRef}>
+      <div className="map-clip">
+      <div className="map-stage" ref={stageRef} style={{ '--ms': markScale } as React.CSSProperties}>
+      {/* 動かない地図：州の塗り・国境・海と国の名前・道。持ち主や戦争が変わったときだけ描き直す */}
+      <svg
+        ref={baseRef}
+        className={`map map-base lod-${lod}`}
+        viewBox={`${shown.x} ${shown.y} ${shown.w} ${shown.w * aspect}`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          {occupiedCores.map((c) => (
+            <pattern key={c} id={`occ-${c}`} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="3.6" height="9" fill={paint[c].fill} />
+            </pattern>
+          ))}
+        </defs>
+        <rect x={-W} y={-H} width={W * 4} height={H * 3} className="sea" />
+        <g id={BASE_ID}>
+          <NeutralLayer />
+          <g className="territories">
+            <TerritoryLayer states={mapStates} countries={countries} paint={paint} />
+          </g>
+          <BorderLayer states={mapStates} wars={wars} />
+          <SeaLabelLayer />
+          <CountryLabelLayer labels={labels} countries={countries} ui={ui} />
+          <g className="links">
+            <LinkLayer edges={edges} states={mapStates} wars={wars} />
+          </g>
+        </g>
+        <use ref={baseCopyRef} x={W} className="world-copy" />
+      </svg>
       <svg
         ref={svgRef}
-        className={`map lod-${lod}`}
+        className={`map map-front lod-${lod}`}
         onContextMenu={onContextMenu}
-        style={{ '--ms': markScale } as React.CSSProperties}
         viewBox={`${shown.x} ${shown.y} ${shown.w} ${shown.w * aspect}`}
         preserveAspectRatio="xMidYMid slice"
         onWheel={onWheel}
@@ -1376,31 +1459,19 @@ export function MapView({
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
           </marker>
-          {occupiedCores.map((c) => (
-            <pattern key={c} id={`occ-${c}`} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="3.6" height="9" fill={paint[c].fill} />
-            </pattern>
-          ))}
         </defs>
-        <rect x={-W} y={-H} width={W * 4} height={H * 3} className="sea" onClick={onBackground} />
+        {/* 地肌：押した位置から州を調べる（州の形は下の地図にある） */}
+        <rect x={-W} y={-H} width={W * 4} height={H * 3} className="map-hit" onClick={onCopyClick} />
         {/* 地図の1枚分（東西のつなぎ目の右に、同じものを <use> でもう1枚つなぐ） */}
         <g id={WORLD_ID}>
-        <g onClick={onBackground}>
-          <NeutralLayer />
-        </g>
-
-        {/* 州の領土 */}
-        <g className="territories" onClick={onStateLayerClick}>
-          <TerritoryLayer states={states} countries={countries} paint={paint} />
-          {/* マウスが乗っている州：うすく明るくして、説明を出す */}
-          {hover && states[hover] && (
+        {/* マウスが乗っている州：うすく明るくして、説明を出す */}
+        {hover && states[hover] && (
+          <g className="hover-layer" onClick={onStateLayerClick}>
             <path d={GEO.states[hover].d} className="hover-shape" data-state={hover}>
               <title>{hoverTip}</title>
             </path>
-          )}
-        </g>
-
-        <BorderLayer states={states} wars={wars} />
+          </g>
+        )}
 
         {/* 選択中・移動先 */}
         {selectedState && <path d={GEO.states[selectedState].d} className="sel-outline" />}
@@ -1411,11 +1482,7 @@ export function MapView({
           <path key={`t-${id}`} d={GEO.states[id].d} className={`target-outline ${atWar(view, me, states[id].owner) ? 'hostile' : ''}`} />
         ))}
 
-        <SeaLabelLayer />
-        <CountryLabelLayer labels={labels} countries={countries} ui={ui} />
-
         <g className="links">
-          <LinkLayer edges={edges} states={states} wars={wars} />
           {selectedLinks.map((e) => {
             const pts = line(e.a, e.b);
             return wrapShifts(pts).map((dx) => (
@@ -1683,6 +1750,8 @@ export function MapView({
         <polyline ref={routeRef} className="route-preview" display="none" />
         <line ref={arrowRef} className="drag-arrow" markerEnd="url(#arrow)" display="none" />
       </svg>
+      </div>
+      </div>
       <div ref={routeTipRef} className="route-tip" role="status" aria-live="polite" style={{ display: 'none' }} />
       <div className="map-zoom">
         <button className="btn icon" onClick={() => zoomAt(1 / 1.35, vb.x + vb.w / 2, vb.y + vbH / 2)} title="拡大">

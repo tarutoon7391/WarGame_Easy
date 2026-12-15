@@ -4757,3 +4757,170 @@ body {
   color: var(--muted);
   font-size: 18px;
 }
+
+/* ---------- 宣戦布告・同盟の申し込みの知らせ ---------- */
+.da {
+  --da-c: #e0473a;
+  --da-c2: #5a1712;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.da.k-ally {
+  --da-c: #4f9be8;
+  --da-c2: #12325a;
+}
+.da-box {
+  position: absolute;
+  pointer-events: auto;
+  background: rgba(16, 21, 28, 0.97);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: 0 14px 50px rgba(0, 0, 0, 0.6);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.da-main {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.da-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.da-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.da-flag svg,
+.da-flag .swatch {
+  display: block;
+  width: 54px;
+  height: 36px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.da-vs {
+  font-size: 22px;
+  color: var(--da-c);
+  font-weight: 900;
+}
+.da-kicker {
+  color: var(--da-c);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  font-size: 13px;
+}
+.da-title {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.da-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.da-sub {
+  font-size: 13px;
+  color: var(--da-c);
+  font-weight: 700;
+}
+.da-acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.da-btn {
+  min-height: 40px;
+  min-width: 96px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.da-btn.primary {
+  background: var(--da-c);
+  border-color: transparent;
+  color: #fff;
+}
+.da-btn.ghost {
+  background: transparent;
+  color: var(--muted);
+}
+.da-more {
+  font-size: 12px;
+  color: var(--muted);
+  align-self: flex-end;
+}
+@keyframes da-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* 真ん中に大きく出して、うしろの画面を暗くする */
+.da-dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.55);
+}
+.da-box {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  animation: da-pop 0.45s ease-out both;
+  width: min(560px, 92vw);
+  border-top: 6px solid var(--da-c);
+  padding: 20px 22px;
+}
+.da-title {
+  font-size: 28px;
+}
+
+/* スマホ（低い画面）：文字とすき間を小さく */
+@media (max-height: 520px) {
+  .da-box {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .da-title {
+    font-size: 19px;
+  }
+  .da-text {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .da-flag svg,
+  .da-flag .swatch {
+    width: 42px;
+    height: 28px;
+  }
+  .da-btn {
+    min-height: 38px;
+    font-size: 14px;
+  }
+}

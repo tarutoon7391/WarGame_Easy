@@ -8,6 +8,7 @@ import { daysLabel, movingGroups, planFor, planRetreat } from '../lib/route';
 import type { MapMove, MoveConfirm, RoutePreview } from './MapView';
 import { offensiveAttackers } from './ArmyAmount';
 import { Breaking } from './Breaking';
+import { DipAlert } from './DipAlert';
 import { ChronicleDialog } from './Chronicle';
 import { HelpDialog } from './HelpDialog';
 import { EndOverlay } from './EndOverlay';
@@ -619,6 +620,7 @@ export function GameScreen(props: Props) {
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {chronicle && <ChronicleDialog view={view} me={me} onClose={() => setChronicle(false)} />}
       <Breaking view={view} me={me} />
+      {!view.gameOver && <DipAlert view={view} me={me} onCommand={onCommand} />}
       {endKind && !showEnd && (
         <button className="btn primary result-btn" onClick={() => setDismissedEnd(null)}>
           {view.gameOver ? '結果を見る' : '降伏 — 結果を見る'}

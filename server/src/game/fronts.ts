@@ -26,6 +26,16 @@ export function sharesOwnBorder(state: GameState, country: CountryId, target: Co
   return false;
 }
 
+/**
+ * 人間の国が target に割り当て・攻勢をかけられるか：自国の州が接している国（戦争前・小国でもよい）か、
+ * 同盟国の州が接している敵（戦争中か宣戦の通告中）
+ */
+export function canFrontAgainst(state: GameState, country: CountryId, target: CountryId): boolean {
+  if (sharesOwnBorder(state, country, target)) return true;
+  const hostile = atWar(state, country, target) || state.declarations.some((d) => (d.from === country && d.to === target) || (d.from === target && d.to === country));
+  return hostile && borderStates(state, country, target).length > 0;
+}
+
 /** country から見た、すべての国との国境の州（相手国 → 州）。borderStates をまとめて1回で求める */
 export function borderMap(state: GameState, country: CountryId): Map<CountryId, string[]> {
   const out = new Map<CountryId, string[]>();
@@ -67,7 +77,7 @@ export function keepGarrisons(state: GameState): void {
   for (const d of Object.values(state.divisions)) {
     if (!d.garrison) continue;
     const s = state.states[d.garrison];
-    if (!s || s.owner !== d.owner) {
+    if (!s || !isFriendly(state, d.owner, s.owner)) {
       d.garrison = null;
       continue;
     }

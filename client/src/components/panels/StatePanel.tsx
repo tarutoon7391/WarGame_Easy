@@ -45,7 +45,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
   const others = [...byOwner].map(([c, ds]) => ({ c, ds }));
   const free = s.factorySlots - s.civFactories - s.milFactories - view.countries[me].constructionQueue.filter((q) => q.stateId === s.id).length;
   const battle = view.battles.find((b) => b.stateId === s.id);
-  // 割り当てられる国：自国が接している国（戦争前でも、小国でも）
+  // 割り当てられる国：自国が接している国（戦争前でも、小国でも）と、同盟国に接している敵
   const touching = ownBorderCountries(view, adjacency, me);
   const frontOptions = frontTargets(view, me, adjacency).filter((c) => touching.has(c));
   const selectedSet = new Set(selectedDivs);

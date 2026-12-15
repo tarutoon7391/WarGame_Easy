@@ -503,8 +503,8 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
     { key: 'attack', label: '攻勢', title: 'この州が接している国境に攻勢をかける（使う師団の数を選ぶ）', on: () => orders.run('offensive') },
     { key: 'rally', label: '集結', title: '選んだ師団を首都へ向かわせる', on: orders.rally, disabled: !has },
   ];
-  // 自国の州を押したとき：ほかの州にいる自国の師団を、この州に集める（数を選ぶ）
-  if (!offshore && s.owner === me) {
+  // 自国か同盟国の州を押したとき：ほかの州にいる自国の師団を、この州に集める（数を選ぶ）
+  if (!offshore && isFriendly(view, me, s.owner)) {
     const gatherOn = pop?.kind === 'amount' && pop.mode.kind === 'rally' && pop.mode.to === s.id;
     acts.splice(acts.findIndex((a) => a.key === 'rally'), 0, {
       key: 'gather',
@@ -544,7 +544,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
     const oc = view.countries[other];
     const war = atWar(view, me, other);
     const decl = view.declarations.find((d) => (d.from === me && d.to === other) || (d.from === other && d.to === me));
-    // 割り当て・攻勢は戦線バーと同じく、国境（海の道を含む）が接している国だけ
+    // 割り当て・攻勢は戦線バーと同じく、国境（海の道を含む）が接している国と、同盟国に接している敵だけ
     const touch = orders.touching.has(other);
     const assigned = divisionsOf(view, me).filter((d) => d.front === other);
     const on = view.countries[me].offensives.includes(other);
@@ -572,7 +572,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
     cActs.push({
       key: 'c-assign',
       label: phone ? '割当' : '割り当て…',
-      title: touch ? `数を選んで、${oc.name}の国境へ師団を割り当てる` : `${oc.name}とは国境（海の道を含む）が接していないので割り当てられません`,
+      title: touch ? `数を選んで、${oc.name}の国境へ師団を割り当てる` : `${oc.name}とは自国も同盟国も接していないので割り当てられません`,
       on: () => setPop({ kind: 'amount', mode: { kind: 'assign', target: other } }),
       disabled: !touch || dead,
     });
@@ -582,7 +582,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       title: on
         ? `${oc.name}への攻勢をやめる`
         : !touch
-          ? `${oc.name}とは国境が接していないので攻勢をかけられません`
+          ? `${oc.name}とは自国も同盟国も接していないので攻勢をかけられません`
           : assigned.length === 0
             ? `使う師団を、範囲で選んで${oc.name}の国境へ割り当てて攻め込ませる`
             : war

@@ -78,14 +78,23 @@ export function frontTargets(v: GameView, me: CountryId, adjacency: Adjacency): 
   return ids.sort((a, b) => rank(a) - rank(b) || MAJOR_IDS.indexOf(a) - MAJOR_IDS.indexOf(b) || v.countries[a].name.localeCompare(v.countries[b].name, 'ja'));
 }
 
-/** 自国の州（同盟国の州は含めない）が、陸か海上ルートで接している国。割り当てられるのはこの国だけ */
+/**
+ * 割り当て・攻勢をかけられる国：自国の州が陸か海上ルートで接している国（戦争前・小国でもよい）と、
+ * 同盟国の州に接している敵（戦争中か宣戦の通告中）。サーバーの canFrontAgainst と同じ決まり
+ */
 export function ownBorderCountries(v: GameView, adjacency: Adjacency, me: CountryId): Set<CountryId> {
   const out = new Set<CountryId>();
   for (const s of Object.values(v.states)) {
-    if (s.owner !== me) continue;
-    for (const n of adjacency.get(s.id) ?? []) {
-      const o = v.states[n.id].owner;
-      if (o !== me) out.add(o);
+    if (s.owner === me) {
+      for (const n of adjacency.get(s.id) ?? []) {
+        const o = v.states[n.id].owner;
+        if (o !== me) out.add(o);
+      }
+    } else if (isFriendly(v, me, s.owner)) {
+      for (const n of adjacency.get(s.id) ?? []) {
+        const o = v.states[n.id].owner;
+        if (!isFriendly(v, me, o) && (atWar(v, me, o) || declared(v, me, o))) out.add(o);
+      }
     }
   }
   return out;

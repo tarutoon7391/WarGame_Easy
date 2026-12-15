@@ -7,7 +7,7 @@ import { answerJoinRequest, beginDeclaration, canAlly, cancelLeaveAlliance, canc
 import { lend, recallLoan } from './loans';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
-import { sharesOwnBorder } from './fronts';
+import { canFrontAgainst } from './fronts';
 
 export { stopDivision };
 import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
@@ -52,7 +52,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       return applyGarrison(state, cmd.countryId, cmd.divisionIds, cmd.stateId);
     case 'setOffensive': {
       if (!isCountryId(state, cmd.targetCountryId) || cmd.targetCountryId === cmd.countryId) return '相手国が正しくありません';
-      if (cmd.on && country.controller === 'human' && !sharesOwnBorder(state, cmd.countryId, cmd.targetCountryId)) return '自国が接していない国には攻勢をかけられません';
+      if (cmd.on && country.controller === 'human' && !canFrontAgainst(state, cmd.countryId, cmd.targetCountryId)) return '自国か同盟国が接していない国には攻勢をかけられません';
       const set = new Set(country.offensives);
       if (cmd.on) set.add(cmd.targetCountryId);
       else set.delete(cmd.targetCountryId);
@@ -220,14 +220,14 @@ function applyMove(state: GameState, cmd: Extract<Command, { type: 'move' }>): s
 }
 
 /**
- * 集結：自国の師団を首都（toStateId があればその自国の州）へ向かわせる。前にいた場所（国境の割り当て・州）を覚えておく。
+ * 集結：自国の師団を首都（toStateId があればその自国か同盟国の州）へ向かわせる。前にいた場所（国境の割り当て・州）を覚えておく。
  * もうその州にいる師団は動かさない
  */
 function applyRally(state: GameState, countryId: CountryId, divisionIds?: string[], toStateId?: string): string | null {
   let to: string;
   if (toStateId !== undefined) {
     if (typeof toStateId !== 'string' || !state.states[toStateId]) return '州が正しくありません';
-    if (state.states[toStateId].owner !== countryId) return '自国の州にしか集結できません';
+    if (!isFriendly(state, countryId, state.states[toStateId].owner)) return '自国か同盟国の州にしか集結できません';
     to = toStateId;
   } else {
     const capital = state.countries[countryId].capital;
@@ -246,7 +246,7 @@ function applyRally(state: GameState, countryId: CountryId, divisionIds?: string
 }
 
 /**
- * 守備：師団をその自国の州の守備にする。州にいなければそこへ向かわせる（国境の割り当て・集結の戻り先は外す）。
+ * 守備：師団をその自国か同盟国の州の守備にする。州にいなければそこへ向かわせる（国境の割り当て・集結の戻り先は外す）。
  * stateId が null なら守備を解く（その場にとどまる）
  */
 function applyGarrison(state: GameState, countryId: CountryId, divisionIds: unknown, stateId: unknown): string | null {
@@ -257,7 +257,7 @@ function applyGarrison(state: GameState, countryId: CountryId, divisionIds: unkn
     return null;
   }
   if (typeof stateId !== 'string' || !state.states[stateId]) return '州が正しくありません';
-  if (state.states[stateId].owner !== countryId) return '自国の州にしか守備を置けません';
+  if (!isFriendly(state, countryId, state.states[stateId].owner)) return '自国か同盟国の州にしか守備を置けません';
   for (const d of divs) {
     d.front = null;
     d.frontStateId = null;
@@ -322,8 +322,8 @@ function applyAssignFront(state: GameState, cmd: Extract<Command, { type: 'assig
   }
   if (state.countries[t].capitulated) return '相手はすでに降伏しています';
   if (sameFaction(state, cmd.countryId, t)) return '同盟国との国境には割り当てられません';
-  // 人間の国は、自国が接している国（陸か海上ルート。戦争前でも小国でもよい）だけ。AIは今までどおり同盟国の国境も使う
-  if (state.countries[cmd.countryId].controller === 'human' && !sharesOwnBorder(state, cmd.countryId, t)) return '自国が接していない国には割り当てられません';
+  // 人間の国は、自国が接している国（陸か海上ルート。戦争前でも小国でもよい）と、同盟国の領土に接している敵だけ。AIは今までどおり同盟国の国境も使う
+  if (state.countries[cmd.countryId].controller === 'human' && !canFrontAgainst(state, cmd.countryId, t)) return '自国か同盟国が接していない国には割り当てられません';
   let line: string[] | undefined;
   if (Array.isArray(cmd.line) && cmd.line.length) {
     line = [...new Set(cmd.line.filter((x): x is string => typeof x === 'string' && Object.hasOwn(state.states, x)))].slice(0, 300).sort();

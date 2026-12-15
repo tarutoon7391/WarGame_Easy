@@ -75,7 +75,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
             <FrontRow key={t} view={view} me={me} target={t} adjacency={adjacency} touching={touching} amount={amount} toggleAmount={toggleAmount} setAmount={setAmount} onCommand={onCommand} />
           ))}
         </div>
-        <div className="hint">攻勢ONの国境では、攻勢に選んだ師団のうち組織力が7割以上の師団が、勝てそうな敵州へ自動で攻め込みます。選ばなかった師団は守りに残ります。ここに出るのは自国が接している国（海上ルートを含む・小国も）で、戦争の前から割り当てておけます。接していない国には割り当てられません。</div>
+        <div className="hint">攻勢ONの国境では、攻勢に選んだ師団のうち組織力が7割以上の師団が、勝てそうな敵州へ自動で攻め込みます。選ばなかった師団は守りに残ります。ここに出るのは自国が接している国（海上ルートを含む・小国も）で、戦争の前から割り当てておけます。同盟国の領土に接している敵にも、戦争中か宣戦の通告中なら割り当てられます。</div>
       </Section>
 
       <Section title={`戦闘 ${myBattles.length}`}>
@@ -109,7 +109,7 @@ type FrontRowProps = {
   me: CountryId;
   target: CountryId;
   adjacency: ReturnType<typeof buildAdjacency>;
-  /** 自国が接している国 */
+  /** 割り当てられる国（自国が接している国と、同盟国に接している敵） */
   touching: Set<CountryId>;
   /** 開いている「数を決める欄」 */
   amount: AmountMode | null;
@@ -150,7 +150,7 @@ export function FrontRow({ view, me, target: t, adjacency, touching, amount, tog
         <button
           className={`btn sm ${open?.kind === 'assign' ? 'on' : ''}`}
           disabled={!touch || divs.length === assigned.length}
-          title={touch ? '未割り当て・ほかの国境の師団から、数を選んで割り当てる' : '自国が接していない国には割り当てられません'}
+          title={touch ? '未割り当て・ほかの国境の師団から、数を選んで割り当てる' : '自国か同盟国が接していない国には割り当てられません'}
           onClick={() => toggleAmount({ kind: 'assign', target: t })}
         >
           割り当て…
@@ -162,7 +162,7 @@ export function FrontRow({ view, me, target: t, adjacency, touching, amount, tog
           className={`btn sm toggle ${on ? 'on' : ''}`}
           disabled={!on && !touch}
           onClick={() => (on ? onCommand({ type: 'setOffensive', countryId: me, targetCountryId: t, on: false }) : toggleAmount({ kind: 'offensive', target: t }))}
-          title={on ? '攻勢をやめる' : !touch ? '自国が接していない国には攻勢をかけられません' : assigned.length === 0 ? '使う師団を、範囲で選んで割り当てて攻め込ませる' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
+          title={on ? '攻勢をやめる' : !touch ? '自国か同盟国が接していない国には攻勢をかけられません' : assigned.length === 0 ? '使う師団を、範囲で選んで割り当てて攻め込ませる' : war ? '使う師団の数を選んで、自動で攻め込ませる' : '使う師団の数を選んでおくと、戦争が始まったときに自動で攻め込む'}
         >
           攻勢 {on ? 'ON' : 'OFF'}
         </button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const PAGES: { title: string; lines: string[] }[] = [
   {
@@ -14,14 +14,27 @@ const PAGES: { title: string; lines: string[] }[] = [
     ],
   },
   {
-    title: '師団と戦闘',
+    title: '師団の動かし方',
     lines: [
-      '自国の師団がいる州をクリック → 隣の州をクリックで移動。敵の州なら攻撃です。',
-      '選んだ州を押したまま行き先まで引っぱって離しても命令できます。遠くの州でもよく、途中の州は自動で通ります。戦争中の敵の州は、順番に攻めながら進みます。選んでいない州は、少し長押ししてから引っぱります。',
+      '自国の師団がいる州を押して選び、行き先の州を押します。遠くの州でもよく、途中の州は自動で通ります。戦争中の敵の州なら攻撃です（戦争中でない国の州には入れません）。',
+      '行き先を押すと、かかる日数と送る師団の数が出ます。数は「−／＋」で変えられ、「移動」を押すと動き出します。',
+      '選んだ州を押したまま行き先まで引っぱって離すと、確認なしですぐに送ります。PCは行き先を右クリックしても送れます。選んでいない州は、少し長押ししてから引っぱります。',
+      '州を2回続けて押す（ダブルクリック）と、移動の確認を出さずにその州を選び直します。',
+      '「範囲」を押して地図を引っぱると、四角の中の自国の師団をまとめて選べます。PCは右ボタンを長押しするか、Shiftを押しながら引っぱっても囲めます。続けて行き先の州を押すと、まとめて送れます。',
+      '移動中の師団は、向かう先に矢印のついた印で出ます。印を押すと行き先の州が点線で囲まれ、別の州を押すと行き先を変えられます。「〇〇へ戻す」で出発した州へ戻せます。',
+      '自国の州を選ぶと「ここに集結」で、ほかの州にいる自国の師団を、数を選んでその州へ集められます。「首都に集結」もあります。集結を解除すると元の国境・州へ戻ります。',
+      '「撤退」は、選んだ師団を隣でいちばん安全な味方の州へ下げます。',
+      'ほかの国の州を押すと、その国への宣戦布告（もう一度押して確かめます）・国境への割り当て・攻勢のON／OFFが出ます。',
+      '命令を出すと、選んでいた州や師団の選択は外れます。',
+    ],
+  },
+  {
+    title: '戦闘',
+    lines: [
       '移動にかかる日数は距離で決まります（歩兵より戦車が速い）。',
+      '攻めている師団は、攻めている州の上に敵の師団と並んで出ます。左が味方、右が敵で、間に交差した剣の印が出ます。',
       '攻撃に失敗した師団は、元の場所へは戻らず、相手の州の手前で立て直してからもう一度攻めます。やめさせるには、今いる州を行き先に指します。',
       '海からの上陸に失敗すると、相手の州の沖で待機します（少しずつ消耗）。沖の印を押して選び、相手の州を押すともう一度上陸、出発地を押すと帰還です。',
-      '送る数は、州を選ぶと出る「−／＋」か、数の欄を押して直接打ち込んで決めます（PCは「合計」の欄も使えます）。「全部」「半分」もあります。',
       '歩兵は守りに強く（防御15）、戦車は攻めに強い（攻撃25）。',
       '防御側の組織力がすべて0になると退却し、攻撃側が州を占領します。',
       '同じ道を向かい合って進む敵とは、道の途中でぶつかります。深く進んでいた側が攻め、相手は押し戻されて自分の州を守ります。',
@@ -40,11 +53,16 @@ const PAGES: { title: string; lines: string[] }[] = [
     ],
   },
   {
-    title: '戦線と攻勢',
+    title: '戦線・攻勢・守備',
     lines: [
-      '「軍」タブで師団を「〇〇国との国境」に割り当てると、自動で国境の州に並びます。',
-      '攻勢をONにすると、割り当てた師団が勝てそうな敵州へ自動で攻め込み続けます。',
-      '手動で動かした師団は割り当てから外れます。',
+      '師団を「〇〇国との国境」に割り当てると、自動で国境の州に並びます。割り当ては「軍」の欄、画面の戦線カード、選んだ州の「割当」、相手の国の州を押したときの「割り当て」からできます。',
+      '割り当てるときは数を選べます。「範囲で選ぶ」を押して地図を囲むと、その中の自国の師団を全員割り当てます。',
+      '「ライン」で国境をなぞると、国境のうちその近くだけに師団を置きます。',
+      '攻勢をONにすると、割り当てた師団が勝てそうな敵州へ自動で攻め込み続けます。使う師団の数を選べ、「範囲で選ぶ」で囲んだ師団をまとめて攻勢に回すこともできます。戦争前にONにしておくと、開戦と同時に攻め込みます。',
+      '戦線カードを別の戦線のカード（「未割当」を含む）まで引っぱると、その戦線から師団を移せます。',
+      '自国の州を選んで「守備」を押すと、その州の守りに師団を割り当てられます。守備の師団は、国境の割り当て・範囲で選ぶ・集結では動かず、離れても自動で戻ります。地図では州の横に金色の盾が出ます。',
+      '守備は「守備を解く」で外せます。手で動かした師団も守備から外れます。州を取られると守備は解けます。',
+      '手動で動かした師団は、国境の割り当てからも外れます。',
     ],
   },
   {
@@ -95,12 +113,35 @@ const PAGES: { title: string; lines: string[] }[] = [
   },
 ];
 
+const KEYS = 'キー操作：Space 一時停止／1〜4 速度／Esc 選択解除／ホイール 拡大縮小・ドラッグで移動（地図の左右の端は海路でつながっています）';
+
+/** スマホ（指で触る・低い画面・細い画面） */
+function isPhone(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(pointer: coarse)').matches || window.innerHeight < 520 || window.innerWidth < 600;
+}
+
+function Lines({ lines }: { lines: string[] }) {
+  return (
+    <ul className="hp-lines">
+      {lines.map((l) => (
+        <li key={l}>{l}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function HelpDialog({ onClose }: { onClose: () => void }) {
+  if (isPhone()) return <PhoneHelp onClose={onClose} />;
+  return <PcHelp onClose={onClose} />;
+}
+
+function PcHelp({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState(0);
   const p = PAGES[page];
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal help-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-tabs">
           {PAGES.map((x, i) => (
             <button key={x.title} className={`tab ${i === page ? 'active' : ''}`} onClick={() => setPage(i)}>
@@ -114,13 +155,89 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
               <li key={l}>{l}</li>
             ))}
           </ul>
-          <div className="help-keys">キー操作：Space 一時停止／1〜4 速度／Esc 選択解除／ホイール 拡大縮小・ドラッグで移動（地図の左右の端は海路でつながっています）</div>
+          <div className="help-keys">{KEYS}</div>
         </div>
         <div className="modal-foot">
           <button className="btn" onClick={onClose}>
             閉じる
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function Head({ title, onClose, left }: { title: string; onClose: () => void; left?: React.ReactNode }) {
+  return (
+    <header className="hp-head">
+      {left}
+      <b className="hp-title">{title}</b>
+      <button className="hp-x" onClick={onClose} aria-label="閉じる">
+        ×
+      </button>
+    </header>
+  );
+}
+
+/** スマホの遊び方：目次から項目を開き、「‹ 目次」で戻る。本文だけがスクロールし、×はいつでも押せる */
+function PhoneHelp({ onClose }: { onClose: () => void }) {
+  const [page, setPage] = useState<number | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  // ページを変えたら本文を上に戻す
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [page]);
+  const n = PAGES.length;
+  let inner: React.ReactNode;
+  if (page === null) {
+    inner = (
+      <>
+        <Head title="遊び方" onClose={onClose} />
+        <div className="hp-body hp-toc" ref={body}>
+          {PAGES.map((x, i) => (
+            <button key={x.title} className="hp-toc-item" onClick={() => setPage(i)}>
+              <span className="hp-toc-n">{i + 1}</span>
+              <span className="hp-toc-t">{x.title}</span>
+              <span className="hp-toc-go">›</span>
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  } else {
+    const p = PAGES[page];
+    inner = (
+      <>
+        <Head
+          title={p.title}
+          onClose={onClose}
+          left={
+            <button className="hp-back" onClick={() => setPage(null)}>
+              ‹ 目次
+            </button>
+          }
+        />
+        <div className="hp-body fade-in" ref={body} key={page}>
+          <Lines lines={p.lines} />
+        </div>
+        <div className="hp-pn">
+          <button className="hp-btn" disabled={page === 0} onClick={() => setPage(page - 1)}>
+            ‹ 前へ
+          </button>
+          <span className="hp-count">
+            {page + 1} / {n}
+          </span>
+          <button className="hp-btn primary" disabled={page === n - 1} onClick={() => setPage(page + 1)}>
+            次へ ›
+          </button>
+        </div>
+      </>
+    );
+  }
+  return (
+    <div className="modal-back hp-back-wrap" onClick={onClose}>
+      <div className="hp" onClick={(e) => e.stopPropagation()}>
+        {inner}
       </div>
     </div>
   );

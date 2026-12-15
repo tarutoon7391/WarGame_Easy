@@ -4619,3 +4619,141 @@ body {
 .fight-icon {
   pointer-events: none;
 }
+
+/* PCの遊び方：項目が増えたので幅を広げ、タブの名前は1行に（入りきらなければ次の行へ） */
+.help-modal {
+  width: min(880px, 94vw);
+  max-height: 92vh;
+}
+.help-modal .modal-tabs {
+  flex-wrap: wrap;
+}
+.help-modal .modal-tabs .tab {
+  flex: 1 0 auto;
+  padding: 9px 10px 7px;
+  white-space: nowrap;
+}
+.help-modal .modal-body {
+  overflow-y: auto;
+}
+
+/* ---------- スマホの遊び方（目次から開く） ---------- */
+.hp {
+  width: min(760px, calc(100vw - 16px));
+  height: calc(var(--app-h, 100dvh) - 16px - env(safe-area-inset-top, 0px));
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.hp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.hp-title {
+  flex: 1;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-x,
+.hp-back {
+  min-width: 44px;
+  height: 40px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  border-radius: 8px;
+  font-size: 20px;
+}
+.hp-back {
+  font-size: 14px;
+  padding: 0 10px;
+}
+.hp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 16px 16px;
+}
+.hp-lines {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.hp-pn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  flex: none;
+}
+.hp-count {
+  flex: 1;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hp-btn {
+  min-height: 40px;
+  min-width: 96px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.hp-btn.primary {
+  background: var(--accent, #d9a441);
+  color: #1a1206;
+  border-color: transparent;
+  font-weight: 700;
+}
+.hp-btn:disabled {
+  opacity: 0.35;
+}
+.hp-toc {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.hp-toc-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+.hp-toc-n {
+  color: var(--accent, #d9a441);
+  font-weight: 700;
+  width: 1.2em;
+}
+.hp-toc-t {
+  flex: 1;
+}
+.hp-toc-go {
+  color: var(--muted);
+  font-size: 18px;
+}

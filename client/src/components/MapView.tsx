@@ -207,6 +207,28 @@ function countryLabels(view: GameView): CountryLabel[] {
   return out;
 }
 
+/**
+ * 州の形ぜんぶを囲む四角（押した位置から州を調べるとき用）。GEO の bb は一番大きな島だけを囲むので、
+ * ハワイ島のような離れた島を押しても州が見つからなかった
+ */
+const HIT_BB: Record<string, [number, number, number, number]> = (() => {
+  const out: Record<string, [number, number, number, number]> = {};
+  for (const [id, g] of Object.entries(GEO.states)) {
+    const bb: [number, number, number, number] = [g.bb[0], g.bb[1], g.bb[2], g.bb[3]];
+    const nums = g.d.match(/-?\d+(?:\.\d+)?/g) ?? [];
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      const x = +nums[i];
+      const y = +nums[i + 1];
+      if (x < bb[0]) bb[0] = x;
+      if (x > bb[2]) bb[2] = x;
+      if (y < bb[1]) bb[1] = y;
+      if (y > bb[3]) bb[3] = y;
+    }
+    out[id] = bb;
+  }
+  return out;
+})();
+
 /** 一番引いたときの横幅（地図全体が縦にも横にも収まる幅） */
 const maxViewW = (asp: number) => Math.max(W, H / asp) * 1.02;
 
@@ -665,14 +687,42 @@ export function MapView({
     const pt = svg.createSVGPoint();
     pt.x = x;
     pt.y = py;
-    for (const [id, g] of Object.entries(GEO.states)) {
-      const bb = g.bb;
+    for (const id of Object.keys(GEO.states)) {
+      const bb = HIT_BB[id];
       if (x < bb[0] || x > bb[2] || py < bb[1] || py > bb[3]) continue;
       const el = svg.querySelector(`g[data-state="${id}"] > path.territory`) as SVGPathElement | null;
       if (el?.isPointInFill(pt)) return id;
     }
     return null;
   };
+  /**
+   * つなぎ目の右の1枚（<use>）では、都市の印・名前・師団数を押しても州が分からない（形の塗りしか調べられない）。
+   * ホノルルのような小さな島の州は塗りがほとんどないので、印・名前・師団数のあたりを押したら その州にする
+   */
+  const markAtPoint = (px: number, py: number): string | null => {
+    const x = wrapX(px);
+    const ms = markScaleFor((live.current ?? vbRef.current).w);
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const [id, g] of Object.entries(GEO.states)) {
+      const dx = x - g.x;
+      const dy = py - g.y;
+      if (Math.abs(dx) > 120 * ms || Math.abs(dy) > 40 * ms) continue;
+      const half = Math.max(12, (view.states[id]?.name.length ?? 0) * 6.5) * ms;
+      const onMark = dx >= -13 * ms && dx <= 13 * ms && dy >= -32 * ms && dy <= 10 * ms; // 印と、その上の★
+      const onBadge = dx > 0 && dx <= 60 * ms && dy >= -26 * ms && dy <= 6 * ms; // 右の師団数
+      const onLabel = Math.abs(dx) <= half && dy >= 0 && dy <= 26 * ms; // 下の名前
+      if (!onMark && !onBadge && !onLabel) continue;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = id;
+      }
+    }
+    return best;
+  };
+  /** つなぎ目の右の1枚の上の州：印・名前・師団数が上に描かれているので、そちらを先に見る */
+  const copyStateAt = (px: number, py: number) => markAtPoint(px, py) ?? stateAtPoint(px, py);
   const isCopy = (el: Element | null) => !!el && el === copyRef.current;
   /** 州の形は下の <svg> にあるので、上の地図の地肌・つなぎ目の1枚を指したときは位置から州を調べる */
   const isGround = (el: Element | null) => !!el && (isCopy(el) || el === svgRef.current || el.classList.contains('map-hit'));
@@ -680,7 +730,7 @@ export function MapView({
   const stateFrom = (el: Element | null, clientX: number, clientY: number) => {
     if (isGround(el)) {
       const p = toSvg(clientX, clientY);
-      return stateAtPoint(p.x, p.y);
+      return isCopy(el) ? copyStateAt(p.x, p.y) : stateAtPoint(p.x, p.y);
     }
     return stateAt(el);
   };
@@ -1186,7 +1236,7 @@ export function MapView({
     e.stopPropagation();
     if (suppressClick.current) return;
     const p = toSvg(e.clientX, e.clientY);
-    const id = stateAtPoint(p.x, p.y);
+    const id = copyStateAt(p.x, p.y);
     if (id) onStateClick(id);
     else onBackgroundClick();
   };

@@ -76,17 +76,40 @@ export function loadGameData(): GameData {
   return cache;
 }
 
-/**
- * 強めの小国と大国に囲まれて動きにくい国の上乗せ（方針の効果と、人が選んだときの人的資源に、さらにかける）。
- * ネパール・ブータンはインドや中国に、モンゴルは中国とソ連に挟まれている。
- */
-export const MINOR_SCALE_BONUS: Record<string, number> = { NEP: 1.3, BHU: 1.3, MGL: 1.4 };
+const bonus = (v: number, ids: string[]): [string, number][] => ids.map((id) => [id, v]);
 
-/** 小国の方針の強さの倍率：弱い小国ほど大きい（ポーランドで1倍、いちばん小さい国で6倍。上乗せのある国はさらにその分） */
+/**
+ * 小さい国・孤立した国の上乗せ（方針の効果と、人が選んだときの人的資源に、さらにかける）。1.2〜1.8倍。
+ * 1.2 を土台に、州の数（1州 +0.3、2〜3州 +0.2、4〜6州 +0.1）、
+ * 孤立（陸で接する国がない島 +0.3、陸で大国と接する +0.2、海上ルートがない +0.1）を足して決めた（最大1.8）。
+ * ネパール・ブータンはインドや中国に挟まれているので 1.3。
+ */
+export const MINOR_SCALE_BONUS: Record<string, number> = Object.fromEntries([
+  ...bonus(1.8, ['NZL', 'LAO', 'TJK', 'KGZ', 'CYP', 'SLO', 'ICE', 'CUB', 'JAM']),
+  ...bonus(1.7, ['PRK', 'TAW', 'PHI', 'SWI', 'LAT', 'MAD']),
+  ...bonus(1.6, ['MGL', 'VIE', 'CAB', 'BUR', 'BAN', 'PAK', 'UAE', 'QAT', 'OMA', 'YEM', 'JOR', 'PAL']),
+  ...bonus(1.6, ['LEB', 'MNT', 'KOS', 'MKD', 'EST', 'LIT', 'IRE', 'GRL', 'GUA', 'ELS', 'HON', 'NIC']),
+  ...bonus(1.6, ['COS', 'PAN', 'ECU', 'URU', 'MRT', 'SSD', 'GUI', 'LIB', 'IVO', 'BFA', 'CAF', 'GAB']),
+  ...bonus(1.6, ['UGA', 'MLW', 'NAM', 'BOT']),
+  ...bonus(1.5, ['PNG', 'AST', 'UZB', 'TKM', 'IRQ', 'KUW', 'ISR', 'SVK', 'BOS', 'SER', 'BLR', 'HOL']),
+  ...bonus(1.5, ['BEL', 'HAI', 'DOM', 'VEN', 'PAR', 'ERI', 'DJI', 'SEN', 'SIE', 'CHA', 'CAM', 'CGO']),
+  ...bonus(1.5, ['KEN', 'ZAM', 'ZIM']),
+  ...bonus(1.4, ['KOR', 'MAL', 'SYR', 'SAU', 'POR', 'ALB', 'NOR', 'FIN', 'GYN', 'BOL', 'CHL', 'TUN']),
+  ...bonus(1.4, ['SUD', 'ETH', 'SOM', 'MLI', 'GHA', 'NIG', 'NGR', 'CON', 'TAN', 'ANG']),
+  ...bonus(1.3, ['PER', 'MOR', 'MOZ']),
+  ...bonus(1.2, ['INS', 'SWE', 'LBY', 'ALG', 'SAF']),
+  ...bonus(1.3, ['NEP', 'BHU']),
+]);
+
+/** 上乗せをかけたあとの方針の強さの上限 */
+const MINOR_SCALE_MAX = 8.4;
+
+/** 小国の方針の強さの倍率：弱い小国ほど大きい（ポーランドで1倍、いちばん小さい国で6倍。上乗せのある国はさらにその分、最大8.4倍） */
 export function minorFocusScale(factories: number, divisions: number, id?: string): number {
   const power = Math.max(1, factories + divisions);
   const base = Math.min(6, Math.max(1, Math.pow(32 / power, 0.65)));
-  return base * ((id && MINOR_SCALE_BONUS[id]) || 1);
+  const extra = (id && MINOR_SCALE_BONUS[id]) || 1;
+  return extra > 1 ? Math.min(MINOR_SCALE_MAX, base * extra) : base;
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;

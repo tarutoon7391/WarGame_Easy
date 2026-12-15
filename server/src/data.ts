@@ -85,7 +85,7 @@ const bonus = (v: number, ids: string[]): [string, number][] => ids.map((id) => 
  * ネパール・ブータンはインドや中国に挟まれているので 1.3。
  */
 export const MINOR_SCALE_BONUS: Record<string, number> = Object.fromEntries([
-  ...bonus(1.8, ['NZL', 'LAO', 'TJK', 'KGZ', 'CYP', 'SLO', 'ICE', 'CUB', 'JAM']),
+  ...bonus(1.8, ['NZL', 'LAO', 'TJK', 'KGZ', 'CYP', 'SLO', 'ICE', 'CUB', 'JAM', 'SRI']),
   ...bonus(1.7, ['PRK', 'TAW', 'PHI', 'SWI', 'LAT', 'MAD']),
   ...bonus(1.6, ['MGL', 'VIE', 'CAB', 'BUR', 'BAN', 'PAK', 'UAE', 'QAT', 'OMA', 'YEM', 'JOR', 'PAL']),
   ...bonus(1.6, ['LEB', 'MNT', 'KOS', 'MKD', 'EST', 'LIT', 'IRE', 'GRL', 'GUA', 'ELS', 'HON', 'NIC']),

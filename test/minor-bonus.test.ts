@@ -9,6 +9,7 @@ import { advance, clearDivisions, quietState, spawn } from './helpers';
 
 test('小さい国・孤立した国ほど上乗せが大きく、上乗せ後も上限を超えない', () => {
   assert.equal(MINOR_SCALE_BONUS.ICE, 1.8);
+  assert.equal(MINOR_SCALE_BONUS.SRI, 1.8);
   assert.equal(MINOR_SCALE_BONUS.MGL, 1.6);
   assert.equal(MINOR_SCALE_BONUS.SWE, 1.2);
   assert.equal(MINOR_SCALE_BONUS.EGY, undefined, 'エジプトは上乗せなし');

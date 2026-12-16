@@ -100,7 +100,7 @@ export function PeaceButton({ view, me, onCommand, phone, target, asking, setAsk
 export function peaceHint(view: GameView, target: CountryId): string {
   const human = view.countries[target].controller === 'human';
   const land = BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は元の国へ返し' : '今の前線のまま戦いを止め';
-  return `${land}、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません。${human ? '相手が受けると成立します。' : 'AIの国はその場で答えます。'}`;
+  return `${land}${BALANCE.TRUCE_DAYS > 0 ? `、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません` : 'ます'}。${human ? '相手が受けると成立します。' : 'AIの国はその場で答えます。'}`;
 }
 
 /** 「参加しますか？」 */

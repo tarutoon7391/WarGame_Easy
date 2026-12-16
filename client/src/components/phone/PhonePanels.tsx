@@ -300,7 +300,7 @@ export function PhoneDiplomacy({
   const relation = (c: CountryId): { text: string; cls: string } => {
     if (view.countries[c].capitulated) return { text: '降伏', cls: '' };
     if (peaceIn.has(c)) return { text: '停戦の申し込み', cls: 'accent' };
-    if (askPeace === c && atWar(view, me, c)) return { text: `${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地を返し' : '今の前線で'}停戦・${BALANCE.TRUCE_DAYS}日`, cls: 'ok' };
+    if (askPeace === c && atWar(view, me, c)) return { text: `${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地を返し' : '今の前線で'}停戦${BALANCE.TRUCE_DAYS > 0 ? `・${BALANCE.TRUCE_DAYS}日` : ''}`, cls: 'ok' };
     if (atWar(view, me, c)) return { text: '戦争中', cls: 'danger' };
     if (sameFaction(view, me, c)) {
       const mine = exitDays(view, me);

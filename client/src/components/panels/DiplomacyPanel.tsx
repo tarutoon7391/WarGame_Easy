@@ -260,8 +260,8 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
         </div>
         <div className="hint">
           {view.alliances
-            ? `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。AIの同盟国は自動で参戦し、人が動かす同盟国には「参戦しますか？」と届きます。「戦争を提案」で賛成した国は、あなたの開戦と同時に参戦します。戦争中の相手には「停戦」を申し込めます（${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は返し' : '今の前線のまま止まり'}、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません）。同盟は自国を含めて${BALANCE.ALLIANCE_MAX_MEMBERS}か国までです。同盟は「同盟を解除」で通告すると、${BALANCE.ALLIANCE_EXIT_DAYS}日後に抜けます（それまでは互いの領土を通れます）。抜けたあとは元の同盟国とも戦えます。`
-            : `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。このゲームは「同盟なし」なので、どの国も1国だけで戦います。戦争中の相手には「停戦」を申し込めます（${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は返し' : '今の前線のまま止まり'}、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません）。`}
+            ? `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。AIの同盟国は自動で参戦し、人が動かす同盟国には「参戦しますか？」と届きます。「戦争を提案」で賛成した国は、あなたの開戦と同時に参戦します。戦争中の相手には「停戦」を申し込めます（${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は返し' : '今の前線のまま止まり'}${BALANCE.TRUCE_DAYS > 0 ? `、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません` : 'ます'}）。同盟は自国を含めて${BALANCE.ALLIANCE_MAX_MEMBERS}か国までです。同盟は「同盟を解除」で通告すると、${BALANCE.ALLIANCE_EXIT_DAYS}日後に抜けます（それまでは互いの領土を通れます）。抜けたあとは元の同盟国とも戦えます。`
+            : `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。このゲームは「同盟なし」なので、どの国も1国だけで戦います。戦争中の相手には「停戦」を申し込めます（${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は返し' : '今の前線のまま止まり'}${BALANCE.TRUCE_DAYS > 0 ? `、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません` : 'ます'}）。`}
         </div>
       </Section>
 

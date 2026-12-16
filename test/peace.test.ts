@@ -9,7 +9,7 @@ import { truceLeft } from '../server/src/game/peace';
 import { newFieldMemory, runFieldAI } from '../server/src/ai/field';
 import { advance, clearDivisions, landBorder, quietState, spawn } from './helpers';
 
-test('人どうし：停戦を申し込んで受けると戦争が終わり、決まった日数は宣戦できない', () => {
+test('人どうし：停戦を申し込んで受けると戦争が終わり、すぐまた宣戦もできる', () => {
   const state = quietState();
   const ctx = newContext();
   startWar(state, ctx, 'GER', 'FRA');
@@ -20,11 +20,28 @@ test('人どうし：停戦を申し込んで受けると戦争が終わり、�
   const offer = state.peaceOffers[0];
   assert.equal(applyCommand(state, ctx, { type: 'respondPeace', countryId: 'FRA', offerId: offer.id, accept: true }), null);
   assert.equal(atWar(state, 'GER', 'FRA'), false);
-  assert.equal(truceLeft(state, 'GER', 'FRA'), BALANCE.TRUCE_DAYS);
-  assert.match(applyCommand(state, ctx, { type: 'declareWar', countryId: 'FRA', targetCountryId: 'GER' }) ?? '', /停戦中/);
-  advance(state, BALANCE.TRUCE_DAYS + 1);
+  assert.equal(BALANCE.TRUCE_DAYS, 0);
   assert.equal(truceLeft(state, 'GER', 'FRA'), 0);
   assert.equal(applyCommand(state, ctx, { type: 'declareWar', countryId: 'FRA', targetCountryId: 'GER' }), null);
+});
+
+test('停戦の宣戦禁止を日数で決めたときは、その間は宣戦できない', () => {
+  const saved = BALANCE.TRUCE_DAYS;
+  (BALANCE as { TRUCE_DAYS: number }).TRUCE_DAYS = 180;
+  try {
+    const state = quietState();
+    const ctx = newContext();
+    startWar(state, ctx, 'GER', 'FRA');
+    applyCommand(state, ctx, { type: 'proposePeace', countryId: 'GER', targetCountryId: 'FRA' });
+    applyCommand(state, ctx, { type: 'respondPeace', countryId: 'FRA', offerId: state.peaceOffers[0].id, accept: true });
+    assert.equal(truceLeft(state, 'GER', 'FRA'), 180);
+    assert.match(applyCommand(state, ctx, { type: 'declareWar', countryId: 'FRA', targetCountryId: 'GER' }) ?? '', /停戦中/);
+    advance(state, 181);
+    assert.equal(truceLeft(state, 'GER', 'FRA'), 0);
+    assert.equal(applyCommand(state, ctx, { type: 'declareWar', countryId: 'FRA', targetCountryId: 'GER' }), null);
+  } finally {
+    (BALANCE as { TRUCE_DAYS: number }).TRUCE_DAYS = saved;
+  }
 });
 
 test('断られると、しばらくは申し込み直せない。答えがなければ流れる', () => {
@@ -75,21 +92,27 @@ test('占領地はそのまま。相手の州を攻めていた師団は止ま�
   void from;
 });
 
-test('停戦した相手とは、同盟国の戦争でも戦争にならない。戦争の提案もできない', () => {
-  const state = quietState();
-  const ctx = newContext();
-  state.countries.ITA.controller = 'ai';
-  startWar(state, ctx, 'GER', 'FRA');
-  applyCommand(state, ctx, { type: 'proposePeace', countryId: 'GER', targetCountryId: 'FRA' });
-  applyCommand(state, ctx, { type: 'respondPeace', countryId: 'FRA', offerId: state.peaceOffers[0].id, accept: true });
-  for (const c of ['GER', 'FRA', 'ENG'] as const) state.countries[c].controller = 'ai';
-  formAlliance(state, ctx, 'FRA', 'ENG');
-  formAlliance(state, ctx, 'GER', 'ITA');
-  startWar(state, ctx, 'ITA', 'ENG');
-  assert.ok(atWar(state, 'ITA', 'FRA'));
-  assert.ok(atWar(state, 'GER', 'ENG'));
-  assert.equal(atWar(state, 'GER', 'FRA'), false, '停戦中なのに同盟で戦争になった');
-  assert.match(applyCommand(state, ctx, { type: 'proposeWar', countryId: 'SOV', targetCountryId: 'FRA', toCountryId: 'GER' }) ?? '', /停戦中/);
+test('（禁止の日数を決めたとき）停戦した相手とは、同盟国の戦争でも戦争にならない。戦争の提案もできない', () => {
+  const saved = BALANCE.TRUCE_DAYS;
+  (BALANCE as { TRUCE_DAYS: number }).TRUCE_DAYS = 180;
+  try {
+    const state = quietState();
+    const ctx = newContext();
+    state.countries.ITA.controller = 'ai';
+    startWar(state, ctx, 'GER', 'FRA');
+    applyCommand(state, ctx, { type: 'proposePeace', countryId: 'GER', targetCountryId: 'FRA' });
+    applyCommand(state, ctx, { type: 'respondPeace', countryId: 'FRA', offerId: state.peaceOffers[0].id, accept: true });
+    for (const c of ['GER', 'FRA', 'ENG'] as const) state.countries[c].controller = 'ai';
+    formAlliance(state, ctx, 'FRA', 'ENG');
+    formAlliance(state, ctx, 'GER', 'ITA');
+    startWar(state, ctx, 'ITA', 'ENG');
+    assert.ok(atWar(state, 'ITA', 'FRA'));
+    assert.ok(atWar(state, 'GER', 'ENG'));
+    assert.equal(atWar(state, 'GER', 'FRA'), false, '停戦中なのに同盟で戦争になった');
+    assert.match(applyCommand(state, ctx, { type: 'proposeWar', countryId: 'SOV', targetCountryId: 'FRA', toCountryId: 'GER' }) ?? '', /停戦中/);
+  } finally {
+    (BALANCE as { TRUCE_DAYS: number }).TRUCE_DAYS = saved;
+  }
 });
 
 test('AIの国：始まったばかり・勝っているなら断り、負けているなら受ける', () => {
@@ -137,14 +160,20 @@ test('AIの国は、人と戦って負けていると停戦を申し込んでく
   assert.equal(cmds.some((c) => c.type === 'proposePeace'), false, '答えを待たずにまた申し込んだ');
 });
 
-test('停戦中の相手は、AIの宣戦の候補から外れる', () => {
-  const state = quietState();
-  const ctx = newContext();
-  startWar(state, ctx, 'GER', 'FRA');
-  applyCommand(state, ctx, { type: 'proposePeace', countryId: 'GER', targetCountryId: 'FRA' });
-  applyCommand(state, ctx, { type: 'respondPeace', countryId: 'FRA', offerId: state.peaceOffers[0].id, accept: true });
-  state.countries.GER.controller = 'ai';
-  state.countries.GER.policy.warTargets = ['FRA'];
-  const cmds = runFieldAI(state, 'GER', newFieldMemory());
-  assert.equal(cmds.some((c) => c.type === 'declareWar' && c.targetCountryId === 'FRA'), false);
+test('（禁止の日数を決めたとき）停戦中の相手は、AIの宣戦の候補から外れる', () => {
+  const saved = BALANCE.TRUCE_DAYS;
+  (BALANCE as { TRUCE_DAYS: number }).TRUCE_DAYS = 180;
+  try {
+    const state = quietState();
+    const ctx = newContext();
+    startWar(state, ctx, 'GER', 'FRA');
+    applyCommand(state, ctx, { type: 'proposePeace', countryId: 'GER', targetCountryId: 'FRA' });
+    applyCommand(state, ctx, { type: 'respondPeace', countryId: 'FRA', offerId: state.peaceOffers[0].id, accept: true });
+    state.countries.GER.controller = 'ai';
+    state.countries.GER.policy.warTargets = ['FRA'];
+    const cmds = runFieldAI(state, 'GER', newFieldMemory());
+    assert.equal(cmds.some((c) => c.type === 'declareWar' && c.targetCountryId === 'FRA'), false);
+  } finally {
+    (BALANCE as { TRUCE_DAYS: number }).TRUCE_DAYS = saved;
+  }
 });

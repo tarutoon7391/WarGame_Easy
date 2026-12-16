@@ -73,7 +73,7 @@ export function DipAlert({ view, me, onCommand }: { view: GameView; me: CountryI
   const kicker = war ? (declared ? '宣戦布告' : '開戦') : peace ? '停戦の申し込み' : '同盟の申し込み';
   const title = war ? (declared ? `${them.name}が宣戦を布告` : `${them.name}が攻めてきた`) : peace ? `${them.name}から停戦の申し込み` : `${them.name}から同盟の申し込み`;
   const text = peace
-    ? `${them.name}が${mine.name}に停戦を申し込んできました。受けると${BALANCE.PEACE_RETURN_OCCUPIED ? '占領した土地を返して' : '今の前線のまま'}戦いが止まり、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません。`
+    ? `${them.name}が${mine.name}に停戦を申し込んできました。受けると${BALANCE.PEACE_RETURN_OCCUPIED ? '占領した土地を返して' : '今の前線のまま'}戦いが止まります${BALANCE.TRUCE_DAYS > 0 ? `（${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません）` : ''}。`
     : full
     ? `${them.name}が${mine.name}に同盟を申し込んできました。ただ、組むと${BALANCE.ALLIANCE_MAX_MEMBERS}か国を超えるので、いまは受けられません。`
     : war

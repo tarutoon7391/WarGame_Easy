@@ -1,4 +1,4 @@
-// 停戦：戦争中の2国が戦いを止める。今の前線のまま止まり、しばらくは互いに宣戦できない
+// 停戦：戦争中の2国が戦いを止める。今の前線のまま止まる（TRUCE_DAYS を決めれば、その間は互いに宣戦できない）
 import { BALANCE } from '../../../shared/constants';
 import type { CountryId, GameState } from '../../../shared/types';
 import { haltAction, startReturn } from './orders';
@@ -116,7 +116,7 @@ export function respondPeace(state: GameState, country: CountryId, offerId: stri
 }
 
 /**
- * 停戦の成立。2国の戦争を終わらせ、TRUCE_DAYS 日は互いに宣戦できなくする。
+ * 停戦の成立。2国の戦争を終わらせる（TRUCE_DAYS が1日以上なら、その間は互いに宣戦できなくする）。
  * 占領地は今の持ち主のまま（PEACE_RETURN_OCCUPIED なら元の国へ返す）。
  * 相手の州へ向かっていた・攻めていた師団は止まり、海の上の師団は帰る
  */
@@ -124,7 +124,7 @@ export function makePeace(state: GameState, a: CountryId, b: CountryId, lead?: s
   if (!atWar(state, a, b)) return;
   state.wars = state.wars.filter((w) => !pairOf(a, b)(w));
   state.truces = (state.truces ?? []).filter((t) => !pairOf(a, b)(t));
-  state.truces.push({ a, b, since: state.day, until: state.day + BALANCE.TRUCE_DAYS });
+  if (BALANCE.TRUCE_DAYS > 0) state.truces.push({ a, b, since: state.day, until: state.day + BALANCE.TRUCE_DAYS });
   state.peaceOffers = (state.peaceOffers ?? []).filter((o) => !((o.from === a && o.to === b) || (o.from === b && o.to === a)));
   state.countries[a].offensives = state.countries[a].offensives.filter((t) => t !== b);
   state.countries[b].offensives = state.countries[b].offensives.filter((t) => t !== a);
@@ -156,7 +156,7 @@ export function makePeace(state: GameState, a: CountryId, b: CountryId, lead?: s
 
   const both = `${countryName(state, a)}と${countryName(state, b)}`;
   const tail = BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は元の国へ返された' : '今の前線で戦いが止まる';
-  addNews(state, 'peace', `${lead ? `${lead}` : ''}${both}が停戦した。${tail}（${BALANCE.TRUCE_DAYS}日間は互いに宣戦できない）。`, [a, b]);
+  addNews(state, 'peace', `${lead ? `${lead}` : ''}${both}が停戦した。${tail}${BALANCE.TRUCE_DAYS > 0 ? `（${BALANCE.TRUCE_DAYS}日間は互いに宣戦できない）` : ''}。`, [a, b]);
 }
 
 /** 毎日：答えのない申し込みは流れる。終わった戦争の申し込み・期間の過ぎた停戦は消す */

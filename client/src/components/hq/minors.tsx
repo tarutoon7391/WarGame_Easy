@@ -1,8 +1,19 @@
-// 小国ごとの操作画面の見た目。地域ごとの型（欧州・中東・アジア太平洋・アフリカ・南北アメリカ）に、
-// その国の国旗の色を流し込んで、国ごとに違う画面にする。形や模様は nations.css の .nat-r-XX にまとめている
+// 小国ごとの操作画面の見た目。minorSpecs.ts で1か国ずつ作り込んだ国は、その指定（紋章・地の色・ボタン・模様・枠・書体）で作る。
+// まだ作り込んでいない国は、地域ごとの型（nations.css の .nat-r-XX）に国旗の色を流し込む
 import { useId, type CSSProperties } from 'react';
 import type { CountryId } from '../../../../shared/types';
 import { MINOR_FLAGS } from '../flagsMinor';
+import { motif, starPts } from './motifs';
+import { SPECS, type EmShape, type Pat, type Spec } from './minorSpecs';
+import '@fontsource/cormorant-garamond/700.css';
+import '@fontsource/playfair-display/700.css';
+import '@fontsource/noto-serif/700.css';
+import '@fontsource/josefin-sans/600.css';
+import '@fontsource/josefin-sans/700.css';
+import '@fontsource/bebas-neue/400.css';
+import '@fontsource/special-elite/400.css';
+import '@fontsource/amiri/700.css';
+import '@fontsource/rye/400.css';
 
 type Region = 'eu' | 'me' | 'as' | 'af' | 'am';
 
@@ -217,59 +228,73 @@ function pickColors(cols: string[]) {
 const BASE: Record<Region, string> = { eu: '#11151d', me: '#18130c', as: '#0e1519', af: '#1a120b', am: '#f1eadb' };
 const METAL: Record<Region, string> = { eu: '#cfc6a8', me: '#ddb45a', as: '#d3c08a', af: '#d49a4a', am: '#7a6436' };
 
-function vars(region: Region, cols: string[]): CSSProperties {
-  const { a1, a2, stripes } = pickColors(cols);
+type Paint = {
+  /** 明るい紙の地か */
+  light: boolean;
+  /** 地の色合いのもとにする色 */
+  tint: string;
+  /** 強調の色 */
+  acc: string;
+  /** 国旗の三本の帯 */
+  stripes: string[];
+  /** 金具の色 */
+  metal: string;
+  /** 暗い地の下地 / 明るい地の紙 */
+  base: string;
+};
+
+/** 地の色・強調の色・金具の色から、hq.css の変数を全部作る */
+function paintVars({ light, tint, acc, stripes, metal, base }: Paint): Record<string, string> {
   const [s1, s2, s3] = stripes;
-  const metal = METAL[region];
   const v: Record<string, string> = {
-    '--m1': a1,
-    '--m2': a2,
+    '--m1': acc,
     '--m-s1': s1,
     '--m-s2': s2,
     '--m-s3': s3,
     '--m-metal': metal,
     '--m-stripe': `linear-gradient(90deg, ${s1} 0 33.4%, ${s2} 33.4% 66.7%, ${s3} 66.7%)`,
   };
-  if (region === 'am') {
-    // 明るい紙の地。主役の色は暗く沈めて文字や線に使う
-    const base = BASE.am;
-    const dk = sink(a1);
+  if (light) {
+    // 明るい紙の地。強調の色は暗く沈めて文字や線に使う
+    const P = base;
+    const ink = mix(P, '#000000', 0.28);
+    const dk = (d: number) => mix(ink, P, d);
+    const ac = sink(acc);
     Object.assign(v, {
-      '--bg': mix(a1, base, 0.1),
-      '--panel': mix(a1, '#f7f2e7', 0.06),
-      '--panel2': mix(a1, '#ece4d1', 0.09),
-      '--panel3': mix(a1, '#ded2b8', 0.12),
-      '--line': mix(a1, '#c4b391', 0.16),
-      '--text': '#221d14',
-      '--muted': '#6a604e',
-      '--accent': dk,
-      '--accent-dim': mix(a1, '#b39b6a', 0.25),
-      '--hq-glass': rgba(mix(a1, '#f4eee0', 0.06), 0.95),
-      '--hq-shadow': '0 6px 18px rgba(40, 30, 10, 0.25)',
-      '--hq-brass': `linear-gradient(90deg, ${dk}, ${mix(a1, '#111111', 0.8)} 50%, ${dk})`,
-      '--hq-gold-btn': `linear-gradient(${mix(a1, dk, 0.55)}, ${dk})`,
-      '--hq-on-line': dk,
-      '--hq-on-text': '#faf6ec',
-      '--hq-frame-bg': `linear-gradient(160deg, ${rgba(mix(a1, '#f8f3e8', 0.05), 0.97)}, ${rgba(mix(a1, '#e8dfca', 0.1), 0.97)})`,
-      '--hq-topbar': `linear-gradient(${mix(a1, '#f6f0e2', 0.06)}, ${mix(a1, '#e0d4b9', 0.1)})`,
-      '--hq-topbar-edge': `0 2px 0 ${dk}, 0 4px 0 ${s1}, 0 6px 0 ${s2}, 0 8px 0 ${s3}`,
-      '--hq-btn': `linear-gradient(${mix(a1, '#fbf7ee', 0.04)}, ${mix(a1, '#e4d9c0', 0.08)})`,
-      '--hq-btn-line': mix(a1, '#b5a27a', 0.2),
-      '--hq-edge': mix(a1, '#a88f5c', 0.3),
-      '--hq-edge-out': 'rgba(120, 100, 60, 0.25)',
-      '--hq-hair': 'rgba(120, 100, 60, 0.35)',
-      '--hq-hair2': 'rgba(120, 100, 60, 0.15)',
+      '--bg': mix(tint, dk(0.04), 0.1),
+      '--panel': mix(tint, mix('#ffffff', P, 0.5), 0.05),
+      '--panel2': mix(tint, dk(0.05), 0.08),
+      '--panel3': mix(tint, dk(0.12), 0.11),
+      '--line': mix(tint, dk(0.28), 0.15),
+      '--text': mix(P, '#000000', 0.12),
+      '--muted': mix(tint, dk(0.62), 0.12),
+      '--accent': ac,
+      '--accent-dim': mix(tint, dk(0.4), 0.25),
+      '--hq-glass': rgba(mix(tint, mix('#ffffff', P, 0.4), 0.05), 0.95),
+      '--hq-shadow': `0 6px 18px ${rgba(ink, 0.3)}`,
+      '--hq-brass': `linear-gradient(90deg, ${sink(metal, 0.12)}, ${sink(metal, 0.05)} 50%, ${sink(metal, 0.12)})`,
+      '--hq-gold-btn': `linear-gradient(${mix(acc, ac, 0.55)}, ${ac})`,
+      '--hq-on-line': ac,
+      '--hq-on-text': '#fbfaf6',
+      '--hq-frame-bg': `linear-gradient(160deg, ${rgba(mix(tint, mix('#ffffff', P, 0.5), 0.04), 0.97)}, ${rgba(mix(tint, dk(0.08), 0.09), 0.97)})`,
+      '--hq-topbar': `linear-gradient(${mix(tint, mix('#ffffff', P, 0.4), 0.05)}, ${mix(tint, dk(0.12), 0.1)})`,
+      '--hq-topbar-edge': `0 2px 0 ${sink(metal, 0.1)}, 0 4px 0 ${s1}, 0 6px 0 ${s2}, 0 8px 0 ${s3}`,
+      '--hq-btn': `linear-gradient(${mix(tint, mix('#ffffff', P, 0.6), 0.03)}, ${mix(tint, dk(0.08), 0.07)})`,
+      '--hq-btn-line': mix(tint, dk(0.35), 0.2),
+      '--hq-edge': mix(metal, dk(0.45), 0.5),
+      '--hq-edge-out': rgba(ink, 0.25),
+      '--hq-hair': rgba(mix(metal, ink, 0.5), 0.35),
+      '--hq-hair2': rgba(mix(metal, ink, 0.5), 0.15),
       '--hq-war-edge': '#9a2a1c',
-      '--hq-attack-bg': `linear-gradient(160deg, rgba(142, 29, 29, 0.2), ${rgba(mix(a1, '#f0e8d6', 0.06), 0.97)})`,
-      '--hq-vignette': 'inset 0 0 90px rgba(40, 28, 10, 0.5)',
-      '--hq-sea': mix(a1, '#1e3038', 0.12),
+      '--hq-attack-bg': `linear-gradient(160deg, rgba(142, 29, 29, 0.2), ${rgba(mix(tint, P, 0.06), 0.97)})`,
+      '--hq-vignette': `inset 0 0 90px ${rgba(ink, 0.45)}`,
+      '--hq-sea': mix(tint, '#1e3038', 0.14),
     });
-    return v as CSSProperties;
+    return v;
   }
-  const base = BASE[region];
-  const shade = (t: number, w: number) => mix(a1, mix('#ffffff', base, w), t * 0.82);
-  const hi = lift(a1);
-  const onDark = lum(a1) < 0.3;
+  const shade = (t: number, w: number) => mix(tint, mix('#ffffff', base, w), t * 0.82);
+  const hi = lift(acc);
+  const onDark = lum(acc) < 0.3;
   Object.assign(v, {
     '--bg': shade(0.14, 0),
     '--panel': shade(0.15, 0.03),
@@ -277,12 +302,12 @@ function vars(region: Region, cols: string[]): CSSProperties {
     '--panel3': shade(0.2, 0.1),
     '--line': shade(0.28, 0.2),
     '--text': '#f0ece2',
-    '--muted': mix(a1, '#a9a79e', 0.15),
+    '--muted': mix(tint, '#a9a79e', 0.15),
     '--accent': mix(hi, metal, 0.35),
     '--accent-dim': mix(metal, base, 0.4),
     '--hq-glass': rgba(shade(0.15, 0.03), 0.94),
     '--hq-brass': `linear-gradient(90deg, ${mix(metal, base, 0.7)}, ${mix(metal, '#ffffff', 0.55)} 45%, ${mix(metal, base, 0.75)})`,
-    '--hq-gold-btn': `linear-gradient(${mix(a1, '#ffffff', 0.72)}, ${a1})`,
+    '--hq-gold-btn': `linear-gradient(${mix(acc, '#ffffff', 0.72)}, ${acc})`,
     '--hq-on-line': hi,
     '--hq-on-text': onDark ? '#ffffff' : '#141414',
     '--hq-frame-bg': `linear-gradient(160deg, ${rgba(shade(0.2, 0.07), 0.97)}, ${rgba(shade(0.14, 0), 0.97)})`,
@@ -295,10 +320,66 @@ function vars(region: Region, cols: string[]): CSSProperties {
     '--hq-hair': rgba(metal, 0.28),
     '--hq-hair2': rgba(metal, 0.13),
     '--hq-war-edge': '#c9533c',
-    '--hq-attack-bg': `linear-gradient(160deg, ${rgba(a1, 0.42)}, ${rgba(shade(0.14, 0), 0.97)})`,
+    '--hq-attack-bg': `linear-gradient(160deg, ${rgba(acc, 0.42)}, ${rgba(shade(0.14, 0), 0.97)})`,
     '--hq-sea': shade(0.07, 0.01),
   });
-  return v as CSSProperties;
+  return v;
+}
+
+function vars(region: Region, cols: string[]): Record<string, string> {
+  const { a1, a2, stripes } = pickColors(cols);
+  const v = paintVars({ light: region === 'am', tint: a1, acc: a1, stripes, metal: METAL[region], base: BASE[region] });
+  v['--m2'] = a2;
+  return v;
+}
+
+// ---------- 上の帯と命令欄の模様（国ごとの色で SVG を作る） ----------
+const PATS: Record<Exclude<Pat, 'none'>, [number, number, (c: string) => string]> = {
+  dots: [14, 14, (c) => `<circle cx='7' cy='7' r='1.3' fill='${c}'/>`],
+  stars: [26, 26, (c) => `<polygon points='${starPts(13, 13.6, 4.2)}' fill='${c}'/>`],
+  star8: [28, 28, (c) => `<polygon points='${starPts(14, 14, 6, 8, 0.5)}' fill='none' stroke='${c}'/>`],
+  crosses: [20, 20, (c) => `<path d='M9 6h2v3h3v2h-3v3H9v-3H6V9h3z' fill='${c}'/>`],
+  checks: [16, 16, (c) => `<path d='M0 0h8v8H0zM8 8h8v8H8z' fill='${c}'/>`],
+  diamonds: [20, 20, (c) => `<path d='M10 3l7 7-7 7-7-7z' fill='none' stroke='${c}'/><circle cx='10' cy='10' r='1' fill='${c}'/>`],
+  chevron: [24, 12, (c) => `<path d='M0 10 6 3l6 7 6-7 6 7' fill='none' stroke='${c}' stroke-width='1.4'/>`],
+  waves: [28, 10, (c) => `<path d='M0 5q3.5-4 7 0t7 0 7 0 7 0' fill='none' stroke='${c}' stroke-width='1.2'/>`],
+  lattice: [18, 18, (c) => `<path d='M0 0l18 18M18 0 0 18' stroke='${c}'/>`],
+  meander: [20, 20, (c) => `<path d='M0 17h17V3H5v10h8V7H9' fill='none' stroke='${c}' stroke-width='1.6'/>`],
+  stripes: [12, 12, (c) => `<path d='M-3 3l6-6M0 12 12 0M9 15l6-6' stroke='${c}' stroke-width='2'/>`],
+  delft: [28, 28, (c) => `<rect x='.5' y='.5' width='27' height='27' fill='none' stroke='${c}'/><circle cx='14' cy='9' r='4' fill='none' stroke='${c}'/><circle cx='14' cy='19' r='4' fill='none' stroke='${c}'/><circle cx='9' cy='14' r='4' fill='none' stroke='${c}'/><circle cx='19' cy='14' r='4' fill='none' stroke='${c}'/>`],
+  snow: [24, 24, (c) => `<path d='M12 6v12M6.8 9l10.4 6M6.8 15l10.4-6' stroke='${c}' stroke-linecap='round'/>`],
+  clover: [24, 24, (c) => `<circle cx='12' cy='9.6' r='2.4' fill='${c}'/><circle cx='9.6' cy='13.4' r='2.4' fill='${c}'/><circle cx='14.4' cy='13.4' r='2.4' fill='${c}'/>`],
+  xstitch: [24, 24, (c) => [[12, 4], [8, 8], [16, 8], [4, 12], [12, 12], [20, 12], [8, 16], [16, 16], [12, 20]].map(([x, y]) => `<path d='M${x - 1.6} ${y - 1.6}l3.2 3.2m0-3.2-3.2 3.2' stroke='${c}' stroke-width='1.1'/>`).join('')],
+  bars: [12, 8, (c) => `<path d='M0 2h12' stroke='${c}' stroke-width='2'/>`],
+  arabesque: [28, 28, (c) => `<path d='M14 4l2.9 4 5-.9-.9 5 4 2.9-4 2.9.9 5-5-.9L14 26l-2.9-4-5 .9.9-5-4-2.9 4-2.9-.9-5 5 .9z' fill='none' stroke='${c}'/><circle cx='14' cy='15' r='3' fill='none' stroke='${c}'/>`],
+  zig: [16, 12, (c) => `<path d='M0 12 8 4l8 8z' fill='${c}'/>`],
+  kente: [24, 24, (c) => `<path d='M0 0h12v4H0zM12 12h12v4H12zM4 4h4v8H4zM16 16h4v8h-4z' fill='${c}'/>`],
+  mud: [22, 22, (c) => `<path d='M3 3h6M13 3h6M3 13h6M13 13h6' stroke='${c}' stroke-width='1.4'/><circle cx='6' cy='8' r='1.2' fill='${c}'/><circle cx='16' cy='18' r='1.2' fill='${c}'/>`],
+  scales: [20, 10, (c) => `<path d='M0 10a5 5 0 0 1 10 0a5 5 0 0 1 10 0M-5 5a5 5 0 0 1 10 0a5 5 0 0 1 10 0a5 5 0 0 1 10 0' fill='none' stroke='${c}'/>`],
+  cloud: [32, 20, (c) => `<path d='M4 14a4 4 0 0 1 4-4 5 5 0 0 1 9 0 4 4 0 0 1 4 4M8 14a2.5 2.5 0 0 1 4 0' fill='none' stroke='${c}' stroke-width='1.2' stroke-linecap='round'/>`],
+  sunrays: [30, 30, (c) => Array.from({ length: 8 }, (_, i) => `<path d='M15 15l0-11' stroke='${c}' transform='rotate(${i * 45} 15 15)'/>`).join('') + `<circle cx='15' cy='15' r='2.4' fill='${c}'/>`],
+  tiles: [24, 24, (c) => `<rect x='.5' y='.5' width='23' height='23' fill='none' stroke='${c}'/><path d='M12 4l8 8-8 8-8-8z' fill='none' stroke='${c}'/><circle cx='12' cy='12' r='2.4' fill='${c}'/>`],
+  leaf: [22, 22, (c) => `<path d='M5 17C5 9 10 5 17 5c0 7-4 12-12 12zM5 17 13 9' fill='none' stroke='${c}'/>`],
+  aztec: [24, 24, (c) => `<path d='M2 22V14h4v-4h4V6h4v4h4v4h4v8' fill='none' stroke='${c}' stroke-width='1.4'/>`],
+};
+
+function patVars(p: Pat, color: string, op: number): Record<string, string> {
+  if (p === 'none') return {};
+  const [w, h, draw] = PATS[p];
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><g opacity='${op}'>${draw(color)}</g></svg>`;
+  return { '--pt': `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, '--pt-s': `${w}px ${h}px` };
+}
+
+/** 作り込んだ国の色・模様 */
+function specVars(region: Region, cols: string[], s: Spec): Record<string, string> {
+  const { a1, stripes } = pickColors(cols);
+  const light = !!s.light;
+  const metal = s.metal ?? METAL[region];
+  const base = light ? (s.paper ?? '#f1eadb') : BASE[region];
+  const v = paintVars({ light, tint: s.tint ?? a1, acc: s.acc ?? a1, stripes, metal, base });
+  const pc = light ? sink(s.tint ?? metal, 0.1) : metal;
+  Object.assign(v, patVars(s.pt, pc, light ? 0.12 : 0.2));
+  return v;
 }
 
 export type MinorLook = { cls: string; style: CSSProperties; name: string; short: string; sub: string };
@@ -311,14 +392,22 @@ export function minorLook(me: CountryId): MinorLook | null {
   const hit = looks.get(me);
   if (hit) return hit;
   const [region, jp, en, cols] = d;
-  const light = region === 'am';
-  const look: MinorLook = {
-    cls: `nat nat-min nat-r-${region}${light ? ' nat-light' : ''}`,
-    style: vars(region, cols),
-    name: `${jp}軍参謀本部`,
-    short: '参謀本部',
-    sub: `GENERAL STAFF · ${en}`,
-  };
+  const s = SPECS[me];
+  const look: MinorLook = s
+    ? {
+        cls: `nat nat-min nat-spec bt-${s.bt} dec-${s.dec} ft-${s.ft}${s.light ? ' nat-light' : ''}`,
+        style: specVars(region, cols, s) as CSSProperties,
+        name: s.n,
+        short: s.sh ?? s.n,
+        sub: s.sub,
+      }
+    : {
+        cls: `nat nat-min nat-r-${region}${region === 'am' ? ' nat-light' : ''}`,
+        style: vars(region, cols) as CSSProperties,
+        name: `${jp}軍参謀本部`,
+        short: '参謀本部',
+        sub: `GENERAL STAFF · ${en}`,
+      };
   looks.set(me, look);
   return look;
 }
@@ -336,12 +425,47 @@ const SHAPES: Record<Region, string> = {
   am: 'M12 1.5a10.5 10.5 0 1 1 0 21 10.5 10.5 0 0 1 0-21z',
 };
 
-/** 小国の紋章：地域ごとの形に、その国の国旗を入れたもの */
+/** 作り込んだ国の紋章の外形と、図柄の大きさ・中心 */
+const EM_SHAPES: Record<Exclude<EmShape, 'none'>, [string, number, number]> = {
+  shield: [SHAPES.eu, 0.66, 11.2],
+  round: ['M12 1.5a10.5 10.5 0 1 1 0 21 10.5 10.5 0 0 1 0-21z', 0.7, 12],
+  square: ['M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z', 0.76, 12],
+  oval: [SHAPES.af, 0.62, 12],
+  diamond: ['M12 1 23 12 12 23 1 12z', 0.54, 12],
+  star8: [SHAPES.me, 0.56, 12],
+};
+
+/** 小国の紋章。作り込んだ国は図柄入り、ほかは地域ごとの形に国旗を入れたもの */
 export function MinorEmblem({ id }: { id: CountryId }) {
   const uid = useId().replace(/:/g, '');
   const d = MINORS[id];
   if (!d) return null;
   const region = d[0];
+  const s = SPECS[id];
+  if (s) {
+    const metal = s.metal ?? METAL[region];
+    const ed = s.ed ?? s.ef;
+    if ((s.es ?? 'shield') === 'none') {
+      return (
+        <svg className="hq-emblem" viewBox="0 0 24 24" aria-hidden>
+          {motif(s.em, s.ec, ed)}
+        </svg>
+      );
+    }
+    const [shape, k, cy] = EM_SHAPES[(s.es ?? 'shield') as Exclude<EmShape, 'none'>];
+    return (
+      <svg className="hq-emblem" viewBox="0 0 24 24" aria-hidden>
+        <clipPath id={`me${uid}`}>
+          <path d={shape} />
+        </clipPath>
+        <path d={shape} fill={s.ef} />
+        <g clipPath={`url(#me${uid})`}>
+          <g transform={`translate(12 ${cy}) scale(${k}) translate(-12 -12)`}>{motif(s.em, s.ec, ed)}</g>
+        </g>
+        <path d={shape} fill="none" stroke={metal} strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   const shape = SHAPES[region];
   const metal = METAL[region];
   return (

@@ -843,3 +843,327 @@
 .nat-r-am .hq-stat b {
   font-weight: 700;
 }
+
+/* =========================================================
+   1か国ずつ作り込んだ小国（minorSpecs.ts）。色と模様は国ごとの変数、形はこの部品の組み合わせ
+   ========================================================= */
+.nat-spec .hq-top,
+.nat-spec .hq-ptop {
+  background: var(--pt, none) 0 50% / var(--pt-s, 20px 20px), var(--hq-topbar);
+}
+.nat-spec .hq-cmdbar {
+  background: var(--pt, none) 0 0 / var(--pt-s, 20px 20px), var(--hq-frame-bg);
+}
+.nat-spec .hq-brand i {
+  font-size: var(--sub-fs, 10px);
+  letter-spacing: var(--sub-ls, 0.12em);
+  color: var(--m-metal);
+}
+.nat-spec.nat-light .hq-brand i {
+  color: var(--muted);
+}
+.nat-spec .hq-brand b {
+  letter-spacing: var(--brand-ls, 0.06em);
+}
+
+/* ---- ボタンの形 ---- */
+.hq.bt-sq {
+  --hq-btn-r: 0;
+  --hq-card-r: 0;
+}
+.hq.bt-soft {
+  --hq-btn-r: 4px;
+  --hq-card-r: 6px;
+}
+.hq.bt-round {
+  --hq-btn-r: 9px;
+  --hq-card-r: 12px;
+}
+.hq.bt-pill {
+  --hq-btn-r: 999px;
+  --hq-card-r: 14px;
+}
+.hq.bt-arch {
+  --hq-btn-r: 11px 11px 2px 2px;
+  --hq-card-r: 16px 16px 3px 3px;
+}
+.hq.bt-tab {
+  --hq-btn-r: 10px 0 10px 0;
+  --hq-card-r: 14px 0 14px 0;
+}
+.hq.bt-chamfer,
+.hq.bt-notch {
+  --hq-btn-r: 0;
+  --hq-card-r: 0;
+}
+.bt-chamfer .hq-act,
+.bt-chamfer .hq-ctl,
+.bt-chamfer .hq-front {
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.bt-notch .hq-act,
+.bt-notch .hq-ctl,
+.bt-notch .hq-front {
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+
+/* ---- 外枠の飾り ---- */
+.dec-dbl .hq-frame::before {
+  inset: 6px;
+  border: 3px double var(--hq-edge);
+  outline: none;
+}
+.dec-corner .hq-frame::before {
+  inset: 8px;
+  border: 1px solid var(--hq-hair);
+  outline: none;
+}
+.dec-corner .hq-frame::after {
+  inset: 5px;
+  --c: var(--m1);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 38px 3px no-repeat, linear-gradient(var(--c), var(--c)) left top / 3px 38px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 38px 3px no-repeat, linear-gradient(var(--c), var(--c)) right top / 3px 38px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 38px 3px no-repeat, linear-gradient(var(--c), var(--c)) left bottom / 3px 38px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 38px 3px no-repeat, linear-gradient(var(--c), var(--c)) right bottom / 3px 38px no-repeat;
+}
+.dec-ornate .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair);
+  outline-offset: 3px;
+}
+.dec-ornate .hq-frame::after {
+  inset: 0;
+  --d: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M11 1l10 10-10 10L1 11z'/%3E%3C/svg%3E");
+  background: var(--m-metal);
+  -webkit-mask: var(--d) left top / 22px no-repeat, var(--d) right top / 22px no-repeat, var(--d) left bottom / 22px no-repeat, var(--d) right bottom / 22px no-repeat;
+  mask: var(--d) left top / 22px no-repeat, var(--d) right top / 22px no-repeat, var(--d) left bottom / 22px no-repeat, var(--d) right bottom / 22px no-repeat;
+  opacity: 0.9;
+}
+.dec-tri .hq-frame::before {
+  inset: 7px 7px 12px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair2);
+  outline-offset: 3px;
+}
+.dec-tri .hq-frame::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: var(--m-stripe);
+}
+.dec-round .hq-frame::before {
+  inset: 6px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair2);
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+.dec-arch .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair);
+  outline-offset: 3px;
+  border-radius: 30px 30px 4px 4px;
+}
+.dec-wedge .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: none;
+}
+.dec-wedge .hq-frame::after {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 64px;
+  background: var(--m-s3);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  opacity: 0.9;
+}
+.dec-band .hq-frame::before {
+  inset: 6px 6px 6px 16px;
+  border: 1px solid var(--hq-edge);
+  outline: none;
+}
+.dec-band .hq-frame::after {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background: var(--pt, none) 50% 0 / 10px auto, repeating-linear-gradient(180deg, var(--m-s1) 0 22px, var(--m-s2) 22px 30px, var(--m-s3) 30px 52px, var(--m-metal) 52px 54px);
+  box-shadow: 1px 0 0 var(--hq-edge-out);
+}
+.dec-cross .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: none;
+}
+.dec-cross .hq-frame::after {
+  left: 0;
+  top: 0;
+  width: 240px;
+  height: 170px;
+  background:
+    linear-gradient(var(--m-s2), var(--m-s2)) 62px 0 / 12px 100% no-repeat,
+    linear-gradient(var(--m-s2), var(--m-s2)) 0 72px / 100% 12px no-repeat;
+  -webkit-mask: radial-gradient(circle at 0 0, #000 30%, transparent 72%);
+  mask: radial-gradient(circle at 0 0, #000 30%, transparent 72%);
+  opacity: 0.55;
+}
+.dec-rays .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: none;
+}
+.dec-rays .hq-frame::after {
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  height: 360px;
+  background: repeating-conic-gradient(from 0deg at 100% 100%, var(--m1) 0 4deg, transparent 4deg 11.25deg);
+  -webkit-mask: radial-gradient(circle at 100% 100%, #000 10%, transparent 70%);
+  mask: radial-gradient(circle at 100% 100%, #000 10%, transparent 70%);
+  opacity: 0.22;
+}
+.dec-sash .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair);
+  outline-offset: 3px;
+}
+.dec-sash .hq-frame::after {
+  top: 8px;
+  right: 8px;
+  width: 110px;
+  height: 110px;
+  background: linear-gradient(225deg, transparent 0 22px, var(--m-s1) 22px 34px, var(--m-s2) 34px 46px, transparent 46px);
+  opacity: 0.85;
+}
+.dec-frieze .hq-frame::before {
+  inset: 7px 7px 16px;
+  border: 1px solid var(--hq-edge);
+  outline: none;
+}
+.dec-frieze .hq-frame::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: var(--pt, none) 0 50% / auto 12px repeat-x, var(--panel3);
+  border-top: 1px solid var(--hq-edge);
+}
+
+/* ---- 書体 ---- */
+.hq.ft-classic {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-sub: 'Cinzel', serif;
+  --hq-num: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+}
+.hq.ft-garamond {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-sub: 'Cormorant Garamond', serif;
+  --hq-num: 'Cormorant Garamond', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --sub-fs: 12px;
+  --sub-ls: 0.06em;
+}
+.hq.ft-playfair {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-sub: 'Playfair Display', serif;
+  --hq-num: 'Playfair Display', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --sub-fs: 10.5px;
+  --sub-ls: 0.08em;
+}
+.hq.ft-noto {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-sub: 'Noto Serif', serif;
+  --hq-num: 'Noto Serif', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --sub-ls: 0.1em;
+}
+.hq.ft-deco {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-sub: 'Poiret One', sans-serif;
+  --hq-num: 'Josefin Sans', 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --sub-fs: 11px;
+  --sub-ls: 0.16em;
+  --brand-ls: 0.12em;
+}
+.hq.ft-swiss {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-sub: 'Josefin Sans', sans-serif;
+  --hq-num: 'Bebas Neue', 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --sub-fs: 10.5px;
+  --sub-ls: 0.1em;
+  --brand-ls: 0.02em;
+}
+.hq.ft-stencil {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-brand-font: 'Dela Gothic One', sans-serif;
+  --hq-sub: 'Stardos Stencil', sans-serif;
+  --hq-num: 'Stardos Stencil', 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --sub-fs: 11px;
+}
+.hq.ft-heavy {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-brand-font: 'Dela Gothic One', sans-serif;
+  --hq-sub: 'Bebas Neue', sans-serif;
+  --hq-num: 'Bebas Neue', 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --sub-fs: 12px;
+  --sub-ls: 0.16em;
+}
+.hq.ft-type {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-sub: 'Special Elite', monospace;
+  --hq-num: 'Special Elite', 'Zen Kaku Gothic New', monospace;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --sub-fs: 10.5px;
+  --sub-ls: 0.06em;
+}
+.hq.ft-arabic {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-sub: 'Amiri', serif;
+  --hq-num: 'Amiri', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --sub-fs: 12px;
+  --sub-ls: 0.04em;
+}
+.hq.ft-western {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-brand-font: 'Dela Gothic One', sans-serif;
+  --hq-sub: 'Rye', serif;
+  --hq-num: 'Rye', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --sub-fs: 10px;
+  --sub-ls: 0.08em;
+}
+.hq.ft-brush {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-brand-font: 'Yuji Syuku', serif;
+  --hq-sub: 'Cinzel', serif;
+  --hq-num: 'Oswald', 'Shippori Mincho', sans-serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+}
+.hq.ft-modern {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-sub: 'Oswald', sans-serif;
+  --hq-num: 'Oswald', 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --sub-fs: 10.5px;
+  --sub-ls: 0.14em;
+}
+/* 太い一本の書体は太字にすると潰れるので、そのままの太さで */
+.ft-stencil .hq-brand b,
+.ft-heavy .hq-brand b,
+.ft-western .hq-brand b,
+.ft-brush .hq-brand b {
+  font-weight: 400;
+}

@@ -1,0 +1,494 @@
+// 小国の紋章の図柄。どれも 24×24 の枠の真ん中に描く。色は呼ぶ側から渡す
+import type { ReactNode } from 'react';
+import { EAGLE_HALF } from '../flagsMinor';
+
+/** n 本の光の星 */
+export function starPts(cx: number, cy: number, r: number, n = 5, inner = 0.42, rot = -90): string {
+  const pts: string[] = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = ((rot + (i * 180) / n) * Math.PI) / 180;
+    const rr = i % 2 === 0 ? r : r * inner;
+    pts.push(`${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join(' ');
+}
+
+/** 左半分の点を左右に写した閉じた形 */
+function mirror(half: [number, number][]): string {
+  const right = [...half].reverse().map(([x, y]) => [24 - x, y] as [number, number]);
+  return 'M' + [...half, ...right].map(([x, y]) => `${x},${y}`).join(' L') + 'Z';
+}
+
+const EAGLE = mirror([
+  [12, 3.2],
+  [10.9, 3.9],
+  [10.3, 5.2],
+  [11.1, 6.6],
+  [9.2, 6.1],
+  [6.6, 4.4],
+  [3.2, 4.6],
+  [5.4, 6.4],
+  [2.4, 7],
+  [5, 8.6],
+  [2.8, 9.8],
+  [6.2, 10.4],
+  [4.8, 12.1],
+  [8.2, 11.6],
+  [9.6, 13],
+  [8.8, 15.4],
+  [6.6, 18.2],
+  [9, 17.4],
+  [10.1, 20.2],
+  [11.1, 17.8],
+  [12, 19],
+]);
+
+const LION = 'M5.2 5.6 6.4 3.6 7.6 2.6l.8.8 2.2-.2 1 1.8.8 2.4 2.2 2.2 1.6 2.8.8.8 2.4-2.6-.2-2.8 1.4-1.2.4 1.8-.8.6.4 2.4-3 3.2-.2 3 1.4 2.2 1.6.8-3.2.4-1.8-2.6-1.2-1.8-1.6 1.8.8 2.2-2.4.2.6-1.6-.8-3.2-.8-2.6-2 1.2-2.4.4-1.2.8.2-1.6 2-1 2-1.4 1-1.4-2-.2-2.6.6-1.4.4.2-1.6 1.8-.6 2.6-.8-.6-.8-1.6-.2-1.4.4.6-1z';
+
+export type MotifName =
+  | 'harp'
+  | 'cross'
+  | 'pattee'
+  | 'nordic'
+  | 'dblcross'
+  | 'star'
+  | 'star6'
+  | 'star8'
+  | 'crescent'
+  | 'sun'
+  | 'crown'
+  | 'crown3'
+  | 'eagle'
+  | 'eagle2'
+  | 'lion'
+  | 'mountain'
+  | 'checker'
+  | 'lily'
+  | 'starsArc'
+  | 'tryzub'
+  | 'ornament'
+  | 'sphere'
+  | 'castle'
+  | 'cedar'
+  | 'maple'
+  | 'fern'
+  | 'southern'
+  | 'wheel'
+  | 'taegeuk'
+  | 'lotus'
+  | 'spears'
+  | 'palm'
+  | 'swords'
+  | 'anchor'
+  | 'wreath'
+  | 'sunface'
+  | 'pyramid'
+  | 'condor'
+  | 'flame'
+  | 'mosque'
+  | 'soyombo'
+  | 'elephant'
+  | 'dragon'
+  | 'bow'
+  | 'shieldStar'
+  | 'kris'
+  | 'temple'
+  | 'tree';
+
+/** 図柄を描く。c が主の色、d が二番目の色 */
+export function motif(name: MotifName, c: string, d: string): ReactNode {
+  switch (name) {
+    case 'harp':
+      return (
+        <>
+          <path d="M7 4c3.4 0 8.2 3 10.2 8.6L16 20H8.6z" fill="none" stroke={c} strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M9.6 6.6v12.6M11.8 7.8v11.4M14 9.8v9.4M16 13v6.2" stroke={c} strokeWidth="0.7" />
+        </>
+      );
+    case 'cross':
+      return <path d="M10 3.5h4v6.5h6.5v4H14v6.5h-4V14H3.5v-4H10z" fill={c} />;
+    case 'pattee':
+      return <path d="M9.4 3h5.2l-1 6.4 6.4-1v5.2l-6.4-1 1 6.4H9.4l1-6.4-6.4 1V8.4l6.4 1z" fill={c} />;
+    case 'nordic':
+      return (
+        <>
+          <rect x="7.4" y="2" width="3.6" height="20" fill={c} />
+          <rect x="2" y="10.2" width="20" height="3.6" fill={c} />
+          <rect x="8.4" y="2" width="1.6" height="20" fill={d} />
+          <rect x="2" y="11.2" width="20" height="1.6" fill={d} />
+        </>
+      );
+    case 'dblcross':
+      return <path d="M11 3h2v18h-2zM8 6.8h8v2H8zM6 11.2h12v2.2H6z" fill={c} />;
+    case 'star':
+      return <polygon points={starPts(12, 12.6, 8.6)} fill={c} />;
+    case 'star6':
+      return (
+        <>
+          <polygon points="12,3.5 19.4,16.3 4.6,16.3" fill="none" stroke={c} strokeWidth="1.6" strokeLinejoin="round" />
+          <polygon points="12,20.5 4.6,7.7 19.4,7.7" fill="none" stroke={c} strokeWidth="1.6" strokeLinejoin="round" />
+        </>
+      );
+    case 'star8':
+      return <polygon points={starPts(12, 12, 9, 8, 0.5, -90)} fill={c} />;
+    case 'crescent':
+      return (
+        <>
+          <path d="M13.6 4.4A7.8 7.8 0 1 0 13.6 19.6 6.2 6.2 0 1 1 13.6 4.4z" fill={c} />
+          <polygon points={starPts(16.6, 12, 2.8)} fill={c} />
+        </>
+      );
+    case 'sun':
+      return (
+        <>
+          {Array.from({ length: 12 }, (_, i) => (
+            <polygon key={i} points="12,1.8 13.2,6.6 10.8,6.6" fill={c} transform={`rotate(${i * 30} 12 12)`} />
+          ))}
+          <circle cx="12" cy="12" r="4.6" fill={c} />
+        </>
+      );
+    case 'sunface':
+      return (
+        <>
+          {Array.from({ length: 16 }, (_, i) => (
+            <path key={i} d={i % 2 ? 'M12 2.4l.9 4h-1.8z' : 'M12 1.6c.8 1.4.2 2.8.6 4.4h-1.2c.4-1.6-.2-3 .6-4.4z'} fill={c} transform={`rotate(${i * 22.5} 12 12)`} />
+          ))}
+          <circle cx="12" cy="12" r="5" fill={c} />
+          <circle cx="10.4" cy="11.2" r="0.6" fill={d} />
+          <circle cx="13.6" cy="11.2" r="0.6" fill={d} />
+          <path d="M10.4 13.8q1.6 1 3.2 0" stroke={d} strokeWidth="0.6" fill="none" />
+        </>
+      );
+    case 'crown':
+      return (
+        <>
+          <path d="M4.2 16.6 3 7.8l4.6 3.6L12 4.8l4.4 6.6L21 7.8l-1.2 8.8z" fill={c} />
+          <rect x="4" y="17.2" width="16" height="2.8" rx="0.6" fill={c} />
+          <circle cx="12" cy="13.4" r="1.2" fill={d} />
+          <circle cx="7.6" cy="14.4" r="0.9" fill={d} />
+          <circle cx="16.4" cy="14.4" r="0.9" fill={d} />
+        </>
+      );
+    case 'crown3':
+      return (
+        <>
+          {[
+            [12, 4.6],
+            [6.6, 13.4],
+            [17.4, 13.4],
+          ].map(([x, y]) => (
+            <g key={`${x}`} transform={`translate(${x - 5.2} ${y - 2}) scale(0.43)`}>
+              <path d="M4.2 16.6 3 7.8l4.6 3.6L12 4.8l4.4 6.6L21 7.8l-1.2 8.8z" fill={c} />
+              <rect x="4" y="17.2" width="16" height="2.8" rx="0.6" fill={c} />
+            </g>
+          ))}
+        </>
+      );
+    case 'eagle':
+      return <path d={EAGLE} fill={c} />;
+    case 'eagle2':
+      return (
+        <g transform="translate(-6 -0.8) scale(1.2)">
+          <path d={EAGLE_HALF} fill={c} />
+          <path d={EAGLE_HALF} fill={c} transform="translate(30 0) scale(-1 1)" />
+        </g>
+      );
+    case 'lion':
+      return (
+        <>
+          <path d={LION} fill={c} />
+          <circle cx="7.4" cy="4.8" r="0.55" fill={d} />
+        </>
+      );
+    case 'mountain':
+      return (
+        <>
+          <path d="M3 16.4 7.4 10.6l2 2.4L12 6.4l2.6 6.6 2-2.4 4.4 5.8z" fill={c} />
+          <path d="M4 18.6q2-1.4 4 0t4 0 4 0 4 0M4 21q2-1.4 4 0t4 0 4 0 4 0" stroke={d} strokeWidth="0.9" fill="none" />
+        </>
+      );
+    case 'checker':
+      return (
+        <>
+          {Array.from({ length: 25 }, (_, i) => (
+            <rect key={i} x={4.5 + (i % 5) * 3} y={4.5 + Math.floor(i / 5) * 3} width="3" height="3" fill={i % 2 ? d : c} />
+          ))}
+        </>
+      );
+    case 'lily':
+      return (
+        <>
+          <path d="M12 3c2.2 2.6 2.4 5.8 0 9.4-2.4-3.6-2.2-6.8 0-9.4z" fill={c} />
+          <path d="M11.2 12.8c-1.2-3.4-5.4-4.2-6.8-1.6 2.2-.2 3.8.8 4.4 3.2zM12.8 12.8c1.2-3.4 5.4-4.2 6.8-1.6-2.2-.2-3.8.8-4.4 3.2z" fill={c} />
+          <rect x="7.6" y="12.8" width="8.8" height="1.8" rx="0.4" fill={c} />
+          <path d="M12 14.6v4.4M9.6 20.4c1-.2 1.8-.8 2.4-1.6.6.8 1.4 1.4 2.4 1.6" stroke={c} strokeWidth="1.3" fill="none" />
+        </>
+      );
+    case 'starsArc':
+      return (
+        <>
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const a = ((200 + i * 28) * Math.PI) / 180;
+            return <polygon key={i} points={starPts(12 + 8 * Math.cos(a), 15 + 8 * Math.sin(a), 2.2)} fill={c} />;
+          })}
+          <path d="M8 17.6h8l-1.2 2.6H9.2z" fill={d} />
+        </>
+      );
+    case 'tryzub':
+      return (
+        <g fill="none" stroke={c} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6.4 4.4v8.4c0 3.2 2.4 5.4 5.6 5.4s5.6-2.2 5.6-5.4V4.4" strokeWidth="1.9" />
+          <path d="M12 2.6v18.4M9.4 21h5.2" strokeWidth="1.9" />
+          <path d="M9.2 9v3.6c0 1.4 1.2 2.6 2.8 2.6s2.8-1.2 2.8-2.6V9" strokeWidth="1.3" />
+        </g>
+      );
+    case 'ornament':
+      return (
+        <>
+          <rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)" fill="none" stroke={c} strokeWidth="1.6" />
+          <rect x="10" y="10" width="4" height="4" transform="rotate(45 12 12)" fill={c} />
+          {[
+            [12, 3],
+            [21, 12],
+            [12, 21],
+            [3, 12],
+          ].map(([x, y]) => (
+            <rect key={`${x}${y}`} x={x - 1.4} y={y - 1.4} width="2.8" height="2.8" transform={`rotate(45 ${x} ${y})`} fill={d} />
+          ))}
+        </>
+      );
+    case 'sphere':
+      return (
+        <>
+          <circle cx="12" cy="12" r="7.6" fill="none" stroke={c} strokeWidth="1.3" />
+          <ellipse cx="12" cy="12" rx="7.6" ry="2.4" fill="none" stroke={c} strokeWidth="1" transform="rotate(-28 12 12)" />
+          <ellipse cx="12" cy="12" rx="7.6" ry="2.4" fill="none" stroke={c} strokeWidth="1" transform="rotate(28 12 12)" />
+          <path d="M12 3v18" stroke={c} strokeWidth="1" />
+          <circle cx="12" cy="12" r="1.4" fill={d} />
+        </>
+      );
+    case 'castle':
+      return (
+        <>
+          <path d="M5 20v-9h2V9h2v2h2V6.4h2V11h2V9h2v2h2v9z" fill={c} />
+          <path d="M10.6 20v-3a1.4 1.4 0 0 1 2.8 0v3z" fill={d} />
+        </>
+      );
+    case 'cedar':
+      return (
+        <>
+          <path d="M12 2.6 15 7h-1.6l3.4 4.4h-2l4 5H4.2l4-5h-2L9.6 7H8z" fill={c} />
+          <rect x="11" y="16.4" width="2" height="4.4" fill={d} />
+        </>
+      );
+    case 'maple':
+      return (
+        <path
+          d="M12 2.2l1.6 3.2 1.8-.6-.6 4.4 2.8-2.6.6 1.6 2.6-.4-1 3 1.2.8-4.6 3.6.6 1.6-4.4-.6v4.4h-1.2v-4.4l-4.4.6.6-1.6L3.2 11.6l1.2-.8-1-3 2.6.4.6-1.6 2.8 2.6-.6-4.4 1.8.6z"
+          fill={c}
+        />
+      );
+    case 'fern':
+      return (
+        <>
+          <path d="M6 21C10 15 14 8 18.6 3.4" stroke={c} strokeWidth="1.3" fill="none" strokeLinecap="round" />
+          {Array.from({ length: 7 }, (_, i) => {
+            const t = 0.15 + i * 0.12;
+            const x = 6 + (18.6 - 6) * t;
+            const y = 21 - (21 - 3.4) * t;
+            const l = 4.6 - i * 0.5;
+            return <path key={i} d={`M${x} ${y}l${-l} ${-l * 0.3}M${x} ${y}l${l * 0.3} ${l}`} stroke={c} strokeWidth="1" strokeLinecap="round" />;
+          })}
+        </>
+      );
+    case 'southern':
+      return (
+        <>
+          {[
+            [12, 4.4, 2.6],
+            [6.6, 10.6, 2.4],
+            [17, 9.6, 2.2],
+            [12.6, 19, 2.8],
+            [14.4, 13.2, 1.3],
+          ].map(([x, y, r]) => (
+            <polygon key={`${x}${y}`} points={starPts(x, y, r, 7, 0.45)} fill={c} />
+          ))}
+        </>
+      );
+    case 'wheel':
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="none" stroke={c} strokeWidth="1.4" />
+          <circle cx="12" cy="12" r="1.6" fill={c} />
+          {Array.from({ length: 12 }, (_, i) => (
+            <path key={i} d="M12 12V4" stroke={c} strokeWidth="0.8" transform={`rotate(${i * 30} 12 12)`} />
+          ))}
+        </>
+      );
+    case 'taegeuk':
+      return (
+        <>
+          <circle cx="12" cy="12" r="6" fill={d} />
+          <path d="M6 12a6 6 0 0 1 12 0 3 3 0 0 1-6 0 3 3 0 0 0-6 0z" fill={c} />
+          {[45, 135, 225, 315].map((a) => (
+            <g key={a} transform={`rotate(${a} 12 12)`}>
+              <rect x="10.2" y="1.6" width="3.6" height="0.8" fill="#1a1a1a" />
+              <rect x="10.2" y="2.8" width="3.6" height="0.8" fill="#1a1a1a" />
+            </g>
+          ))}
+        </>
+      );
+    case 'lotus':
+      return (
+        <>
+          <path d="M12 5c2.2 2.6 2.4 6.4 0 10-2.4-3.6-2.2-7.4 0-10z" fill={c} />
+          <path d="M11.4 15c-2-1-4-4.4-3.6-7.6 2.4 1 3.6 4 3.6 7.6zM12.6 15c2-1 4-4.4 3.6-7.6-2.4 1-3.6 4-3.6 7.6z" fill={c} />
+          <path d="M10.8 15.2c-2.8.4-5.8-1.4-7-4 2.8-.2 5.4 1.4 7 4zM13.2 15.2c2.8.4 5.8-1.4 7-4-2.8-.2-5.4 1.4-7 4z" fill={c} />
+          <path d="M5 18.2h14" stroke={d} strokeWidth="1.2" />
+        </>
+      );
+    case 'spears':
+      return (
+        <>
+          <path d="M5 21 19 3M19 21 5 3" stroke={d} strokeWidth="1.1" />
+          <path d="M19 3l-2.6.6 2 2zM5 3l2.6.6-2 2z" fill={d} />
+          <ellipse cx="12" cy="12" rx="4.6" ry="7.6" fill={c} />
+          <path d="M12 4.6v14.8" stroke={d} strokeWidth="1" />
+          <ellipse cx="12" cy="12" rx="1.6" ry="2.6" fill={d} />
+        </>
+      );
+    case 'palm':
+      return (
+        <>
+          <path d="M12 21c.2-4 .2-8-.4-12" stroke={c} strokeWidth="1.5" fill="none" />
+          <path d="M11.6 9c-2-3-5.4-3.4-7.6-1.4 2.6-.2 4.6.4 7.6 1.4zM11.6 9c2-3.2 5.6-3.4 8.2-1.2-2.8-.2-5 .2-8.2 1.2zM11.6 9C9 8 5.6 9.6 4.6 12.6c2-1.6 4.4-2.6 7-3.6zM11.6 9c2.8-.6 6 1.4 6.8 4.4-1.8-1.8-4.2-3-6.8-4.4zM11.6 9c-.6-2.4.2-4.6 2.2-6-.4 2-.8 3.8-2.2 6z" fill={c} />
+          <path d="M5 21h14" stroke={d} strokeWidth="1.2" />
+        </>
+      );
+    case 'swords':
+      return (
+        <>
+          <path d="M5.6 20.4 19.4 6.6M18.4 20.4 4.6 6.6" stroke={c} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M6.4 16.6l2.6 2.6M17.6 16.6 15 19.2" stroke={d} strokeWidth="1.6" strokeLinecap="round" />
+          <polygon points={starPts(12, 6, 3.2)} fill={d} />
+        </>
+      );
+    case 'anchor':
+      return (
+        <>
+          <circle cx="12" cy="5" r="1.8" fill="none" stroke={c} strokeWidth="1.3" />
+          <path d="M12 6.8V20M8 10h8M4.6 13.4c.6 4 3.4 6.6 7.4 6.6s6.8-2.6 7.4-6.6" stroke={c} strokeWidth="1.4" fill="none" strokeLinecap="round" />
+          <path d="M3.6 14.6l1-2.4 1.6 2zM20.4 14.6l-1-2.4-1.6 2z" fill={c} />
+        </>
+      );
+    case 'wreath':
+      return (
+        <>
+          <path d="M7 19.4C3.6 16 3.6 9 7.6 5M17 19.4c3.4-3.4 3.4-10.4-.6-14.4" fill="none" stroke={d} strokeWidth="2.1" strokeLinecap="round" strokeDasharray="2 1.2" />
+          <polygon points={starPts(12, 12.4, 5.4)} fill={c} />
+        </>
+      );
+    case 'pyramid':
+      return (
+        <>
+          <path d="M12 4 20.6 18H3.4z" fill={c} />
+          <path d="M12 4l2.4 14" stroke={d} strokeWidth="0.8" />
+          <path d="M3 20h18" stroke={d} strokeWidth="1.2" />
+          <path d="M14.6 4.4a3 3 0 1 1 3.4 3.4 2.4 2.4 0 1 0-3.4-3.4z" fill={d} />
+        </>
+      );
+    case 'condor':
+      return (
+        <>
+          <path d="M12 6.6c-1.2 0-2 .9-2 2l-7.4-2 4 3.4L2 10.6l5.4 1.6-3 1.8 5.6-.6 2 2.8 2-2.8 5.6.6-3-1.8 5.4-1.6-4.6-.6 4-3.4-7.4 2c0-1.1-.8-2-2-2z" fill={c} />
+          <path d="M12 4.6c.9 0 1.6.7 1.6 1.6v.6h-3.2v-.6c0-.9.7-1.6 1.6-1.6z" fill={c} />
+          <path d="M8 19.6h8M9.4 17.4h5.2" stroke={d} strokeWidth="1.2" />
+        </>
+      );
+    case 'flame':
+      return (
+        <>
+          <path d="M12 2.6c1 3.4 5.4 5.4 5.4 10.2A5.4 5.4 0 0 1 6.6 12.8c0-2.4 1.2-3.8 2.4-5 .2 1.8.8 2.8 1.8 3.4-.6-3.2.2-6 1.2-8.6z" fill={c} />
+          <path d="M12 11.6c.6 1.6 2.4 2.4 2.4 4.4a2.4 2.4 0 0 1-4.8 0c0-1.6 1.6-2.4 2.4-4.4z" fill={d} />
+          <path d="M8 21h8" stroke={c} strokeWidth="1.4" />
+        </>
+      );
+    case 'mosque':
+      return (
+        <>
+          <path d="M6.6 20v-6.6c0-3 2.4-5.2 5.4-6.4 3 1.2 5.4 3.4 5.4 6.4V20z" fill={c} />
+          <path d="M12 7V4.4" stroke={c} strokeWidth="0.9" />
+          <path d="M12.6 2.4a1.4 1.4 0 1 0 0 2.4 1.1 1.1 0 1 1 0-2.4z" fill={c} />
+          <rect x="3" y="9" width="2" height="11" fill={c} />
+          <rect x="19" y="9" width="2" height="11" fill={c} />
+          <path d="M10.4 20v-3a1.6 1.6 0 0 1 3.2 0v3z" fill={d} />
+        </>
+      );
+    case 'soyombo':
+      return (
+        <>
+          <path d="M12 2.4c.9 1.2 1.6 2 1.6 3a1.6 1.6 0 0 1-3.2 0c0-1 .7-1.8 1.6-3z" fill={c} />
+          <circle cx="12" cy="8.2" r="1.7" fill={c} />
+          <path d="M9.4 10.4h5.2M9.4 20.6h5.2" stroke={c} strokeWidth="1.2" />
+          <rect x="6.4" y="10.4" width="1.6" height="10.2" fill={c} />
+          <rect x="16" y="10.4" width="1.6" height="10.2" fill={c} />
+          <circle cx="12" cy="15.5" r="2.8" fill={c} />
+          <path d="M12 12.7a1.4 1.4 0 0 1 0 2.8 1.4 1.4 0 0 0 0 2.8" stroke={d} strokeWidth="0.8" fill="none" />
+        </>
+      );
+    case 'elephant':
+      return (
+        <path
+          d="M5 9.4C5 6.6 7.6 5 10.6 5c2.6 0 4.2.6 5.6 1.8 1.2-1 3.2-.8 3.8.8.6 1.6-.2 3-1.4 3.4.6 2 .4 4.2-.2 5.8L19 20h-2.2l-.8-2.6h-2.2V20h-2.2l-.4-3.2H8.6L7.8 20H5.6l.4-4c-1-1.2-1-2.8-1-4.2-.8.6-1 1.6-.8 3-1 .2-1.8-.8-1.6-2.2.2-1.4 1.2-2.4 2.4-3.2z"
+          fill={c}
+        />
+      );
+    case 'dragon':
+      return (
+        <>
+          <path d="M4 16c2-5 7-6 9-3s5 2 7-2c0 5-4 7-7 6s-5-3-7 1z" fill={c} />
+          <path d="M18 10.6c1-1 2.4-1 3-.2-.6.2-1 .8-1 1.4M5 15.6l-1.6 2.6M8 13.2 7 10.8M11 12.4l-.4-2.6M14 13.4l.6-2.4" stroke={c} strokeWidth="1" fill="none" strokeLinecap="round" />
+          <circle cx="18.6" cy="10.4" r="0.5" fill={d} />
+        </>
+      );
+    case 'bow':
+      return (
+        <>
+          <path d="M7 3.4c5.6 3.6 5.6 13.6 0 17.2" stroke={c} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M7 3.4v17.2M4 12h16" stroke={d} strokeWidth="0.9" />
+          <path d="M20 12l-2.6-1.4v2.8z" fill={d} />
+        </>
+      );
+    case 'shieldStar':
+      return (
+        <>
+          <path d="M5 4h14v7.6c0 4.6-3.2 7.6-7 9-3.8-1.4-7-4.4-7-9z" fill={c} />
+          <polygon points={starPts(12, 11.4, 4.4)} fill={d} />
+        </>
+      );
+    case 'kris':
+      return (
+        <>
+          <path d="M12 2.4c1 1.6-.8 2.6.2 4.2s-.8 2.6.2 4.2-.8 2.6 0 4L11 15c-.6-1.6.8-2.4 0-4s.8-2.6 0-4.2.8-2.6 1-4.4z" fill={c} />
+          <path d="M8.6 15.4h6.8M12 15.4V20" stroke={d} strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="12" cy="21" r="1.2" fill={d} />
+        </>
+      );
+    case 'temple':
+      return (
+        <>
+          <path d="M12 2.4l1.2 3.2h-2.4zM9.4 6.4h5.2l2 3.4H7.4zM6.4 10.6h11.2l2.4 3.4H4z" fill={c} />
+          <rect x="6.6" y="14.6" width="10.8" height="5.4" fill={c} />
+          <path d="M10.6 20v-3.2a1.4 1.4 0 0 1 2.8 0V20z" fill={d} />
+          <path d="M3.6 21h16.8" stroke={c} strokeWidth="1.2" />
+        </>
+      );
+    case 'tree':
+      return (
+        <>
+          <circle cx="12" cy="9" r="6.4" fill={c} />
+          <path d="M12 15v6M9.4 21h5.2M12 17.4l-2.4-2M12 16.6l2.6-2" stroke={d} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+        </>
+      );
+  }
+}

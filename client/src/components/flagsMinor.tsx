@@ -70,7 +70,7 @@ function crescent(cx: number, cy: number, r: number, fill: string, open = 1): Re
 }
 
 /** 双頭の鷲（アルバニア）。左半分を描いて、左右に写す */
-const EAGLE_HALF =
+export const EAGLE_HALF =
   'M15,5.2 L14.2,4.2 12.8,3.6 11.6,4.2 12.9,4.6 13.6,5.6 13.4,7 10,5.2 8.2,5.6 10.2,6.8 7.8,7.4 10.3,8.2 8.2,9.2 10.8,9.6 9.2,10.8 12.2,10.6 13.2,11.6 11,12.8 12,13.2 11.4,14.2 13.2,13.6 13.8,12.8 14.2,14.2 13.4,16 15,17 Z';
 
 export const MINOR_FLAGS: Record<string, ReactNode> = {

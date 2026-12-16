@@ -97,7 +97,17 @@ export type MotifName =
   | 'star7'
   | 'lionsun'
   | 'gul'
-  | 'tunduk';
+  | 'tunduk'
+  | 'zimbird'
+  | 'adinkra'
+  | 'drum'
+  | 'baobab'
+  | 'mask'
+  | 'oliphant'
+  | 'balance'
+  | 'crane'
+  | 'zebu'
+  | 'drop';
 
 /** 図柄を描く。c が主の色、d が二番目の色 */
 export function motif(name: MotifName, c: string, d: string): ReactNode {
@@ -527,6 +537,94 @@ export function motif(name: MotifName, c: string, d: string): ReactNode {
         <>
           <circle cx="12" cy="9" r="6.4" fill={c} />
           <path d="M12 15v6M9.4 21h5.2M12 17.4l-2.4-2M12 16.6l2.6-2" stroke={d} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+        </>
+      );
+    case 'zimbird':
+      return (
+        <g transform="translate(12 12) scale(1.18) translate(-12 -12.4)">
+          <path d="M11 3.2c1.4-.4 2.6.4 2.8 1.6l2 .4-1.8.8c.2 1.2-.2 2.4-1 3.4 1.6 1.6 2 4 1.4 6.4L13.4 16.6h-2.8l-.8-2.4c-.8-1.6-.6-3.8.4-5.4-.8-1.2-.8-3.2.8-5.6z" fill={c} />
+          <path d="M9.6 16.6h4.8l.8 4.4H8.8z" fill={d} />
+          <path d="M9.4 18.8l1.2-1 1.4 1 1.4-1 1.2 1" stroke={c} strokeWidth=".7" fill="none" />
+        </g>
+      );
+    case 'adinkra':
+      return (
+        <>
+          <circle cx="12" cy="12" r="8.4" stroke={c} strokeWidth="1.8" fill="none" />
+          <circle cx="12" cy="12" r="5.2" stroke={c} strokeWidth="1.6" fill="none" />
+          <circle cx="12" cy="12" r="2.2" fill={d} />
+        </>
+      );
+    case 'drum':
+      return (
+        <>
+          <path d="M5.6 4.4h12.8l-3 7.8 1.8 8.6H6.8l1.8-8.6z" fill={c} />
+          <ellipse cx="12" cy="4.4" rx="6.4" ry="1.4" fill={d} />
+          <path d="M6.8 6l1.8 4.6 1.8-4.6 1.6 4.6 1.6-4.6 1.8 4.6 1.8-4.6" stroke={d} strokeWidth=".8" fill="none" />
+          <path d="M7.2 18.2h9.6" stroke={d} strokeWidth="1" />
+        </>
+      );
+    case 'baobab':
+      return (
+        <>
+          <path d="M9.4 21c.9-3.2.9-7 .3-9.8L5.6 7.6l.8-.8 3.8 2.6.6-4.4h1.4l.4 4.2 3.6-3.2.8.8-3.4 3.8c-.6 3-.4 6.8.4 10.4z" fill={c} />
+          <circle cx="5.6" cy="6.6" r="2.3" fill={c} />
+          <circle cx="11.4" cy="4" r="2.4" fill={c} />
+          <circle cx="17.2" cy="4.8" r="2.3" fill={c} />
+          <path d="M4 21h16" stroke={d} strokeWidth="1.2" />
+        </>
+      );
+    case 'mask':
+      return (
+        <>
+          <path d="M12 2.6c3.4 0 5 3.6 5 8.4 0 5.4-2.2 9.6-5 10.4-2.8-.8-5-5-5-10.4 0-4.8 1.6-8.4 5-8.4z" fill={c} />
+          <path d="M8.8 10.2h2.4M12.8 10.2h2.4M12 11.4v4.4M10.6 18h2.8M9.6 6.4h4.8M10.4 4.6h3.2" stroke={d} strokeWidth="1.1" strokeLinecap="round" />
+        </>
+      );
+    case 'oliphant':
+      return (
+        <>
+          <path d="M3.2 17.6C8.6 17.4 15 13.6 18 4.2l3 1C18.6 16 11.4 21.4 3.8 21.4z" fill={c} />
+          <path d="M3 17.4v4.2" stroke={d} strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M8 17.2l.8 3.4M12.6 15.2l1.6 3M16.6 10.8l2.4 1.8" stroke={d} strokeWidth="1.3" />
+        </>
+      );
+    case 'balance':
+      return (
+        <>
+          <path d="M12 4.6v14.6M7.4 20.6h9.2M4.4 7.2h15.2" stroke={c} strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M5 7.4 2.8 13.4M5 7.4l2.2 6M19 7.4l-2.2 6M19 7.4l2.2 6" stroke={c} strokeWidth=".8" />
+          <path d="M2.4 13.4a2.6 1.6 0 0 0 5.2 0zM16.4 13.4a2.6 1.6 0 0 0 5.2 0z" fill={d} />
+          <circle cx="12" cy="4" r="1.5" fill={d} />
+        </>
+      );
+    case 'crane':
+      return (
+        <>
+          <ellipse cx="13.6" cy="13.4" rx="5.6" ry="3.4" transform="rotate(-18 13.6 13.4)" fill={c} />
+          <path d="M10 12.6C9 10 8.4 7.6 8.6 5.2" stroke={c} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <circle cx="8.6" cy="4.8" r="1.4" fill={c} />
+          <path d="M7.4 5 5.2 6" stroke={c} strokeWidth="1" strokeLinecap="round" />
+          <path d="M8.4 3.4 7.4 1.4M8.8 3.3 9 1.2M9.2 3.5l1.6-1.6" stroke={d} strokeWidth=".9" strokeLinecap="round" />
+          <path d="M12.6 16.4 12 21.6M15 16.2l.4 5.4M18.8 11.6l2.6 1.8" stroke={c} strokeWidth="1" strokeLinecap="round" />
+        </>
+      );
+    case 'zebu':
+      return (
+        <>
+          <path d="M4 3.6c0 4 2.6 6.2 5.4 6.2M20 3.6c0 4-2.6 6.2-5.4 6.2" stroke={c} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <path d="M8.4 9.2h7.2l-1 7.4c-.4 2-1.6 3.6-2.6 3.6s-2.2-1.6-2.6-3.6z" fill={c} />
+          <path d="M8.6 10 5.2 11.6l3.6.9zM15.4 10l3.4 1.6-3.6.9z" fill={c} />
+          <ellipse cx="12" cy="18.2" rx="1.8" ry="1.1" fill={d} />
+          <circle cx="10.2" cy="12.4" r=".7" fill={d} />
+          <circle cx="13.8" cy="12.4" r=".7" fill={d} />
+        </>
+      );
+    case 'drop':
+      return (
+        <>
+          <path d="M12 2.8c3.4 5 6.2 8.6 6.2 11.6a6.2 6.2 0 0 1-12.4 0c0-3 2.8-6.6 6.2-11.6z" fill={c} />
+          <path d="M9.2 14.6c0 1.8 1.1 3.1 2.7 3.5" stroke={d} strokeWidth="1.3" fill="none" strokeLinecap="round" />
         </>
       );
   }

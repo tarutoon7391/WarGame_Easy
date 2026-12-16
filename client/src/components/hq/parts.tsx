@@ -226,7 +226,8 @@ export function FrontBar({
   // 引っぱっている最中のカード（どこから・今どこの上か・指の位置）
   const drag = useRef<{ from: string; x: number; y: number; active: boolean; over: string | null } | null>(null);
   const [dragState, setDragState] = useState<{ from: string; over: string | null; x: number; y: number } | null>(null);
-  const suppress = useRef(false);
+  // 引っぱり終えた直後に来るクリックだけを無視する（指が動いたときはクリックが来ないことがあるので、時刻で区切る）
+  const suppressUntil = useRef(0);
   const count = (key: string) => (key === FREE ? unassigned : rows.find((r) => r.t === key)?.n ?? 0);
   const nameOf = (key: string) => (key === FREE ? '未割当' : view.countries[key].name);
   const canDrop = (from: string, to: string) => from !== to && (to === FREE || touching.has(to));
@@ -239,6 +240,7 @@ export function FrontBar({
     return null;
   };
   const down = (key: string) => (e: React.PointerEvent) => {
+    suppressUntil.current = 0; // 新しく触った指は、前の引っぱりと関係ない
     if (!onTransfer || (e.pointerType === 'mouse' && e.button !== 0) || count(key) === 0) return;
     drag.current = { from: key, x: e.clientX, y: e.clientY, active: false, over: null };
   };
@@ -246,7 +248,15 @@ export function FrontBar({
     const d = drag.current;
     if (!d) return;
     if (!d.active) {
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      // 指は押すだけでも少し動くので、マウスより大きく動いてから引っぱりとみなす（押したつもりが引っぱり扱いになって欄が開かないのを防ぐ）
+      if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 8 : 14)) return;
+      // スマホの横に流れる列：横へ滑らせたのは列を送る動き。引っぱって移すのは上へ引き出したときだけ
+      if (phone && d.from !== FREE && Math.abs(dx) > Math.abs(dy)) {
+        drag.current = null;
+        return;
+      }
       d.active = true;
       try {
         (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -268,15 +278,15 @@ export function FrontBar({
     const d = drag.current;
     drag.current = null;
     if (!d || !d.active) return;
-    suppress.current = true;
+    suppressUntil.current = performance.now() + 400;
     setDragState(null);
     // 離した場所で決める（最後の移動がまだ反映されていなくても取りこぼさない）
     const over = e.type === 'pointerup' ? overAt(d.from, e.clientX, e.clientY) : null;
     if (over !== null) onTransfer?.(d.from === FREE ? null : d.from, over === FREE ? null : over);
   };
   const click = (fn: () => void) => () => {
-    if (suppress.current) {
-      suppress.current = false;
+    if (performance.now() < suppressUntil.current) {
+      suppressUntil.current = 0;
       return;
     }
     fn();

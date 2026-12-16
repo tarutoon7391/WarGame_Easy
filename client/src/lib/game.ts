@@ -1,5 +1,6 @@
 // クライアント側で状態を読むための小さな関数群（計算の正しさはサーバーが持つ）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
+import { captureFactories, captureManpower } from '../../../shared/captureBonus';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
 
 export function atWar(v: GameView, a: CountryId, b: CountryId): boolean {
@@ -144,8 +145,9 @@ export function ownFactoryTotals(v: GameView, c: CountryId) {
   let mil = 0;
   for (const s of Object.values(v.states)) {
     if (s.owner !== c) continue;
-    civ += s.civFactories;
-    mil += s.milFactories;
+    const cap = captureFactories(s); // ヨーロッパ以外の国を取ったときの見えない上乗せ
+    civ += s.civFactories + cap.civ;
+    mil += s.milFactories + cap.mil;
   }
   return { civ, mil };
 }
@@ -190,7 +192,7 @@ export function dailyManpower(v: GameView, c: CountryId): number {
   let sum = 0;
   for (const s of Object.values(v.states)) {
     if (s.owner !== c) continue;
-    sum += s.manpower * manpowerFactor(v, s.core, c);
+    sum += s.manpower * manpowerFactor(v, s.core, c) + captureManpower(s);
   }
   return sum * (1 + v.countries[c].modifiers.manpower);
 }

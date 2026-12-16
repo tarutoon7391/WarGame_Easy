@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MAP_WIDTH } from '../../shared/constants';
 import type { CountryId, DivisionType, Edge, Focus, State } from '../../shared/types';
+import { assignCaptureBonus } from '../../shared/captureBonus';
 import { KIND_WEIGHTS, MINOR_FLAVOR } from './minorFlavor';
 
 export type CountryData = {
@@ -72,6 +73,8 @@ export function loadGameData(): GameData {
     const divisions = c.divisions.reduce((a, d) => a + d.count, 0);
     focuses.push(...minorFocuses(c.id, c.name, minorFocusScale(factories, divisions, c.id)));
   }
+  // ヨーロッパ以外の国を取ったときの見えない上乗せ（小国の工場の最低ラインを入れたあとで数える）
+  assignCaptureBonus(map.states);
   cache = { states: map.states, edges: map.edges, countries, focuses, wars: cj.wars ?? [] };
   return cache;
 }

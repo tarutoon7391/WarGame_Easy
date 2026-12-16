@@ -1,5 +1,6 @@
 // 状態を読むための小さな関数群（関係・乱数・ニュース・ID）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS, rankedIds } from '../../../shared/constants';
+import { captureFactories } from '../../../shared/captureBonus';
 import type { Country, CountryId, Division, GameState, NewsKind } from '../../../shared/types';
 import { loadGameData } from '../data';
 
@@ -138,8 +139,9 @@ export function ownFactoryTotals(state: GameState, c: CountryId): { civ: number;
   let mil = 0;
   for (const s of Object.values(state.states)) {
     if (s.owner !== c) continue;
-    civ += s.civFactories;
-    mil += s.milFactories;
+    const cap = captureFactories(s); // ヨーロッパ以外の国を取ったときの見えない上乗せ
+    civ += s.civFactories + cap.civ;
+    mil += s.milFactories + cap.mil;
   }
   return { civ, mil };
 }

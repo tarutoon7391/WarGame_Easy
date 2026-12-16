@@ -23,6 +23,9 @@ export type State = {
   manpower: number; // 毎日この州から国の人的資源に加算される量
   victoryPoints: number;
   isCapital: boolean;
+  /** ヨーロッパ以外の国の州：ほかの国が持っているときだけ足される工場（画面には出さない。shared/captureBonus.ts） */
+  captureCiv?: number;
+  captureMil?: number;
 };
 
 /**

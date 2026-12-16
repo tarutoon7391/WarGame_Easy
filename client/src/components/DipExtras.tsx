@@ -1,7 +1,8 @@
 // 外交の追加の操作：参戦の確認・戦争の提案（約束）・同盟国への貸し出し。PC とスマホの両方で使う
 import { useState } from 'react';
-import type { Command, CountryId, GameView, JoinRequest, Loan, WarPact } from '../../../shared/types';
-import { atWar, lentFactories, majors, ownFactoryTotals, sameFaction } from '../lib/game';
+import { BALANCE } from '../../../shared/constants';
+import type { Command, CountryId, GameView, JoinRequest, Loan, PeaceOffer, WarPact } from '../../../shared/types';
+import { atWar, lentFactories, majors, ownFactoryTotals, peaceBlock, sameFaction, truceLeft } from '../lib/game';
 import { PlayerTag } from './PlayerTag';
 import { Chip } from './ui';
 
@@ -15,7 +16,9 @@ export function dipInbox(view: GameView, me: CountryId) {
   const pactsIn = (view.warPacts ?? []).filter((p) => p.to === me && !p.agreed);
   const pacts = (view.warPacts ?? []).filter((p) => (p.from === me || p.to === me) && (p.agreed || p.from === me));
   const loans = (view.loans ?? []).filter((l) => l.from === me || l.to === me);
-  return { joins, pactsIn, pacts, loans, count: joins.length + pactsIn.length };
+  const peaceIn = (view.peaceOffers ?? []).filter((o) => o.to === me);
+  const peaceOut = (view.peaceOffers ?? []).filter((o) => o.from === me);
+  return { joins, pactsIn, pacts, loans, peaceIn, peaceOut, count: joins.length + pactsIn.length + peaceIn.length };
 }
 
 /** 戦争の約束ができるか（サーバーの canPactWar と同じ） */
@@ -23,7 +26,81 @@ export function canPactWar(view: GameView, from: CountryId, to: CountryId, targe
   if (from === to || from === target || to === target) return false;
   if ([from, to, target].some((c) => view.countries[c].capitulated)) return false;
   if (atWar(view, from, target) || sameFaction(view, from, target) || sameFaction(view, to, target)) return false;
+  if (truceLeft(view, from, target) > 0 || truceLeft(view, to, target) > 0) return false;
   return !atWar(view, to, target) && !atWar(view, from, to);
+}
+
+/** 停戦の申し込み：届いたもの（受ける・断る）と、自分が出して答えを待っているもの */
+export function PeaceRow({ view, me, onCommand, phone, offer }: Base & { offer: PeaceOffer }) {
+  const incoming = offer.to === me;
+  return (
+    <div className={phone ? 'ph-dip ph-ask' : 'proposal-row ask-row'}>
+      <span className="ask-text">
+        <Chip view={view} id={incoming ? offer.from : offer.to} />
+        <span>
+          {incoming ? 'から停戦の申し込み' : 'に停戦を申込中'}
+          {!phone && `（あと${offer.daysLeft}日）`}
+        </span>
+      </span>
+      {incoming ? (
+        <>
+          <button className={btn(phone, 'primary')} onClick={() => onCommand({ type: 'respondPeace', countryId: me, offerId: offer.id, accept: true })}>
+            受ける
+          </button>
+          <button className={btn(phone)} onClick={() => onCommand({ type: 'respondPeace', countryId: me, offerId: offer.id, accept: false })}>
+            断る
+          </button>
+        </>
+      ) : (
+        <span className="muted small">答え待ち</span>
+      )}
+    </div>
+  );
+}
+
+/** 停戦のボタン（押すともう一度確かめる）。戦争中の相手の欄に出す */
+export function PeaceButton({ view, me, onCommand, phone, target, asking, setAsking }: Base & {
+  target: CountryId;
+  asking: boolean;
+  setAsking: (on: boolean) => void;
+}) {
+  const block = peaceBlock(view, me, target);
+  const human = view.countries[target].controller === 'human';
+  if (asking) {
+    return (
+      <>
+        <button
+          className={phone ? 'ph-btn wide primary' : 'btn sm primary'}
+          onClick={() => {
+            onCommand({ type: 'proposePeace', countryId: me, targetCountryId: target });
+            setAsking(false);
+          }}
+        >
+          {phone ? '申し込む' : '停戦を申し込む'}
+        </button>
+        <button className={phone ? 'ph-btn' : 'btn sm'} onClick={() => setAsking(false)}>
+          やめる
+        </button>
+      </>
+    );
+  }
+  return (
+    <button
+      className={phone ? 'ph-btn wide peace' : 'btn sm peace'}
+      disabled={!!block}
+      title={block ?? (human ? '相手が受けると戦争が終わります' : 'AIの国はその場で答えます（負けている・長引いているほど受けやすい）')}
+      onClick={() => setAsking(true)}
+    >
+      {block === '停戦を申込中' ? '申込中' : phone ? '停戦' : '停戦…'}
+    </button>
+  );
+}
+
+/** 停戦の説明（確かめるときに出す） */
+export function peaceHint(view: GameView, target: CountryId): string {
+  const human = view.countries[target].controller === 'human';
+  const land = BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は元の国へ返し' : '今の前線のまま戦いを止め';
+  return `${land}${BALANCE.TRUCE_DAYS > 0 ? `、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません` : 'ます'}。${human ? '相手が受けると成立します。' : 'AIの国はその場で答えます。'}`;
 }
 
 /** 「参加しますか？」 */

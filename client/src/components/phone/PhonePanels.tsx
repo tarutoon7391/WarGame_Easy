@@ -15,12 +15,15 @@ import {
   sameFaction,
   seaAttackPct,
   exitDays,
+  allianceFull,
+  truceLeft,
   warGroups,
 } from '../../lib/game';
+import { BALANCE } from '../../../../shared/constants';
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
 import { FactionRow, WarRow } from '../WarList';
-import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, dipInbox } from '../DipExtras';
+import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, dipInbox, PeaceButton, PeaceRow } from '../DipExtras';
 import { Icon } from '../Icon';
 import { Bar, Chip, UnitCount } from '../ui';
 import { FitList, Paged } from './Paged';
@@ -271,6 +274,7 @@ export function PhoneDiplomacy({
 }: Base & { staticData: StaticData; selectedState: string | null }) {
   const [confirmWar, setConfirmWar] = useState<CountryId | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<CountryId | null>(null);
+  const [askPeace, setAskPeace] = useState<CountryId | null>(null);
   // 国の一覧（宣戦・同盟の操作）・同盟一覧・戦争中一覧を切り替える
   const [mode, setMode] = useState<'countries' | 'factions' | 'wars' | 'pacts'>('countries');
   // 戦争の提案・貸し出しを開いている間は、引き出し全体をその画面にする
@@ -280,6 +284,8 @@ export function PhoneDiplomacy({
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const myCapitulated = view.countries[me].capitulated;
   const incoming = new Set(view.proposals.filter((p) => p.to === me).map((p) => p.from));
+  // 届いている停戦の申し込み（相手 → 申し込み）
+  const peaceIn = new Map((view.peaceOffers ?? []).filter((o) => o.to === me).map((o) => [o.from, o]));
 
   // 主要国はいつも出す。小国は接している・戦争中・開戦前・地図で選んだ州の国だけ
   const near = neighborCountries(view, adjacency, me);
@@ -287,12 +293,14 @@ export function PhoneDiplomacy({
   const minorIds = minors(view).filter(
     (c) => c !== me && !view.countries[c].capitulated && (near.has(c) || atWar(view, me, c) || declared(view, me, c) || c === pickedOwner),
   );
-  const rank = (c: CountryId) => (incoming.has(c) ? 0 : atWar(view, me, c) ? 1 : declared(view, me, c) ? 2 : 3);
+  const rank = (c: CountryId) => (incoming.has(c) || peaceIn.has(c) ? 0 : atWar(view, me, c) ? 1 : declared(view, me, c) ? 2 : 3);
   const list = [...majors(view).filter((c) => c !== me), ...minorIds];
   list.sort((a, b) => rank(a) - rank(b) || Number(view.countries[b].major) - Number(view.countries[a].major));
 
   const relation = (c: CountryId): { text: string; cls: string } => {
     if (view.countries[c].capitulated) return { text: '降伏', cls: '' };
+    if (peaceIn.has(c)) return { text: '停戦の申し込み', cls: 'accent' };
+    if (askPeace === c && atWar(view, me, c)) return { text: `${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地を返し' : '今の前線で'}停戦${BALANCE.TRUCE_DAYS > 0 ? `・${BALANCE.TRUCE_DAYS}日` : ''}`, cls: 'ok' };
     if (atWar(view, me, c)) return { text: '戦争中', cls: 'danger' };
     if (sameFaction(view, me, c)) {
       const mine = exitDays(view, me);
@@ -307,6 +315,8 @@ export function PhoneDiplomacy({
     const inn = view.declarations.find((d) => d.from === c && d.to === me);
     if (inn) return { text: `宣戦された・${inn.daysLeft}日`, cls: 'danger' };
     if (view.proposals.some((p) => p.from === me && p.to === c)) return { text: '同盟を提案中', cls: '' };
+    const truce = truceLeft(view, me, c);
+    if (truce > 0) return { text: `停戦中・${truce}日`, cls: 'ok' };
     const f = factoryTotals(view, c);
     return { text: `師団${divisionsOf(view, c).length}・工場${f.civ + f.mil}`, cls: '' };
   };
@@ -319,6 +329,8 @@ export function PhoneDiplomacy({
   const pactItems = [
     ...inbox.joins.map((r) => ({ key: r.id, el: <JoinRequestRow phone view={view} me={me} onCommand={onCommand} req={r} /> })),
     ...inbox.pactsIn.map((p) => ({ key: p.id, el: <PactRow phone view={view} me={me} onCommand={onCommand} pact={p} /> })),
+    ...inbox.peaceIn.map((o) => ({ key: o.id, el: <PeaceRow phone view={view} me={me} onCommand={onCommand} offer={o} /> })),
+    ...inbox.peaceOut.map((o) => ({ key: o.id, el: <PeaceRow phone view={view} me={me} onCommand={onCommand} offer={o} /> })),
     ...inbox.pacts.map((p) => ({ key: p.id, el: <PactRow phone view={view} me={me} onCommand={onCommand} pact={p} /> })),
     ...inbox.loans.map((l) => ({ key: l.id, el: <LoanRow phone view={view} me={me} onCommand={onCommand} loan={l} /> })),
   ];
@@ -407,9 +419,22 @@ export function PhoneDiplomacy({
                 </span>
                 <span className={`ph-sub ${rel.cls}`}>{rel.text}</span>
               </div>
+              {canAct && peaceIn.has(c) && (
+                <>
+                  <button className="ph-btn wide primary" onClick={() => onCommand({ type: 'respondPeace', countryId: me, offerId: peaceIn.get(c)!.id, accept: true })}>
+                    受ける
+                  </button>
+                  <button className="ph-btn wide" onClick={() => onCommand({ type: 'respondPeace', countryId: me, offerId: peaceIn.get(c)!.id, accept: false })}>
+                    断る
+                  </button>
+                </>
+              )}
+              {canAct && war && !peaceIn.has(c) && (
+                <PeaceButton phone view={view} me={me} onCommand={onCommand} target={c} asking={askPeace === c} setAsking={(on) => setAskPeace(on ? c : null)} />
+              )}
               {canAct && !ally && incoming.has(c) && (
                 <>
-                  <button className="ph-btn wide primary" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: true })}>
+                  <button className="ph-btn wide primary" disabled={!!allianceFull(view, c, me)} title={allianceFull(view, c, me) ?? undefined} onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: true })}>
                     受ける
                   </button>
                   <button className="ph-btn wide" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: c, accept: false })}>
@@ -487,18 +512,19 @@ export function PhoneDiplomacy({
                   </button>
                 </>
               )}
-              {canAct && !ally && !incoming.has(c) && confirmWar !== c && (
+              {canAct && !ally && !war && !incoming.has(c) && confirmWar !== c && (
                 <>
                   {view.alliances && (
                     <button
                       className="ph-btn wide"
-                      disabled={war || ally || proposed || isDeclared}
+                      disabled={war || ally || proposed || isDeclared || !!allianceFull(view, me, c)}
+                      title={allianceFull(view, me, c) ?? undefined}
                       onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
                     >
                       同盟
                     </button>
                   )}
-                  <button className="ph-btn wide danger-outline" disabled={war || ally || isDeclared} onClick={() => setConfirmWar(c)}>
+                  <button className="ph-btn wide danger-outline" disabled={war || ally || isDeclared || truceLeft(view, me, c) > 0} onClick={() => setConfirmWar(c)}>
                     宣戦
                   </button>
                   {!war && (

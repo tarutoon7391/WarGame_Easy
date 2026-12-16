@@ -5,6 +5,7 @@ import { getFocus } from '../data';
 import { revealIfRouteDriven } from '../ai/routes';
 import { answerJoinRequest, beginDeclaration, canAlly, cancelLeaveAlliance, cancelPact, exitOf, formAlliance, noticeLeaveAlliance, proposeAlliance, proposeWarPact, respondPact } from './diplomacy';
 import { lend, recallLoan } from './loans';
+import { proposePeace, respondPeace, truceLeft } from './peace';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
 import { canFrontAgainst } from './fronts';
@@ -88,6 +89,8 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (atWar(state, cmd.countryId, t)) return 'すでに戦争中です';
       if (sameFaction(state, cmd.countryId, t) && !exitOf(state, cmd.countryId) && !exitOf(state, t)) return '同盟国には宣戦できません（先に同盟の解除を通告）';
       if (state.declarations.some((d) => d.from === cmd.countryId && d.to === t)) return 'すでに宣戦布告を通告しています';
+      const truce = truceLeft(state, cmd.countryId, t);
+      if (truce > 0) return `停戦中です（あと${truce}日は宣戦できません）`;
       revealIfRouteDriven(state, cmd.countryId, 'war', t);
       beginDeclaration(state, ctx, cmd.countryId, t);
       return null;
@@ -152,6 +155,11 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       return lend(state, cmd.countryId, cmd.toCountryId, cmd.civ, cmd.mil, cmd.manpower);
     case 'recallLoan':
       return recallLoan(state, cmd.countryId, cmd.loanId);
+    case 'proposePeace':
+      if (!isCountryId(state, cmd.targetCountryId)) return '相手国が正しくありません';
+      return proposePeace(state, cmd.countryId, cmd.targetCountryId);
+    case 'respondPeace':
+      return respondPeace(state, cmd.countryId, cmd.offerId, !!cmd.accept);
     default:
       return '知らない命令です';
   }

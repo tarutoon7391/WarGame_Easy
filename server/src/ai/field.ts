@@ -8,6 +8,7 @@ import { borderMap } from '../game/fronts';
 import { distancesFrom } from '../game/graph';
 import { atWar, enemiesOf, factoryTotals, isFriendly, maxOrg, sameFaction } from '../game/helpers';
 import { neighbors } from '../game/graph';
+import { aiWantsPeace, canProposePeace, truceLeft } from '../game/peace';
 import { wouldFightFriend } from './mockLlm';
 import { personalityOf } from './routes';
 
@@ -49,6 +50,7 @@ export function runFieldAI(state: GameState, id: CountryId, memory: FieldMemory,
     // 小国：工場は建てず、少しずつ歩兵を作り、攻められたら国境を守るだけ
     planMinorProduction(state, id, idx, cmds);
     planMinorAllianceResponses(state, id, cmds);
+    planPeace(state, id, cmds);
     planMilitary(state, id, idx, cmds, true);
     return cmds;
   }
@@ -56,6 +58,7 @@ export function runFieldAI(state: GameState, id: CountryId, memory: FieldMemory,
   planConstruction(state, id, cmds);
   planProduction(state, id, idx, cmds);
   planDiplomacy(state, id, memory, idx, cmds);
+  planPeace(state, id, cmds);
   planMilitary(state, id, idx, cmds);
   return cmds;
 }
@@ -158,6 +161,18 @@ function planMinorAllianceResponses(state: GameState, id: CountryId, cmds: Comma
   }
 }
 
+/**
+ * 停戦：人が動かす国と戦っていて、しばらくたって負けているなら停戦を申し込む（AIどうしは申し込まない）。
+ * 人からの申し込みにはその場で答えるので、ここでは扱わない
+ */
+function planPeace(state: GameState, id: CountryId, cmds: Command[]): void {
+  for (const e of enemiesOf(state, id)) {
+    if (state.countries[e].controller !== 'human') continue;
+    if (canProposePeace(state, id, e) || !aiWantsPeace(state, id, e)) continue;
+    cmds.push({ type: 'proposePeace', countryId: id, targetCountryId: e });
+  }
+}
+
 function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx: AiIndex, cmds: Command[]): void {
   const c = state.countries[id];
   const p = c.policy;
@@ -166,6 +181,7 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx
   for (const t of p.warTargets) {
     if (atWar(state, id, t) || sameFaction(state, id, t) || state.countries[t].capitulated) continue;
     if (state.declarations.some((d) => d.from === id && d.to === t)) continue;
+    if (truceLeft(state, id, t) > 0) continue;
     if (state.day - (memory.declaredAt[t] ?? -999) < 30) continue;
     // 明らかに準備不足なら待つ
     if (myDivs < divsOf(idx, t).length * 0.5) continue;

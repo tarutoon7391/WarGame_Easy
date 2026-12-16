@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, buildAdjacency, divisionsIn, divisionsOf, factoryTotals, formatManpower, frontTargets, isFriendly, offshoreDivisions, ownBorderCountries, victoryPoints, type Adjacency } from '../../lib/game';
+import { atWar, peaceBlock, truceLeft, buildAdjacency, divisionsIn, divisionsOf, factoryTotals, formatManpower, frontTargets, isFriendly, offshoreDivisions, ownBorderCountries, victoryPoints, type Adjacency } from '../../lib/game';
 import { useLineDraw } from '../../lib/lineDraw';
 import { losingAt, pickTransfer, retreatTarget } from '../../lib/route';
 import { type AmountMode, ArmyAmount } from '../ArmyAmount';
@@ -466,6 +466,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
   const orders = useOrders(p, setPop);
   // 宣戦布告の確かめ中の国（もう一度押すと通告する）
   const [warAsk, setWarAsk] = useState<CountryId | null>(null);
+  const [peaceAsk, setPeaceAsk] = useState<CountryId | null>(null);
   const s = selectedState ? view.states[selectedState] : null;
   const newsOpen = pop?.kind === 'news';
   const toggleNews = () => setPop(newsOpen ? null : { kind: 'news' });
@@ -554,8 +555,28 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
     const assigned = divisionsOf(view, me).filter((d) => d.front === other);
     const on = view.countries[me].offensives.includes(other);
     const dead = !!oc.capitulated || !!view.countries[me].capitulated;
-    cTag = war ? { text: '戦争中', cls: 'danger' } : decl ? { text: `開戦まで${decl.daysLeft}日`, cls: 'warn' } : { text: '平時', cls: '' };
-    if (!war && !decl && !dead) {
+    const truce = truceLeft(view, me, other);
+    cTag = war ? { text: '戦争中', cls: 'danger' } : decl ? { text: `開戦まで${decl.daysLeft}日`, cls: 'warn' } : truce > 0 ? { text: `停戦中・${truce}日`, cls: 'ok' } : { text: '平時', cls: '' };
+    if (war && !dead) {
+      const block = peaceBlock(view, me, other);
+      if (peaceAsk === other && !block) {
+        cActs.push({
+          key: 'peace-yes',
+          label: '停戦を申し込む',
+          title: `${oc.name}に停戦を申し込む（今の前線で戦いが止まります）`,
+          on: () => {
+            p.onCommand({ type: 'proposePeace', countryId: me, targetCountryId: other });
+            setPeaceAsk(null);
+            p.pushToast(`${oc.name}に停戦を申し込みました`, 'info');
+          },
+          primary: true,
+        });
+        cActs.push({ key: 'peace-no', label: 'やめる', title: '停戦の申し込みをやめる', on: () => setPeaceAsk(null) });
+      } else {
+        cActs.push({ key: 'peace', label: block === '停戦を申込中' ? '申込中' : '停戦…', title: block ?? `${oc.name}に停戦を申し込む（押したあと、もう一度確かめます）`, on: () => setPeaceAsk(other), disabled: !!block });
+      }
+    }
+    if (!war && !decl && !dead && truce === 0) {
       if (warAsk === other) {
         cActs.push({
           key: 'war-yes',

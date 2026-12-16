@@ -1207,6 +1207,10 @@ select {
   background: #1f3550;
   color: #9cc6f2;
 }
+.news-kind.k-peace {
+  background: #1d3b2c;
+  color: #9fdcb6;
+}
 .news-kind.k-statement {
   background: #3a3220;
   color: #e8cf94;
@@ -1565,6 +1569,14 @@ select {
 .breaking.k-alliance .breaking-label {
   background: #5b9be0;
   color: #08121e;
+}
+.breaking.k-peace {
+  border-color: #3f8a61;
+  border-left-color: #5cc489;
+}
+.breaking.k-peace .breaking-label {
+  background: #5cc489;
+  color: #08180f;
 }
 .breaking-flags {
   display: flex;
@@ -2234,6 +2246,13 @@ input:focus {
   background: none;
   border-color: #6b3530;
   color: #f0a59c;
+}
+/* 停戦 */
+.ph-btn.peace,
+.btn.peace {
+  background: none;
+  border-color: #2f6b4a;
+  color: #9fdcb6;
 }
 .ph-paged {
   flex: 1;
@@ -4798,6 +4817,14 @@ body {
 .da.k-ally {
   --da-c: #4f9be8;
   --da-c2: #12325a;
+}
+.da.k-peace {
+  --da-c: #4cbf7a;
+  --da-c2: #134a2b;
+}
+.da-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .da-box {
   position: absolute;

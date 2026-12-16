@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../../shared/constants';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, buildAdjacency, warGroups, declared, divisionsOf, exitDays, factoryTotals, majors, minors, neighborCountries, sameFaction, victoryPoints } from '../../lib/game';
+import { allianceFull, atWar, buildAdjacency, warGroups, declared, divisionsOf, exitDays, factoryTotals, majors, minors, neighborCountries, sameFaction, truceLeft, victoryPoints } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
 import { Chip, Section } from '../ui';
 import { FactionRow, WarRow } from '../WarList';
-import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, dipInbox } from '../DipExtras';
+import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, PeaceButton, PeaceRow, dipInbox, peaceHint } from '../DipExtras';
 
 type Props = {
   view: GameView;
@@ -24,6 +24,8 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
   // 開いている「戦争を提案」（相手国）と「貸し出し」（同盟国）
   const [pactFor, setPactFor] = useState<CountryId | null>(null);
   const [lendTo, setLendTo] = useState<CountryId | null>(null);
+  // 「停戦を申し込む」をもう一度確かめている相手
+  const [askPeace, setAskPeace] = useState<CountryId | null>(null);
   const inbox = dipInbox(view, me);
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const incoming = view.proposals.filter((p) => p.to === me);
@@ -48,6 +50,8 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
     const inn = view.declarations.find((d) => d.from === c && d.to === me);
     if (inn) return { text: `宣戦された（開戦まで${inn.daysLeft}日）`, cls: 'danger' };
     if (view.proposals.some((p) => p.from === me && p.to === c)) return { text: '同盟を提案中', cls: '' };
+    const truce = truceLeft(view, me, c);
+    if (truce > 0) return { text: `停戦中（あと${truce}日）`, cls: 'ok' };
     return { text: '中立', cls: '' };
   };
 
@@ -80,7 +84,12 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
         </button>
       </>
     ) : (
-      <button className="btn sm danger-outline" disabled={disabled} onClick={() => setConfirmWar(c)}>
+      <button
+        className="btn sm danger-outline"
+        disabled={disabled || truceLeft(view, me, c) > 0}
+        title={truceLeft(view, me, c) > 0 ? `停戦中です（あと${truceLeft(view, me, c)}日は宣戦できません）` : undefined}
+        onClick={() => setConfirmWar(c)}
+      >
         宣戦布告
       </button>
     );
@@ -100,8 +109,13 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
       )}
     </>
   );
+  // 戦争中の相手：停戦の申し込み
+  const peaceButtons = (c: CountryId) => (
+    <PeaceButton view={view} me={me} onCommand={onCommand} target={c} asking={askPeace === c} setAsking={(on) => setAskPeace(on ? c : null)} />
+  );
   const extraPanels = (c: CountryId) => (
     <>
+      {askPeace === c && atWar(view, me, c) && <div className="hint">{peaceHint(view, c)}</div>}
       {pactFor === c && <PactPicker view={view} me={me} onCommand={onCommand} target={c} onClose={() => setPactFor(null)} />}
       {lendTo === c && <LendForm key={c} view={view} me={me} onCommand={onCommand} ally={c} onClose={() => setLendTo(null)} />}
     </>
@@ -117,6 +131,9 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
           {inbox.pactsIn.map((p) => (
             <PactRow key={p.id} view={view} me={me} onCommand={onCommand} pact={p} />
           ))}
+          {inbox.peaceIn.map((o) => (
+            <PeaceRow key={o.id} view={view} me={me} onCommand={onCommand} offer={o} />
+          ))}
         </Section>
       )}
       {incoming.length > 0 && (
@@ -126,7 +143,7 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
               <Chip view={view} id={p.from} />
               <PlayerTag countryId={p.from} />
               <span className="muted small">{dayToJapanese(p.day)}</span>
-              <button className="btn sm primary" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: p.from, accept: true })}>
+              <button className="btn sm primary" disabled={!!allianceFull(view, p.from, me)} title={allianceFull(view, p.from, me) ?? undefined} onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: p.from, accept: true })}>
                 受ける
               </button>
               <button className="btn sm" onClick={() => onCommand({ type: 'respondAlliance', countryId: me, fromCountryId: p.from, accept: false })}>
@@ -219,13 +236,15 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                     {alliesCount > 1 && 'ほかの同盟国とも同盟でなくなります。'}
                   </div>
                 )}
-                {canAct && !ally && (
+                {canAct && !ally && war && <div className="row-buttons">{peaceButtons(c)}</div>}
+                {canAct && !ally && !war && (
                   <div className="row-buttons">
                     {warButton(c, war || ally || isDeclared)}
                     {view.alliances && (
                       <button
                         className="btn sm"
-                        disabled={war || ally || proposed || isDeclared}
+                        disabled={war || ally || proposed || isDeclared || !!allianceFull(view, me, c)}
+                        title={allianceFull(view, me, c) ?? undefined}
                         onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
                       >
                         同盟を提案
@@ -241,8 +260,8 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
         </div>
         <div className="hint">
           {view.alliances
-            ? `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。AIの同盟国は自動で参戦し、人が動かす同盟国には「参戦しますか？」と届きます。「戦争を提案」で賛成した国は、あなたの開戦と同時に参戦します。同盟は「同盟を解除」で通告すると、${BALANCE.ALLIANCE_EXIT_DAYS}日後に抜けます（それまでは互いの領土を通れます）。抜けたあとは元の同盟国とも戦えます。`
-            : '宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。このゲームは「同盟なし」なので、どの国も1国だけで戦います。'}
+            ? `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。AIの同盟国は自動で参戦し、人が動かす同盟国には「参戦しますか？」と届きます。「戦争を提案」で賛成した国は、あなたの開戦と同時に参戦します。戦争中の相手には「停戦」を申し込めます（${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は返し' : '今の前線のまま止まり'}${BALANCE.TRUCE_DAYS > 0 ? `、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません` : 'ます'}）。同盟は自国を含めて${BALANCE.ALLIANCE_MAX_MEMBERS}か国までです。同盟は「同盟を解除」で通告すると、${BALANCE.ALLIANCE_EXIT_DAYS}日後に抜けます（それまでは互いの領土を通れます）。抜けたあとは元の同盟国とも戦えます。`
+            : `宣戦布告は準備日数（基本20日・国家方針で短縮）のあとに開戦。このゲームは「同盟なし」なので、どの国も1国だけで戦います。戦争中の相手には「停戦」を申し込めます（${BALANCE.PEACE_RETURN_OCCUPIED ? '占領地は返し' : '今の前線のまま止まり'}${BALANCE.TRUCE_DAYS > 0 ? `、${BALANCE.TRUCE_DAYS}日間は互いに宣戦できません` : 'ます'}）。`}
         </div>
       </Section>
 
@@ -267,13 +286,15 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                   </span>
                   <span className={`tag ${rel.cls}`}>{rel.text}</span>
                 </div>
+                {!cc.capitulated && !myCapitulated && war && <div className="row-buttons">{peaceButtons(c)}</div>}
                 {!cc.capitulated && !myCapitulated && !war && !ally && (
                   <div className="row-buttons">
                     {warButton(c, isDeclared)}
                     {view.alliances && (
                       <button
                         className="btn sm"
-                        disabled={proposed || isDeclared}
+                        disabled={proposed || isDeclared || !!allianceFull(view, me, c)}
+                        title={allianceFull(view, me, c) ?? undefined}
                         onClick={() => onCommand({ type: 'proposeAlliance', countryId: me, targetCountryId: c })}
                       >
                         同盟を提案

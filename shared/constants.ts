@@ -99,10 +99,26 @@ export const BALANCE = {
   ALLIANCE_PROPOSAL_EXPIRE_DAYS: 30,
   /** 同盟の解除を通告してから、実際に抜けるまでの日数（その間は同盟国の領土を通れる） */
   ALLIANCE_EXIT_DAYS: 20,
+  /** 1つの同盟（陣営）に入れる国の数の上限（自国も含む） */
+  ALLIANCE_MAX_MEMBERS: 3,
   /** 同盟国の開戦に「参加しますか？」と聞いて待つ日数（答えがなければ参加しない） */
   JOIN_WAR_DAYS: 15,
   /** 戦争の提案に答えを待つ日数（賛成された約束は、使うか取り消すまで続く） */
   WAR_PACT_EXPIRE_DAYS: 30,
+  /** 停戦：人が動かす国が申し込みに答えるまでの日数 */
+  PEACE_OFFER_DAYS: 15,
+  /** 停戦：同じ相手にもう一度申し込めるまでの日数 */
+  PEACE_RETRY_DAYS: 30,
+  /** 停戦のあと、互いに宣戦できない日数（0 ならすぐまた宣戦できる） */
+  TRUCE_DAYS: 0,
+  /** 停戦：AIの国は、開戦からこの日数がたつまでは受けない */
+  PEACE_MIN_WAR_DAYS: 30,
+  /** 停戦：取ったり取られたりがない戦争がこの日数続くと、AIの国は受ける（自分のほうが強くても） */
+  PEACE_STALEMATE_DAYS: 180,
+  /** 停戦：AIの国から人が動かす国へ申し込むのは、開戦からこの日数がたって、負けているとき */
+  PEACE_AI_ASK_DAYS: 60,
+  /** 停戦：今の前線のまま止める（true にすると、占領地を元の国へ返す） */
+  PEACE_RETURN_OCCUPIED: false,
   /** 人間が選んだ小国の人的資源の上乗せ（弱さの倍率 1〜6 をかける）：はじめに一度・毎日 */
   MINOR_PLAYER_MANPOWER_START: 10000,
   MINOR_PLAYER_MANPOWER_DAILY: 25,

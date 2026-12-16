@@ -377,7 +377,7 @@ function specVars(region: Region, cols: string[], s: Spec): Record<string, strin
   const { a1, stripes } = pickColors(cols);
   const light = !!s.light;
   const metal = s.metal ?? METAL[region];
-  const base = light ? (s.paper ?? '#f1eadb') : BASE[region];
+  const base = light ? (s.paper ?? '#f1eadb') : region === 'am' ? '#10141b' : BASE[region];
   const v = paintVars({ light, tint: s.tint ?? a1, acc: s.acc ?? a1, stripes, metal, base });
   const pc = light ? sink(s.tint ?? metal, 0.1) : metal;
   Object.assign(v, patVars(s.pt, pc, light ? 0.12 : 0.2));

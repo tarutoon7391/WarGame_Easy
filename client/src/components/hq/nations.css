@@ -1105,7 +1105,6 @@
 }
 .hq.ft-stencil {
   --hq-head: 'Zen Kaku Gothic New', sans-serif;
-  --hq-brand-font: 'Dela Gothic One', sans-serif;
   --hq-sub: 'Stardos Stencil', sans-serif;
   --hq-num: 'Stardos Stencil', 'Zen Kaku Gothic New', sans-serif;
   --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
@@ -1113,7 +1112,6 @@
 }
 .hq.ft-heavy {
   --hq-head: 'Zen Kaku Gothic New', sans-serif;
-  --hq-brand-font: 'Dela Gothic One', sans-serif;
   --hq-sub: 'Bebas Neue', sans-serif;
   --hq-num: 'Bebas Neue', 'Zen Kaku Gothic New', sans-serif;
   --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
@@ -1138,7 +1136,6 @@
 }
 .hq.ft-western {
   --hq-head: 'Shippori Mincho', serif;
-  --hq-brand-font: 'Dela Gothic One', sans-serif;
   --hq-sub: 'Rye', serif;
   --hq-num: 'Rye', 'Shippori Mincho', serif;
   --hq-map-font: 'Shippori Mincho', serif;
@@ -1161,11 +1158,14 @@
   --sub-ls: 0.14em;
 }
 /* 太い一本の書体は太字にすると潰れるので、そのままの太さで */
-.ft-stencil .hq-brand b,
-.ft-heavy .hq-brand b,
-.ft-western .hq-brand b,
 .ft-brush .hq-brand b {
   font-weight: 400;
+}
+.ft-stencil .hq-brand b,
+.ft-heavy .hq-brand b,
+.ft-western .hq-brand b {
+  font-weight: 900;
+  letter-spacing: 0.02em;
 }
 /* アラビア文字は上下に大きいので、看板の文字と重ならないように */
 .ft-arabic .hq-brand i {
@@ -1174,4 +1174,10 @@
 }
 .ft-arabic .hq-brand {
   line-height: 1;
+}
+.ft-stencil .hq-brand b,
+.ft-heavy .hq-brand b {
+  background: linear-gradient(90deg, var(--m-metal), #ffffff 50%, var(--m-metal));
+  -webkit-background-clip: text;
+  background-clip: text;
 }

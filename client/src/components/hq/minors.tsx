@@ -14,6 +14,7 @@ import '@fontsource/bebas-neue/400.css';
 import '@fontsource/special-elite/400.css';
 import '@fontsource/amiri/700.css';
 import '@fontsource/rye/400.css';
+import '@fontsource/zen-kaku-gothic-new/900.css';
 
 type Region = 'eu' | 'me' | 'as' | 'af' | 'am';
 

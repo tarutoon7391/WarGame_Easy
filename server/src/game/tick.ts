@@ -14,7 +14,6 @@ import { keepGarrisons, planFronts, runOffensives } from './fronts';
 import { advanceGoals, clearStaleHalts, updateAfloat } from './orders';
 import { activeContenders, addNews, victoryPointsOf } from './helpers';
 import { processMovement } from './movement';
-import { updateRegions } from './regions';
 import { updateSupply } from './supply';
 
 /**
@@ -46,7 +45,6 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   processEconomy(state, inCombat); // 生産・建設・人的資源・回復
   processFocus(state, (c, f) => applyFocusEffects(state, c, f));
   checkCapitulations(state, ctx);
-  updateRegions(state); // 地域の恵み：占領と併合のあとで、地域の支配を数え直す
   checkVictory(state);
   // 勝利点の移り変わりを記録（30日ごとと、終わった日）
   if (state.gameOver || state.day % BALANCE.HISTORY_INTERVAL_DAYS === 0) {

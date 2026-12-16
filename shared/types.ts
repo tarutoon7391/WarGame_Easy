@@ -1,6 +1,5 @@
 // サーバーとクライアントで共有する型。
 // ゲーム状態の「正しい値」はサーバーだけが持ち、クライアントは buildView() で作った見え方を受け取る。
-import type { RegionTiers } from './regions';
 
 /** 国のID。主要国（プレイ可能）は MAJOR_IDS、それ以外は小国（server/data/countries.json） */
 export type CountryId = string;
@@ -193,11 +192,6 @@ export type Country = {
   policy: Policy;
   policySource: PolicySource;
   policyDay: number;
-  /**
-   * 地域の恵み（ヨーロッパ以外の地域を押さえた段階。1 = 半分、2 = 制覇）。shared/regions.ts。
-   * 工場と勝利点は数えるときに足し、割合（人的資源・攻撃など）は modifiers に入れてある
-   */
-  regions?: RegionTiers;
   /** 自動生産（人間の国）。factories＝工場を自動で建てる、divisions＝師団を自動で作る。キューが少ないときだけ足す */
   autoBuild?: { factories: boolean; divisions: boolean };
 };
@@ -244,8 +238,6 @@ export type NewsKind =
   | 'statement'
   | 'focus'
   | 'capture'
-  /** 地域の恵み（ヨーロッパ以外の地域を押さえた・失った） */
-  | 'region'
   | 'info'
   | 'game'
   /** IF世界線：AIの国が史実と違う道を選んだ */

@@ -24,7 +24,6 @@ import { JoinRequestRow, LendForm, LoanRow, PactPicker, PactRow, dipInbox } from
 import { Icon } from '../Icon';
 import { Bar, Chip, UnitCount } from '../ui';
 import { FitList, Paged } from './Paged';
-import { PhoneRegionList, regionSummary } from '../RegionList';
 
 const FOCUS_DAYS = 35;
 
@@ -122,8 +121,6 @@ const ITEM_NAME: Record<BuildItem, string> = { infantry: '歩兵', tank: '戦車
 
 export function PhoneProduction({ view, me, onCommand }: Base) {
   const c = view.countries[me];
-  const [regions, setRegions] = useState(false);
-  const summary = regionSummary(view, me);
   const build = (item: BuildItem) => onCommand({ type: 'build', countryId: me, item });
   const auto = c.autoBuild ?? { factories: false, divisions: false };
   const autoBtn = (key: 'factories' | 'divisions', label: string) => (
@@ -150,22 +147,6 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
       </button>
     </>
   );
-  if (regions) {
-    return (
-      <>
-        <div className="ph-head">
-          <span className="ph-head-title">地域の恵み</span>
-          <span className="ph-region-note">4割で半分・75%で制覇</span>
-          <button className="ph-btn wide" onClick={() => setRegions(false)}>
-            生産へ戻る
-          </button>
-        </div>
-        <div className="ph-grow3">
-          <PhoneRegionList view={view} me={me} />
-        </div>
-      </>
-    );
-  }
   return (
     <>
       <div className="ph-head">
@@ -215,13 +196,6 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
           render={row}
           empty="建設していません。"
         />
-      </div>
-      <div className="ph-head line">
-        <span className="ph-head-title">地域</span>
-        <span className="ph-region-note">{summary ?? 'ヨーロッパ以外の地域を押さえると恵みがもらえる'}</span>
-        <button className="ph-btn wide" onClick={() => setRegions(true)}>
-          見る
-        </button>
       </div>
     </>
   );

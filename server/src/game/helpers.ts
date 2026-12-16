@@ -1,7 +1,6 @@
 // 状態を読むための小さな関数群（関係・乱数・ニュース・ID）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS, rankedIds } from '../../../shared/constants';
 import type { Country, CountryId, Division, GameState, NewsKind } from '../../../shared/types';
-import { regionBonusTotal } from '../../../shared/regions';
 import { loadGameData } from '../data';
 
 // ---- 乱数（状態に保存して再現できるようにする） ----
@@ -37,7 +36,6 @@ export function addNews(state: GameState, kind: NewsKind, text: string, countrie
 /** 年表に残す出来事か：世界線・終戦・同盟の成立と破棄・主要国の降伏・主要国どうしの開戦・小国の併合 */
 function isHistoric(state: GameState, kind: NewsKind, text: string, countries: CountryId[]): boolean {
   if (kind === 'worldline' || kind === 'game' || kind === 'capitulation') return true;
-  if (kind === 'region') return text.includes('を制覇した') || text.includes('アジアの盟主」となった');
   if (kind === 'alliance') return text.includes('同盟を結んだ') || text.includes('から離脱した') || text.includes('離脱を通告');
   if (kind === 'war') {
     if (text.includes('包囲された')) return true;
@@ -131,8 +129,7 @@ export function countryName(state: GameState, c: CountryId): string {
 export function victoryPointsOf(state: GameState, c: CountryId): number {
   let sum = 0;
   for (const s of Object.values(state.states)) if (s.owner === c) sum += s.victoryPoints;
-  // 地域の恵み（制覇した地域の勝利点）
-  return sum + regionBonusTotal(state.countries[c]?.regions).vp;
+  return sum;
 }
 
 /** 自国の州にある工場（貸し借りを入れない） */
@@ -144,8 +141,7 @@ export function ownFactoryTotals(state: GameState, c: CountryId): { civ: number;
     civ += s.civFactories;
     mil += s.milFactories;
   }
-  const r = regionBonusTotal(state.countries[c]?.regions); // 地域の恵み（地域の資源の工場）
-  return { civ: civ + r.civ, mil: mil + r.mil };
+  return { civ, mil };
 }
 
 /** 貸し出している工場の合計（約束の数。持っている数より多ければ、持っている分しか貸せていない） */

@@ -1,0 +1,642 @@
+/* 主要国ごとの操作画面の見た目。hq.css の変数を国ごとに差し替え、枠・ボタンの形・書体・地図の色合いも変える */
+
+/* ---------- 共通のつなぎ ---------- */
+.nat .hq-brand b {
+  font-family: var(--hq-brand-font, var(--hq-head));
+}
+.nat .map-wrap svg g.territories,
+.nat .map-wrap svg .neutral-layer {
+  filter: var(--hq-map-filter, saturate(0.85) brightness(0.95));
+}
+.nat .sea {
+  fill: var(--hq-sea, #0e1822);
+}
+.nat .hq-act,
+.nat .hq-ctl,
+.nat .btn {
+  border-radius: var(--hq-btn-r, 1px);
+}
+.nat .hq-front,
+.nat .hq-overlay-panel,
+.nat .hq-pop {
+  border-radius: var(--hq-card-r, 2px);
+}
+
+/* =========================================================
+   ドイツ：鋼鉄。フェルトグラウの板にリベット、角を落としたボタン、黒白赤の線、ひげ文字の副題
+   ========================================================= */
+.hq.nat-GER {
+  --bg: #1b1e1c;
+  --panel: #252925;
+  --panel2: #2e332f;
+  --panel3: #3a403b;
+  --line: #4a514b;
+  --text: #eceae2;
+  --muted: #a3a99f;
+  --accent: #e9e6da;
+  --accent-dim: #5d635c;
+  --hq-glass: rgba(37, 41, 37, 0.94);
+  --hq-brass: linear-gradient(90deg, #a4a7a0, #ffffff 45%, #93978f);
+  --hq-gold-btn: linear-gradient(#f2f1ea, #b4b5ad);
+  --hq-on-line: #ffffff;
+  --hq-on-text: #111311;
+  --hq-frame-bg: radial-gradient(circle at 5px 5px, #8d938b 1.3px, transparent 1.9px), radial-gradient(circle at calc(100% - 5px) 5px, #8d938b 1.3px, transparent 1.9px),
+    radial-gradient(circle at 5px calc(100% - 5px), #8d938b 1.3px, transparent 1.9px), radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), #8d938b 1.3px, transparent 1.9px),
+    linear-gradient(160deg, rgba(55, 60, 56, 0.97), rgba(31, 34, 32, 0.97));
+  --hq-topbar: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 5px), linear-gradient(#2e322f, #1c1f1d);
+  --hq-topbar-edge: 0 1px 0 #0d0f0d, 0 3px 0 #b3261e, 0 4px 0 #0d0f0d, 0 5px 0 #d9d7cf;
+  --hq-btn: linear-gradient(#3b403c, #262a27);
+  --hq-btn-line: #656c65;
+  --hq-edge: #6f756e;
+  --hq-edge-out: #101210;
+  --hq-hair: rgba(233, 230, 218, 0.22);
+  --hq-hair2: rgba(233, 230, 218, 0.1);
+  --hq-war-edge: #c22b22;
+  --hq-attack-bg: linear-gradient(160deg, rgba(160, 32, 26, 0.5), rgba(31, 34, 32, 0.97));
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-sub: 'UnifrakturMaguntia', serif;
+  --hq-map-filter: saturate(0.62) contrast(1.06) brightness(0.95);
+  --hq-sea: #141816;
+  --hq-btn-r: 0;
+}
+.nat-GER .hq-brand b {
+  letter-spacing: 0.04em;
+  font-size: 17px;
+}
+.nat-GER .hq-brand i {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: #c4c1b6;
+}
+.nat-GER .hq-act,
+.nat-GER .hq-ctl,
+.nat-GER .hq-front {
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.nat-GER .hq-front {
+  outline: none;
+  border-width: 1px 1px 1px 4px;
+  border-left-color: #0d0f0d;
+}
+.nat-GER .hq-front.war {
+  border-left-color: #c22b22;
+}
+.nat-GER .hq-fb-title,
+.nat-GER .hq-panel-title,
+.nat-GER .hq-pop-head {
+  letter-spacing: 0.12em;
+}
+.nat-GER .hq-frame::before {
+  inset: 6px;
+  border: 2px solid #555b55;
+  outline: 1px solid #0d0f0d;
+  outline-offset: 1px;
+}
+.nat-GER .hq-tab.on,
+.nat-GER .hq-ptab.on {
+  box-shadow: inset 3px 0 #c22b22;
+}
+
+/* =========================================================
+   ソ連：構成主義。黒と赤、斜めの帯、太いゴシック、平行四辺形のボタン
+   ========================================================= */
+.hq.nat-SOV {
+  --bg: #141110;
+  --panel: #1c1715;
+  --panel2: #261e1b;
+  --panel3: #33231f;
+  --line: #4b302a;
+  --text: #f3e8d0;
+  --muted: #b8a28b;
+  --accent: #ea3d2d;
+  --accent-dim: #7a1f17;
+  --hq-glass: rgba(28, 23, 21, 0.94);
+  --hq-brass: linear-gradient(90deg, #f3e8d0, #f3e8d0);
+  --hq-gold-btn: linear-gradient(#e8402f, #a3221a);
+  --hq-on-line: #ff8a70;
+  --hq-on-text: #fff4e0;
+  --hq-frame-bg: linear-gradient(160deg, rgba(42, 32, 29, 0.97), rgba(22, 18, 17, 0.97));
+  --hq-topbar: repeating-linear-gradient(-55deg, rgba(234, 61, 45, 0.16) 0 12px, transparent 12px 30px), linear-gradient(#221b19, #151211);
+  --hq-topbar-edge: 0 3px 0 #ea3d2d, 0 5px 0 #141110, 0 6px 0 #f3e8d0;
+  --hq-btn: linear-gradient(#2f2623, #1d1816);
+  --hq-btn-line: #643c33;
+  --hq-edge: #8f2b20;
+  --hq-edge-out: #0b0908;
+  --hq-hair: rgba(234, 61, 45, 0.35);
+  --hq-hair2: rgba(234, 61, 45, 0.15);
+  --hq-war-edge: #ea3d2d;
+  --hq-attack-bg: linear-gradient(115deg, rgba(234, 61, 45, 0.55) 0 22%, rgba(22, 18, 17, 0.97) 22%);
+  --hq-head: 'Dela Gothic One', 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --hq-sub: 'Oswald', sans-serif;
+  --hq-map-filter: saturate(0.72) contrast(1.1) sepia(0.12);
+  --hq-sea: #171210;
+  --hq-btn-r: 0;
+}
+.nat-SOV .hq-brand b {
+  font-weight: 400;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  filter: drop-shadow(2px 2px 0 #c0281d);
+}
+.nat-SOV .hq-brand i {
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+}
+.nat-SOV .hq-act,
+.nat-SOV .hq-ctl {
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  font-weight: 400;
+}
+.hq-pc.nat-SOV .hq-act {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.nat-SOV .hq-front {
+  outline: none;
+  border-width: 0 0 0 6px;
+  border-left-color: #5a2219;
+  background: var(--hq-frame-bg);
+}
+.nat-SOV .hq-front.war {
+  border-left-color: #ea3d2d;
+}
+.nat-SOV .hq-front-name,
+.nat-SOV .hq-tab,
+.nat-SOV .hq-ptab,
+.nat-SOV .hq-fb-title,
+.nat-SOV .hq-panel-title,
+.nat-SOV .hq-pop-head,
+.nat-SOV .hq-country {
+  font-weight: 400;
+}
+.nat-SOV .hq-frame::before {
+  border: none;
+  outline: none;
+  inset: 0;
+  background: linear-gradient(-135deg, #ea3d2d 0 30px, transparent 30px) top right / 120px 120px no-repeat,
+    linear-gradient(-45deg, rgba(234, 61, 45, 0.8) 0 18px, transparent 18px) bottom right / 80px 80px no-repeat;
+  opacity: 0.85;
+}
+.nat-SOV .hq-cmdbar {
+  outline: none;
+  border-width: 3px 0 0;
+  border-top-color: #ea3d2d;
+}
+
+/* =========================================================
+   イギリス：帝国。濃い緑の革に金の二重線、角の丸い札、古典的な横文字
+   ========================================================= */
+.hq.nat-ENG {
+  --bg: #0e1b16;
+  --panel: #12241e;
+  --panel2: #182f27;
+  --panel3: #1f3c32;
+  --line: #2f4f43;
+  --text: #f0e9d6;
+  --muted: #a8b4a2;
+  --accent: #dcb95e;
+  --accent-dim: #6b5a2a;
+  --hq-glass: rgba(18, 36, 30, 0.94);
+  --hq-frame-bg: radial-gradient(ellipse at 30% 0%, rgba(255, 255, 255, 0.05), transparent 60%), linear-gradient(160deg, rgba(27, 53, 44, 0.97), rgba(13, 28, 23, 0.97));
+  --hq-topbar: repeating-linear-gradient(90deg, rgba(220, 185, 94, 0.05) 0 1px, transparent 1px 7px), linear-gradient(#18302a, #0e1d18);
+  --hq-topbar-edge: 0 1px 0 #8a7236, 0 3px 0 #0e1b16, 0 4px 0 #8a7236;
+  --hq-btn: linear-gradient(#1f3c32, #142a22);
+  --hq-btn-line: #4a6d5d;
+  --hq-edge: #8a7236;
+  --hq-edge-out: #0a140f;
+  --hq-war-edge: #c9533c;
+  --hq-attack-bg: linear-gradient(160deg, rgba(150, 52, 38, 0.5), rgba(13, 28, 23, 0.97));
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-num: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-sub: 'Cinzel', serif;
+  --hq-map-filter: saturate(0.78) sepia(0.12) brightness(0.96);
+  --hq-sea: #0c1a15;
+  --hq-btn-r: 6px;
+  --hq-card-r: 10px;
+}
+.nat-ENG .hq-brand i {
+  letter-spacing: 0.16em;
+  color: #c8b98a;
+}
+.nat-ENG .hq-front,
+.nat-ENG .hq-cmdbar {
+  border: 3px double var(--hq-edge);
+  outline: none;
+}
+.nat-ENG .hq-cmdbar {
+  border-radius: 10px 10px 0 0;
+}
+.nat-ENG .hq-frame::before {
+  inset: 7px;
+  border: 3px double rgba(220, 185, 94, 0.5);
+  border-radius: 14px;
+  outline: none;
+}
+.nat-ENG .hq-frame::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: radial-gradient(circle at 0 0, rgba(220, 185, 94, 0.55) 0 5px, transparent 6px), radial-gradient(circle at 100% 0, rgba(220, 185, 94, 0.55) 0 5px, transparent 6px),
+    radial-gradient(circle at 0 100%, rgba(220, 185, 94, 0.55) 0 5px, transparent 6px), radial-gradient(circle at 100% 100%, rgba(220, 185, 94, 0.55) 0 5px, transparent 6px);
+}
+.nat-ENG .hq-front-n,
+.nat-ENG .hq-date {
+  font-weight: 700;
+}
+
+/* =========================================================
+   フランス：アール・デコ。ホライゾンブルーに細い金線、丸いボタン、三色の細帯
+   ========================================================= */
+.hq.nat-FRA {
+  --bg: #17222f;
+  --panel: #1e2c3c;
+  --panel2: #25374a;
+  --panel3: #2e4359;
+  --line: #3f5974;
+  --text: #f3f0e7;
+  --muted: #a9b8c8;
+  --accent: #e9d293;
+  --accent-dim: #7a6a3e;
+  --hq-glass: rgba(30, 44, 60, 0.94);
+  --hq-brass: linear-gradient(90deg, #c9b06a, #fff3c4 50%, #c9b06a);
+  --hq-gold-btn: linear-gradient(#f3e3ac, #c4a861);
+  --hq-frame-bg: linear-gradient(160deg, rgba(44, 65, 88, 0.97), rgba(24, 36, 50, 0.97));
+  --hq-topbar: linear-gradient(#2b3f55, #1a2838);
+  --hq-topbar-edge: 0 1px 0 #e9d293, 0 3px 0 #17222f, 0 4px 0 rgba(233, 210, 147, 0.45);
+  --hq-btn: linear-gradient(#30475f, #1f3043);
+  --hq-btn-line: #5a7898;
+  --hq-edge: #b59c5d;
+  --hq-edge-out: #101822;
+  --hq-hair: rgba(233, 210, 147, 0.35);
+  --hq-war-edge: #d4554a;
+  --hq-attack-bg: linear-gradient(160deg, rgba(160, 50, 58, 0.5), rgba(24, 36, 50, 0.97));
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-sub: 'Poiret One', sans-serif;
+  --hq-map-filter: saturate(0.8) brightness(1.02) hue-rotate(-6deg);
+  --hq-sea: #182536;
+  --hq-btn-r: 999px;
+  --hq-card-r: 16px 4px;
+}
+.nat-FRA .hq-top,
+.nat-FRA .hq-ptop {
+  position: relative;
+}
+.nat-FRA .hq-top::after,
+.nat-FRA .hq-ptop::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  bottom: -5px;
+  width: 96px;
+  height: 3px;
+  background: linear-gradient(90deg, #2a4a9a 0 33%, #f3f0e7 33% 66%, #c8303a 66%);
+}
+.nat-FRA .hq-brand i {
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  color: #d9cfa9;
+  font-weight: 400;
+}
+.nat-FRA .hq-brand b {
+  letter-spacing: 0.3em;
+}
+.hq-pc.nat-FRA .hq-act,
+.hq-pc.nat-FRA .hq-ctl {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.nat-FRA .hq-front {
+  outline: none;
+  border-top: 2px solid var(--accent);
+}
+.nat-FRA .hq-cmdbar {
+  outline: none;
+  border-width: 2px 0 0;
+  border-top-color: var(--accent);
+  background: repeating-linear-gradient(90deg, rgba(233, 210, 147, 0.05) 0 1px, transparent 1px 24px), var(--hq-frame-bg);
+}
+.nat-FRA .hq-frame::before {
+  inset: 10px;
+  border: 1px solid rgba(233, 210, 147, 0.4);
+  outline: 1px solid rgba(233, 210, 147, 0.2);
+  outline-offset: 4px;
+}
+/* 四隅の段々飾り */
+.nat-FRA .hq-frame::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  --c: rgba(233, 210, 147, 0.75);
+  background: linear-gradient(var(--c), var(--c)) top left / 28px 2px no-repeat, linear-gradient(var(--c), var(--c)) top left / 2px 28px no-repeat,
+    linear-gradient(var(--c), var(--c)) top 6px left 6px / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) top 6px left 6px / 2px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 28px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 2px 28px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom 6px right 6px / 14px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom 6px right 6px / 2px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 28px 2px no-repeat, linear-gradient(var(--c), var(--c)) top right / 2px 28px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 28px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom left / 2px 28px no-repeat;
+}
+
+/* =========================================================
+   イタリア：トラバーチン。明るい石の色に緑と赤、ローマ字の刻み文字
+   ========================================================= */
+.hq.nat-ITA {
+  --bg: #e6dcc6;
+  --panel: #eee6d3;
+  --panel2: #e3d8bf;
+  --panel3: #d6c8a9;
+  --line: #c2b190;
+  --text: #2a2418;
+  --muted: #6c624d;
+  --accent: #8e1d1d;
+  --accent-dim: #b39b6a;
+  --hq-glass: rgba(241, 234, 216, 0.95);
+  --hq-shadow: 0 6px 18px rgba(40, 30, 10, 0.25);
+  --hq-brass: linear-gradient(90deg, #1f4a2e, #3a7a4d 50%, #1f4a2e);
+  --hq-gold-btn: linear-gradient(#2f6b41, #1f4a2e);
+  --hq-on-line: #173a23;
+  --hq-on-text: #f8f1de;
+  --hq-frame-bg: repeating-linear-gradient(115deg, rgba(150, 128, 86, 0.06) 0 2px, transparent 2px 11px), linear-gradient(160deg, rgba(246, 240, 226, 0.97), rgba(230, 220, 198, 0.97));
+  --hq-topbar: repeating-linear-gradient(115deg, rgba(150, 128, 86, 0.06) 0 2px, transparent 2px 11px), linear-gradient(#f3ecdb, #ddd0b3);
+  --hq-topbar-edge: 0 2px 0 #1f4a2e, 0 3px 0 #e6dcc6, 0 5px 0 #8e1d1d;
+  --hq-btn: linear-gradient(#f8f2e4, #e2d6bb);
+  --hq-btn-line: #b5a27a;
+  --hq-edge: #a88f5c;
+  --hq-edge-out: rgba(120, 100, 60, 0.25);
+  --hq-hair: rgba(120, 100, 60, 0.35);
+  --hq-hair2: rgba(120, 100, 60, 0.15);
+  --hq-war-edge: #8e1d1d;
+  --hq-attack-bg: linear-gradient(160deg, rgba(142, 29, 29, 0.2), rgba(240, 232, 214, 0.97));
+  --hq-vignette: inset 0 0 90px rgba(40, 28, 10, 0.55);
+  --hq-head: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --hq-num: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-sub: 'Cinzel', serif;
+  --hq-map-filter: sepia(0.28) saturate(0.78) brightness(1.02);
+  --hq-sea: #1e3038;
+  --hq-btn-r: 2px;
+}
+.nat-ITA .hq-brand i {
+  letter-spacing: 0.3em;
+  color: #6c624d;
+}
+.nat-ITA .hq-front-n,
+.nat-ITA .hq-date,
+.nat-ITA .hq-stat b {
+  font-weight: 700;
+}
+.nat-ITA .hq-front {
+  outline: none;
+  border-width: 1px 1px 3px;
+  border-bottom-color: #1f4a2e;
+}
+.nat-ITA .hq-front.war {
+  border-bottom-color: #8e1d1d;
+}
+.nat-ITA .hq-front-st.atk {
+  color: #8e1d1d;
+}
+.nat-ITA .hq-frame::before {
+  inset: 6px;
+  border: 2px solid rgba(230, 220, 198, 0.75);
+  outline: 1px solid rgba(31, 74, 46, 0.7);
+  outline-offset: 2px;
+}
+.nat-ITA .map-zoom .btn,
+.nat-ITA .hq-newsline {
+  color: var(--text);
+}
+
+/* =========================================================
+   日本：和紙と朱。墨の線、筆文字の看板、朱の角印のボタン
+   ========================================================= */
+.hq.nat-JAP {
+  --bg: #ebe4d2;
+  --panel: #f3eddf;
+  --panel2: #e8e0cc;
+  --panel3: #dcd2b9;
+  --line: #c9bea2;
+  --text: #1f1b16;
+  --muted: #6d655a;
+  --accent: #b8321f;
+  --accent-dim: #c9a58a;
+  --hq-glass: rgba(246, 241, 229, 0.95);
+  --hq-shadow: 0 6px 18px rgba(30, 20, 10, 0.25);
+  --hq-brass: linear-gradient(#1f1b16, #1f1b16);
+  --hq-gold-btn: linear-gradient(#c8402b, #9e2a1a);
+  --hq-on-line: #7a1c10;
+  --hq-on-text: #fff7ea;
+  --hq-frame-bg: repeating-linear-gradient(37deg, rgba(120, 100, 70, 0.05) 0 1px, transparent 1px 7px), repeating-linear-gradient(-61deg, rgba(120, 100, 70, 0.04) 0 1px, transparent 1px 11px),
+    linear-gradient(160deg, rgba(248, 244, 233, 0.97), rgba(236, 229, 212, 0.97));
+  --hq-topbar: repeating-linear-gradient(37deg, rgba(120, 100, 70, 0.05) 0 1px, transparent 1px 7px), linear-gradient(#f7f2e6, #e5dcc6);
+  --hq-topbar-edge: 0 1px 0 #1f1b16, 0 4px 0 #ebe4d2, 0 5px 0 #b8321f;
+  --hq-btn: linear-gradient(#fbf7ee, #e9e1cd);
+  --hq-btn-line: #b2a586;
+  --hq-edge: #3a332a;
+  --hq-edge-out: rgba(60, 50, 40, 0.15);
+  --hq-hair: rgba(31, 27, 22, 0.35);
+  --hq-hair2: rgba(31, 27, 22, 0.12);
+  --hq-war-edge: #b8321f;
+  --hq-attack-bg: linear-gradient(160deg, rgba(184, 50, 31, 0.18), rgba(246, 241, 229, 0.97));
+  --hq-vignette: inset 0 0 90px rgba(20, 16, 10, 0.5);
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-brand-font: 'Yuji Syuku', 'Shippori Mincho', serif;
+  --hq-num: 'Shippori Mincho', serif;
+  --hq-sub: 'Shippori Mincho', serif;
+  --hq-map-filter: sepia(0.3) saturate(0.72) brightness(1.02);
+  --hq-sea: #1a2832;
+  --hq-btn-r: 0;
+}
+.nat-JAP .hq-brand b {
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+}
+.nat-JAP .hq-brand.ph b {
+  font-size: 18px;
+}
+.nat-JAP .hq-brand i {
+  font-size: 9px;
+  letter-spacing: 0.4em;
+}
+.nat-JAP .hq-fb-title,
+.nat-JAP .hq-panel-title,
+.nat-JAP .hq-pop-head {
+  font-family: 'Yuji Syuku', serif;
+  font-weight: 400;
+  font-size: 14px;
+}
+.nat-JAP .hq-front-n,
+.nat-JAP .hq-date,
+.nat-JAP .hq-stat b {
+  font-weight: 700;
+}
+.nat-JAP .hq-front {
+  outline: none;
+  border-width: 1px 1px 1px 4px;
+  border-color: #cfc4a8;
+  border-left-color: #1f1b16;
+}
+.nat-JAP .hq-front.war {
+  border-left-color: #b8321f;
+}
+.nat-JAP .hq-act.primary,
+.nat-JAP .hq-act.on,
+.nat-JAP .hq-ctl.on {
+  box-shadow: inset 0 0 0 2px #9e2a1a, inset 0 0 0 3px rgba(255, 247, 234, 0.6);
+}
+.nat-JAP .hq-frame::before {
+  inset: 6px;
+  border: 1px solid rgba(31, 27, 22, 0.8);
+  outline: 4px solid rgba(235, 228, 210, 0.5);
+  outline-offset: 0;
+}
+
+/* =========================================================
+   アメリカ：オリーブドラブ。型抜き文字、帆布の目、作戦机の方眼
+   ========================================================= */
+.hq.nat-USA {
+  --bg: #1f2117;
+  --panel: #292c1e;
+  --panel2: #323625;
+  --panel3: #3e4330;
+  --line: #545a40;
+  --text: #f0e8d0;
+  --muted: #b3ac90;
+  --accent: #e9daa9;
+  --accent-dim: #6f6844;
+  --hq-glass: rgba(41, 44, 30, 0.94);
+  --hq-brass: linear-gradient(90deg, #e9daa9, #fff6d6 50%, #e9daa9);
+  --hq-gold-btn: linear-gradient(#e8d8a5, #bead77);
+  --hq-on-line: #f6ecc6;
+  --hq-on-text: #1d1f15;
+  --hq-frame-bg: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, rgba(60, 65, 44, 0.97), rgba(33, 36, 24, 0.97));
+  --hq-topbar: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px), linear-gradient(#393d2a, #25281a);
+  --hq-topbar-edge: 0 2px 0 #e9daa9, 0 4px 0 #1f2117, 0 6px 0 #b22234;
+  --hq-btn: linear-gradient(#434830, #2c3020);
+  --hq-btn-line: #6c7350;
+  --hq-edge: #8c8560;
+  --hq-edge-out: #15170f;
+  --hq-hair: rgba(233, 218, 169, 0.28);
+  --hq-war-edge: #c84a3a;
+  --hq-attack-bg: linear-gradient(160deg, rgba(178, 34, 52, 0.45), rgba(33, 36, 24, 0.97));
+  --hq-head: 'Stardos Stencil', 'Zen Kaku Gothic New', sans-serif;
+  --hq-num: 'Stardos Stencil', 'Oswald', sans-serif;
+  --hq-sub: 'Stardos Stencil', sans-serif;
+  --hq-brand-font: 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-filter: saturate(0.68) sepia(0.15) brightness(0.96);
+  --hq-sea: #1a1f1b;
+  --hq-btn-r: 3px;
+  --hq-card-r: 6px;
+}
+.nat-USA .hq-brand i {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #cfc49c;
+}
+.nat-USA .hq-front-n {
+  font-size: 30px;
+}
+.nat-USA .hq-act,
+.nat-USA .hq-ctl {
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.18), inset 0 0 0 4px rgba(233, 218, 169, 0.16);
+}
+.nat-USA .hq-front {
+  outline: 1px dashed rgba(233, 218, 169, 0.3);
+  outline-offset: -5px;
+}
+.nat-USA .hq-frame::before {
+  inset: 6px;
+  border: 2px solid rgba(233, 218, 169, 0.3);
+  outline: none;
+  background: repeating-linear-gradient(0deg, rgba(233, 218, 169, 0.05) 0 1px, transparent 1px 64px), repeating-linear-gradient(90deg, rgba(233, 218, 169, 0.05) 0 1px, transparent 1px 64px);
+}
+
+/* =========================================================
+   中国：朱漆と金。格子の地紋、金の二重枠、朱のボタン
+   ========================================================= */
+.hq.nat-CHI {
+  --bg: #1a1110;
+  --panel: #221614;
+  --panel2: #2c1b18;
+  --panel3: #3a221d;
+  --line: #5a3328;
+  --text: #f4e7cd;
+  --muted: #bca78b;
+  --accent: #e3b34d;
+  --accent-dim: #7a5a22;
+  --hq-glass: rgba(34, 22, 20, 0.94);
+  --hq-brass: linear-gradient(90deg, #b8862e, #f8dc87 45%, #b8862e);
+  --hq-gold-btn: linear-gradient(#c8402e, #8a1f16);
+  --hq-on-line: #e3b34d;
+  --hq-on-text: #ffe9b8;
+  --hq-frame-bg: linear-gradient(160deg, rgba(62, 29, 24, 0.97), rgba(30, 17, 15, 0.97));
+  --hq-topbar: repeating-linear-gradient(0deg, transparent 0 9px, rgba(227, 179, 77, 0.13) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgba(227, 179, 77, 0.13) 9px 10px),
+    linear-gradient(#3c1a16, #231110);
+  --hq-topbar-edge: 0 2px 0 #e3b34d, 0 4px 0 #1a1110, 0 6px 0 #a3271c;
+  --hq-btn: linear-gradient(#3a221d, #261512);
+  --hq-btn-line: #7a4a30;
+  --hq-edge: #b8862e;
+  --hq-edge-out: #6b1a12;
+  --hq-hair: rgba(227, 179, 77, 0.35);
+  --hq-war-edge: #e0482f;
+  --hq-attack-bg: linear-gradient(160deg, rgba(200, 64, 46, 0.5), rgba(30, 17, 15, 0.97));
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-map-filter: sepia(0.18) saturate(0.82) brightness(0.96);
+  --hq-sea: #191718;
+  --hq-btn-r: 3px;
+}
+.nat-CHI .hq-brand b {
+  letter-spacing: 0.32em;
+}
+.nat-CHI .hq-brand i {
+  letter-spacing: 0.14em;
+  color: #c9a96a;
+}
+.nat-CHI .hq-front {
+  outline: 1px solid #6b1a12;
+  outline-offset: 2px;
+  border: 1px solid var(--hq-edge);
+  box-shadow: inset 0 0 0 3px #1e1110, inset 0 0 0 4px rgba(227, 179, 77, 0.35);
+}
+.nat-CHI .hq-cmdbar {
+  outline-color: #6b1a12;
+}
+.nat-CHI .hq-frame::before {
+  inset: 5px;
+  border: 4px solid #7e1c13;
+  outline: 1px solid rgba(227, 179, 77, 0.6);
+  outline-offset: -8px;
+}
+/* 四隅の金の角飾り */
+.nat-CHI .hq-frame::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  --c: rgba(227, 179, 77, 0.8);
+  background: linear-gradient(var(--c), var(--c)) top 6px left 0 / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) top 0 left 6px / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) top 6px right 0 / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) top 0 right 6px / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom 6px left 0 / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom 0 left 6px / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom 6px right 0 / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom 0 right 6px / 2px 22px no-repeat;
+}
+
+/* ---------- 明るい地の国（イタリア・日本）：地図の上のボタンと危ないボタンを読める色に ---------- */
+.game .hq.nat-ITA .map-zoom .btn,
+.game .hq.nat-JAP .map-zoom .btn,
+.nat-ITA .map-zoom .btn.map-mode,
+.nat-JAP .map-zoom .btn.map-mode {
+  background: var(--hq-glass);
+  color: var(--text);
+  border-color: var(--line);
+}
+.nat-ITA .hq-act.danger:not(:disabled),
+.nat-JAP .hq-act.danger:not(:disabled) {
+  background: linear-gradient(#fbefe9, #efd8cf);
+  border-color: #a4523f;
+  color: #8a2a1c;
+}
+.nat-ITA .hq-act.danger.alert:not(:disabled),
+.nat-JAP .hq-act.danger.alert:not(:disabled) {
+  background: linear-gradient(#b8321f, #8a2a1c);
+  color: #fff;
+}

@@ -15,6 +15,8 @@ import { PlayersBadge } from '../PlayersBadge';
 import { Brand, CmdBar, CountryName, FrontBar, type HqProps, MenuButton, NewsLine, type Pop, PopPanel, Stats } from './parts';
 import './fonts';
 import './hq.css';
+import './nations.css';
+import { natClass } from './nations';
 
 type TabId = 'state' | 'military' | 'production' | 'focus' | 'diplomacy';
 
@@ -73,9 +75,9 @@ export function HqPC(p: HqProps) {
   const newsOpen = pop?.kind === 'news';
 
   return (
-    <div className={`hq hq-pc ${tab ? 'panel-open' : ''}`}>
+    <div className={`hq hq-pc ${natClass(me)} ${tab ? 'panel-open' : ''}`}>
       <div className="hq-top">
-        <Brand />
+        <Brand me={me} />
         <CountryName view={view} me={me} />
         <Clock p={p} />
         <Stats view={view} me={me} />

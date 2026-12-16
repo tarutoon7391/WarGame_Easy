@@ -11,6 +11,8 @@ import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from '../p
 import { Brand, CmdBar, CountryName, FrontBar, type HqProps, MenuButton, type Pop, PopPanel, Stats } from './parts';
 import './fonts';
 import './hq.css';
+import './nations.css';
+import { natClass } from './nations';
 
 type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip' | 'chat';
 const TABS: { id: PhoneTab; label: string; icon: IconName }[] = [
@@ -47,9 +49,9 @@ export function HqPhone(p: HqProps) {
   };
 
   return (
-    <div className={`hq hq-ph ${tab ? 'drawer-open' : ''} ${pop ? 'pop-open' : ''}`}>
+    <div className={`hq hq-ph ${natClass(me)} ${tab ? 'drawer-open' : ''} ${pop ? 'pop-open' : ''}`}>
       <div className="hq-ptop">
-        <Brand phone />
+        <Brand phone me={me} />
         <CountryName view={view} me={me} />
         <span className="hq-date">{dayToJapanese(view.day).replace(/^(\d+)年/, '$1/').replace('月', '/').replace('日', '')}</span>
         {view.paused && !view.gameOver && <span className="hq-paused">停止中</span>}

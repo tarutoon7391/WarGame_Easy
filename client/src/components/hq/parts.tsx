@@ -13,6 +13,7 @@ import { NewsFeed } from '../NewsFeed';
 import { FrontRow } from '../panels/MilitaryPanel';
 import { PlayerTag } from '../PlayerTag';
 import type { MapMove, MoveConfirm, OrderHint, RoutePreview } from '../MapView';
+import { Emblem, NATIONS } from './nations';
 
 export type HqProps = {
   view: GameView;
@@ -69,11 +70,15 @@ export type Pop =
 
 // ---------- 看板・数字・時計 ----------
 
-export function Brand({ phone }: { phone?: boolean }) {
+export function Brand({ phone, me }: { phone?: boolean; me: CountryId }) {
+  const nat = NATIONS[me];
   return (
     <span className={`hq-brand ${phone ? 'ph' : ''}`}>
-      <b>参謀本部</b>
-      <i>GENERAL STAFF</i>
+      {nat && <Emblem id={me} />}
+      <span className="hq-brand-txt">
+        <b>{nat ? (phone ? nat.short : nat.name) : '参謀本部'}</b>
+        <i>{nat ? nat.sub : 'GENERAL STAFF'}</i>
+      </span>
     </span>
   );
 }

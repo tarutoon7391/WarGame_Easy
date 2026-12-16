@@ -93,7 +93,11 @@ export type MotifName =
   | 'shieldStar'
   | 'kris'
   | 'temple'
-  | 'tree';
+  | 'tree'
+  | 'star7'
+  | 'lionsun'
+  | 'gul'
+  | 'tunduk';
 
 /** 図柄を描く。c が主の色、d が二番目の色 */
 export function motif(name: MotifName, c: string, d: string): ReactNode {
@@ -481,6 +485,41 @@ export function motif(name: MotifName, c: string, d: string): ReactNode {
           <rect x="6.6" y="14.6" width="10.8" height="5.4" fill={c} />
           <path d="M10.6 20v-3.2a1.4 1.4 0 0 1 2.8 0V20z" fill={d} />
           <path d="M3.6 21h16.8" stroke={c} strokeWidth="1.2" />
+        </>
+      );
+    case 'star7':
+      return <polygon points={starPts(12, 12.4, 9, 7, 0.45)} fill={c} />;
+    case 'lionsun':
+      return (
+        <>
+          {Array.from({ length: 12 }, (_, i) => (
+            <path key={i} d="M16.6 7.4V2.6" stroke={d} strokeWidth="0.9" transform={`rotate(${i * 30} 16.6 7.4)`} />
+          ))}
+          <circle cx="16.6" cy="7.4" r="3" fill={d} />
+          <g transform="translate(1.4 3.4) scale(0.86)">
+            <path d={LION} fill={c} />
+          </g>
+          <path d="M3 21.6h18" stroke={c} strokeWidth="1.1" />
+        </>
+      );
+    case 'gul':
+      return (
+        <>
+          <polygon points="8,3 16,3 21,8 21,16 16,21 8,21 3,16 3,8" fill={c} />
+          <polygon points="9,6 15,6 18,9 18,15 15,18 9,18 6,15 6,9" fill="none" stroke={d} strokeWidth="1.1" />
+          <path d="M12 6v12M6 12h12" stroke={d} strokeWidth="1.1" />
+          <rect x="10.4" y="10.4" width="3.2" height="3.2" transform="rotate(45 12 12)" fill={d} />
+        </>
+      );
+    case 'tunduk':
+      return (
+        <>
+          {Array.from({ length: 20 }, (_, i) => (
+            <path key={i} d="M12 1.6v4" stroke={c} strokeWidth="1.1" transform={`rotate(${i * 18} 12 12)`} />
+          ))}
+          <circle cx="12" cy="12" r="6" fill={c} />
+          <circle cx="12" cy="12" r="4.4" fill="none" stroke={d} strokeWidth="0.8" />
+          <path d="M8.2 10.6q3.8-1.6 7.6 0M8.2 13.4q3.8 1.6 7.6 0M10.6 8.2q-1.6 3.8 0 7.6M13.4 8.2q1.6 3.8 0 7.6" stroke={d} strokeWidth="0.8" fill="none" />
         </>
       );
     case 'tree':

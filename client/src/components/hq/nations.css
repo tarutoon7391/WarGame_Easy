@@ -1167,3 +1167,11 @@
 .ft-brush .hq-brand b {
   font-weight: 400;
 }
+/* アラビア文字は上下に大きいので、看板の文字と重ならないように */
+.ft-arabic .hq-brand i {
+  line-height: 1.5;
+  margin-top: 1px;
+}
+.ft-arabic .hq-brand {
+  line-height: 1;
+}

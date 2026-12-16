@@ -360,6 +360,7 @@ const PATS: Record<Exclude<Pat, 'none'>, [number, number, (c: string) => string]
   sunrays: [30, 30, (c) => Array.from({ length: 8 }, (_, i) => `<path d='M15 15l0-11' stroke='${c}' transform='rotate(${i * 45} 15 15)'/>`).join('') + `<circle cx='15' cy='15' r='2.4' fill='${c}'/>`],
   tiles: [24, 24, (c) => `<rect x='.5' y='.5' width='23' height='23' fill='none' stroke='${c}'/><path d='M12 4l8 8-8 8-8-8z' fill='none' stroke='${c}'/><circle cx='12' cy='12' r='2.4' fill='${c}'/>`],
   leaf: [22, 22, (c) => `<path d='M5 17C5 9 10 5 17 5c0 7-4 12-12 12zM5 17 13 9' fill='none' stroke='${c}'/>`],
+  horn: [28, 16, (c) => `<path d='M2 14c0-6 4-9 7-9 2.4 0 3.6 1.6 3.6 3.2S11.4 11 10 11 8 10 8 9M26 14c0-6-4-9-7-9-2.4 0-3.6 1.6-3.6 3.2S16.6 11 18 11s2-1 2-2' fill='none' stroke='${c}' stroke-width='1.2' stroke-linecap='round'/>`],
   aztec: [24, 24, (c) => `<path d='M2 22V14h4v-4h4V6h4v4h4v4h4v8' fill='none' stroke='${c}' stroke-width='1.4'/>`],
 };
 

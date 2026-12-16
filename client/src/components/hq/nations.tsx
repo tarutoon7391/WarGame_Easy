@@ -3,7 +3,6 @@
 import type { CSSProperties } from 'react';
 import type { CountryId } from '../../../../shared/types';
 import { minorLook, MinorEmblem } from './minors';
-import type { ReactNode, SVGProps } from 'react';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/stardos-stencil/700.css';
 import '@fontsource/dela-gothic-one/400.css';
@@ -62,8 +61,12 @@ export function Emblem({ id }: { id: CountryId }) {
           <path d="M12 1.8l2.9 6.9 7.4.6-5.6 4.9 1.7 7.3L12 17.6l-6.4 3.9 1.7-7.3-5.6-4.9 7.4-.6z" fill="#d8322a" stroke="#f3d27a" strokeWidth="0.9" />
         </svg>
       );
-    case 'ENG':
-      return <EngEmblem {...common} />;
+    case 'ENG': // 王冠（チューダー王冠）
+      return (
+        <svg {...common}>
+          <Crown />
+        </svg>
+      );
     case 'FRA': // 三色の円章（外が赤）
       return (
         <svg {...common}>
@@ -112,7 +115,7 @@ export function Emblem({ id }: { id: CountryId }) {
 
 const GOLD_E = '#dcb95e';
 
-/** 王冠（チューダー王冠）。ほかの紋章からも使う */
+/** 王冠（チューダー王冠） */
 function Crown() {
   return (
     <>
@@ -126,59 +129,4 @@ function Crown() {
       <circle cx="16" cy="18.1" r="0.8" fill="#1f6a3a" />
     </>
   );
-}
-
-const SHIELD_E = 'M4 3h16v8c0 5-3.6 8.4-8 10-4.4-1.6-8-5-8-10z';
-
-const ENG_ALTS: Record<string, ReactNode> = {
-  // A 王冠
-  A: <Crown />,
-  // B ユニオン・フラッグの盾
-  B: (
-    <>
-      <clipPath id="eng-sh">
-        <path d={SHIELD_E} />
-      </clipPath>
-      <g clipPath="url(#eng-sh)">
-        <rect x="3" y="2" width="18" height="20" fill="#1f3c7a" />
-        <path d="M3 2l18 20M21 2L3 22" stroke="#f1ede0" strokeWidth="3.6" />
-        <path d="M3 2l18 20M21 2L3 22" stroke="#b8282e" strokeWidth="1.2" />
-        <path d="M12 2v20M3 11.5h18" stroke="#f1ede0" strokeWidth="4.4" />
-        <path d="M12 2v20M3 11.5h18" stroke="#b8282e" strokeWidth="2.4" />
-      </g>
-      <path d={SHIELD_E} fill="none" stroke={GOLD_E} strokeWidth="1.1" />
-    </>
-  ),
-  // C 王冠と交差した剣
-  C: (
-    <>
-      <path d="M5.4 21.4L19.6 8.6M18.6 21.4L4.4 8.6" stroke="#e8e4d8" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M6.2 17.6l2.4 2.6M17.8 17.6l-2.4 2.6" stroke={GOLD_E} strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="5" cy="22" r="1" fill={GOLD_E} />
-      <circle cx="19" cy="22" r="1" fill={GOLD_E} />
-      <g transform="translate(5.6 -0.4) scale(0.53)">
-        <Crown />
-      </g>
-    </>
-  ),
-  // D チューダー・ローズ
-  D: (
-    <>
-      {[0, 72, 144, 216, 288].map((a) => (
-        <path key={`s${a}`} d="M12 0.8l1.6 3.4h-3.2z" fill="#2f6a3a" transform={`rotate(${a + 36} 12 12)`} />
-      ))}
-      {[0, 72, 144, 216, 288].map((a) => (
-        <circle key={`r${a}`} cx="12" cy="6.6" r="4.4" fill="#b8282e" transform={`rotate(${a} 12 12)`} />
-      ))}
-      {[0, 72, 144, 216, 288].map((a) => (
-        <circle key={`w${a}`} cx="12" cy="9" r="2.7" fill="#f4f0e4" transform={`rotate(${a + 36} 12 12)`} />
-      ))}
-      <circle cx="12" cy="12" r="2" fill={GOLD_E} />
-    </>
-  ),
-};
-
-function EngEmblem(props: SVGProps<SVGSVGElement>) {
-  const pick = (typeof window !== 'undefined' && (window as unknown as { __eng?: string }).__eng) || 'A';
-  return <svg {...props}>{ENG_ALTS[pick]}</svg>;
 }

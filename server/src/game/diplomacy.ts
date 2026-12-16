@@ -4,6 +4,7 @@ import type { CountryId, GameState } from '../../../shared/types';
 import type { TickContext } from './events';
 import { neighbors } from './graph';
 import { spawnDivision } from './state';
+import { truceLeft } from './peace';
 import {
   activeCountries,
   addNews,
@@ -73,6 +74,8 @@ export function advanceDeclarations(state: GameState, ctx: TickContext): void {
 function addWar(state: GameState, ctx: TickContext, a: CountryId, b: CountryId): boolean {
   if (a === b || atWar(state, a, b)) return false;
   if (state.countries[a].capitulated || state.countries[b].capitulated) return false;
+  // 停戦中の相手とは、同盟国の戦争でも戦争にならない
+  if (truceLeft(state, a, b) > 0) return false;
   // 主要国に攻められた小国は総動員する（まだなら）
   const mobilize = [a, b].filter((x) => state.countries[x].resilient && state.countries[x === a ? b : a].major);
   state.wars.push({ a, b, since: state.day });
@@ -227,6 +230,8 @@ export function canPactWar(state: GameState, from: CountryId, to: CountryId, tar
   if (sameFaction(state, to, target)) return '誘う相手はその国の同盟国です';
   if (atWar(state, to, target)) return '誘う相手はもうその国と戦争中です';
   if (atWar(state, from, to)) return '戦争中の国は誘えません';
+  if (truceLeft(state, from, target) > 0) return 'その国とは停戦中です';
+  if (truceLeft(state, to, target) > 0) return '誘う相手はその国と停戦中です';
   return null;
 }
 
@@ -408,6 +413,7 @@ export function canAlly(state: GameState, a: CountryId, b: CountryId): string | 
   if (exitOf(state, a) || exitOf(state, b)) return '同盟の解除を通告中です';
   const sideA = [a, ...alliesOf(state, a)];
   const sideB = [b, ...alliesOf(state, b)];
+  if (sideA.length + sideB.length > BALANCE.ALLIANCE_MAX_MEMBERS) return `同盟は${BALANCE.ALLIANCE_MAX_MEMBERS}か国までです`;
   for (const x of sideA) for (const y of sideB) if (atWar(state, x, y)) return '戦争中の陣営とは同盟できません';
   if (state.declarations.some((d) => sideA.includes(d.from) && sideB.includes(d.to)) ||
       state.declarations.some((d) => sideB.includes(d.from) && sideA.includes(d.to))) {
@@ -446,6 +452,13 @@ export function formAlliance(state: GameState, ctx: TickContext, a: CountryId, b
   }
 
   addNews(state, 'alliance', `${ca.name}と${cb.name}が同盟を結んだ（${faction.name}）。`, [a, b]);
+  // 上限に届いて組めなくなった同盟の提案は取り消す
+  state.proposals = state.proposals.filter((p) => {
+    if (!faction.members.includes(p.from) && !faction.members.includes(p.to)) return true;
+    if (canAlly(state, p.from, p.to) !== `同盟は${BALANCE.ALLIANCE_MAX_MEMBERS}か国までです`) return true;
+    addNews(state, 'alliance', `${countryName(state, p.from)}から${countryName(state, p.to)}への同盟提案は、同盟が${BALANCE.ALLIANCE_MAX_MEMBERS}か国に届いたので取り消された。`, [p.from, p.to]);
+    return false;
+  });
 
   // 陣営の誰かが戦っている相手とは、全員が戦争状態になる
   for (const m of faction.members) {
@@ -568,6 +581,8 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   state.allianceExits = (state.allianceExits ?? []).filter((e) => e.country !== loser);
   state.joinRequests = (state.joinRequests ?? []).filter((r) => r.country !== loser && r.ally !== loser && r.enemy !== loser);
   state.warPacts = (state.warPacts ?? []).filter((p) => p.from !== loser && p.to !== loser && p.target !== loser);
+  state.peaceOffers = (state.peaceOffers ?? []).filter((o) => o.from !== loser && o.to !== loser);
+  state.truces = (state.truces ?? []).filter((t) => t.a !== loser && t.b !== loser);
   if (c.faction) {
     const f = state.factions.find((x) => x.id === c.faction);
     if (f) {

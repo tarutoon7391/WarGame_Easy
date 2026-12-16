@@ -3,6 +3,7 @@ import { LLM_SETTINGS } from '../../../shared/constants';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
 import { isCountryId, sameFaction } from '../game/helpers';
+import { truceLeft } from '../game/peace';
 
 function num(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
@@ -35,7 +36,7 @@ export function sanitizePolicy(state: GameState, self: CountryId, raw: unknown, 
   const countryList = (v: unknown): CountryId[] =>
     Array.isArray(v) ? [...new Set(v.filter((x): x is CountryId => isCountryId(state, x) && others.includes(x)))] : [];
 
-  const warTargets = countryList(r.warTargets).filter((t) => !sameFaction(state, self, t));
+  const warTargets = countryList(r.warTargets).filter((t) => !sameFaction(state, self, t) && truceLeft(state, self, t) === 0);
   // 同盟は主要国どうしだけ
   const allianceProposals = countryList(r.allianceProposals).filter((t) => state.countries[t].major && !sameFaction(state, self, t));
   const pending = state.proposals.filter((p) => p.to === self).map((p) => p.from);

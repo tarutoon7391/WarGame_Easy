@@ -57,6 +57,41 @@ export function neighborCountries(v: GameView, adjacency: Adjacency, me: Country
   return out;
 }
 
+/** 停戦中なら、互いに宣戦できない残りの日数（していなければ 0） */
+export function truceLeft(v: GameView, a: CountryId, b: CountryId): number {
+  const t = (v.truces ?? []).find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  return t ? Math.max(0, t.until - v.day) : 0;
+}
+
+/** from が to へ、もう一度停戦を申し込めるまでの日数（0 なら申し込める） */
+export function peaceWait(v: GameView, from: CountryId, to: CountryId): number {
+  const last = v.peaceAsks?.[`${from}>${to}`];
+  return last === undefined ? 0 : Math.max(0, last + BALANCE.PEACE_RETRY_DAYS - v.day);
+}
+
+/** 停戦を申し込めるか（申し込めないなら理由）。サーバーの canProposePeace と同じ */
+export function peaceBlock(v: GameView, from: CountryId, to: CountryId): string | null {
+  if (!atWar(v, from, to)) return 'その国とは戦争していません';
+  if ((v.peaceOffers ?? []).some((o) => o.from === from && o.to === to)) return '停戦を申込中';
+  const wait = peaceWait(v, from, to);
+  if (wait > 0) return `あと${wait}日は申し込めません`;
+  return null;
+}
+
+/** 同盟の国数（自国を含む。同盟していなければ1） */
+export function allianceSize(v: GameView, c: CountryId): number {
+  const f = v.countries[c]?.faction;
+  if (!f) return 1;
+  return Object.values(v.countries).filter((x) => x.faction === f).length;
+}
+
+/** 2国が同盟を組むと上限を超えるなら、その理由 */
+export function allianceFull(v: GameView, a: CountryId, b: CountryId): string | null {
+  if (sameFaction(v, a, b)) return null;
+  if (allianceSize(v, a) + allianceSize(v, b) <= BALANCE.ALLIANCE_MAX_MEMBERS) return null;
+  return `同盟は${BALANCE.ALLIANCE_MAX_MEMBERS}か国までです`;
+}
+
 /** 宣戦通告が出ている（どちら向きでも） */
 export function declared(v: GameView, a: CountryId, b: CountryId): boolean {
   return v.declarations.some((d) => (d.from === a && d.to === b) || (d.from === b && d.to === a));

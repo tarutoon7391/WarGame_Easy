@@ -7,6 +7,7 @@ import { processCombat } from './combat';
 import { processCommands } from './commands';
 import { advanceAllianceExits, advanceDeclarations, advanceJoinRequests, advanceWarPacts, checkCapitulations, expireProposals, relocateStranded } from './diplomacy';
 import { settleLoans } from './loans';
+import { advancePeace } from './peace';
 import { processEconomy, processFocus } from './economy';
 import type { TickContext } from './events';
 import { applyFocusEffects } from './focus';
@@ -31,6 +32,7 @@ export function runDay(state: GameState, ctx: TickContext, queue: Command[]): vo
   advanceDeclarations(state, ctx);
   advanceJoinRequests(state); // 参戦の確認：答えがないまま期限が来たら参加しない
   advanceWarPacts(state);
+  advancePeace(state); // 停戦：答えのない申し込みを流す・期間の終わった停戦を消す
   expireProposals(state);
   keepGarrisons(state);
   planFronts(state);

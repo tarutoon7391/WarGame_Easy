@@ -109,6 +109,7 @@ const KIND_MARK: Partial<Record<NewsKind, string>> = {
   war: '戦争',
   capitulation: '降伏',
   alliance: '外交',
+  peace: '停戦',
   game: '終戦',
 };
 

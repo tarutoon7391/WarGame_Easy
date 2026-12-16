@@ -38,6 +38,7 @@ export function addNews(state: GameState, kind: NewsKind, text: string, countrie
 function isHistoric(state: GameState, kind: NewsKind, text: string, countries: CountryId[]): boolean {
   if (kind === 'worldline' || kind === 'game' || kind === 'capitulation') return true;
   if (kind === 'alliance') return text.includes('同盟を結んだ') || text.includes('から離脱した') || text.includes('離脱を通告');
+  if (kind === 'peace') return text.includes('停戦した') && countries.some((c) => state.countries[c]?.major);
   if (kind === 'war') {
     if (text.includes('包囲された')) return true;
     return (text.includes('開戦した') || text.includes('宣戦布告した')) && countries.length >= 2;

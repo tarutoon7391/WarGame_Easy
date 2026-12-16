@@ -5,6 +5,7 @@ import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
 import { borderStates, sharesOwnBorder } from '../game/fronts';
 import { alliesOf, divisionsOf, enemiesOf, sameFaction, victoryPointsOf } from '../game/helpers';
+import { truceLeft } from '../game/peace';
 import { personalityOf } from './routes';
 
 /** 陣営全体の戦力（師団数を戦車1.6倍・strengthで重みづけ） */
@@ -73,6 +74,7 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
     if (plan.requiresFocus && !me.focusDone.includes(plan.requiresFocus)) continue;
     const t = state.countries[plan.target];
     if (!t || t.capitulated || sameFaction(state, self, plan.target)) continue;
+    if (truceLeft(state, self, plan.target) > 0) continue; // 停戦中の相手は攻めない
     if (plan.whenTargetAtWarWith && !enemiesOf(state, plan.target).includes(plan.whenTargetAtWarWith)) continue;
     if (plan.whenTargetGrown) {
       const start = state.history[0]?.vp[plan.target];
@@ -96,7 +98,7 @@ export function mockPolicy(state: GameState, self: CountryId, memory: MockMemory
 
   // サドンデス：1940年からは総力戦。同じ陣営でない主要国と人の小国に、勝ち目が少しでもあれば順に宣戦する
   if (state.suddenDeath && state.day >= isoToDay(BALANCE.SUDDEN_DEATH_TOTAL_WAR) && !busy) {
-    const rivals = rankedIds(state).filter((m) => m !== self && !state.countries[m].capitulated && !sameFaction(state, self, m) && !enemies.includes(m))
+    const rivals = rankedIds(state).filter((m) => m !== self && !state.countries[m].capitulated && !sameFaction(state, self, m) && !enemies.includes(m) && truceLeft(state, self, m) === 0)
       .map((m) => ({ m, ratio: myPower / Math.max(1, factionPower(state, m)), border: borderStates(state, self, m).length > 0 }))
       .filter((r) => r.border && r.ratio >= 0.5)
       .sort((a, b) => b.ratio - a.ratio || (a.m < b.m ? -1 : 1));

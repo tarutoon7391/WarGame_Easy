@@ -68,7 +68,10 @@ export type Command =
   | { type: 'cancelWarPact'; countryId: CountryId; pactId: string }
   /** 同盟国へ工場・人的資源を貸す。同盟でなくなる（解除・降伏）か、recallLoan で返ってくる */
   | { type: 'lend'; countryId: CountryId; toCountryId: CountryId; civ: number; mil: number; manpower: number }
-  | { type: 'recallLoan'; countryId: CountryId; loanId: string };
+  | { type: 'recallLoan'; countryId: CountryId; loanId: string }
+  /** 停戦を申し込む（戦争中の相手へ）。AIの国はその場で答える。人が動かす国には「受けますか？」と届く */
+  | { type: 'proposePeace'; countryId: CountryId; targetCountryId: CountryId }
+  | { type: 'respondPeace'; countryId: CountryId; offerId: string; accept: boolean };
 
 export type Division = {
   id: string;
@@ -221,6 +224,11 @@ export type WarPact = { id: string; from: CountryId; to: CountryId; target: Coun
  */
 export type Loan = { id: string; from: CountryId; to: CountryId; civ: number; mil: number; manpower: number; day: number };
 
+/** 停戦の申し込み（人が動かす国への。答えを待つ）。daysLeft 日で流れる */
+export type PeaceOffer = { id: string; from: CountryId; to: CountryId; day: number; daysLeft: number };
+/** 停戦。until の日まで a と b は互いに宣戦できない（同盟国の戦争にも、この相手とは加わらない） */
+export type Truce = { a: CountryId; b: CountryId; since: number; until: number };
+
 export type Battle = {
   stateId: string;
   attackers: CountryId[];
@@ -242,6 +250,7 @@ export type NewsKind =
   | 'focus'
   | 'capture'
   | 'info'
+  | 'peace'
   | 'game'
   /** IF世界線：AIの国が史実と違う道を選んだ */
   | 'worldline';
@@ -288,6 +297,12 @@ export type GameState = {
   warPacts: WarPact[];
   /** 同盟国への貸し出し */
   loans: Loan[];
+  /** 停戦の申し込み（人が動かす国の答え待ち） */
+  peaceOffers: PeaceOffer[];
+  /** 停戦（期間中は互いに宣戦できない） */
+  truces: Truce[];
+  /** 停戦を最後に申し込んだ日（"申し込んだ国>相手" → 日）。断られたあと、しばらく申し込み直せない */
+  peaceAsks: Record<string, number>;
   /** 人間が選んで始めた国（途中で抜けてAIになっても残る）。小国でもランキングに出す */
   playerCountries: CountryId[];
   factions: Faction[];

@@ -12,6 +12,7 @@ const KIND_LABEL: Record<NewsKind, string> = {
   focus: '方針',
   capture: '占領',
   info: '情報',
+  peace: '停戦',
   game: '終戦',
   worldline: '世界線',
 };

@@ -5,6 +5,7 @@ import type { CountryId, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
 import { availableFocuses } from '../game/focus';
 import { borderStates } from '../game/fronts';
+import { truceLeft } from '../game/peace';
 import { alliesOf, divisionsOf, enemiesOf, factoryTotals, victoryPointsOf } from '../game/helpers';
 
 export type CountrySummary = ReturnType<typeof summarize>;
@@ -42,6 +43,8 @@ export function summarize(state: GameState, self: CountryId) {
       allies: alliesOf(state, id),
       sharesBorderWithUs: border.length > 0,
       atWarWithUs: enemiesOf(state, self).includes(id),
+      /** 停戦中なら、宣戦できない残りの日数（0 なら停戦していない） */
+      truceDaysLeft: truceLeft(state, self, id),
     };
   });
 

@@ -15,6 +15,11 @@ function isBig(view: GameView, me: CountryId, n: NewsItem): boolean {
     if (n.text.includes('開戦した') || n.text.includes('宣戦布告した')) return mine || (major(n.countries[0]) && major(n.countries[1]));
     return false;
   }
+  if (n.kind === 'peace') {
+    if (n.text.includes('停戦した')) return mine || (major(n.countries[0]) && major(n.countries[1]));
+    // 自分の申し込みが断られた・流れた
+    return n.countries[0] === me && (n.text.includes('断った') || n.text.includes('答えなかった'));
+  }
   if (n.kind === 'declaration') return n.countries[1] === me; // 自国が宣戦を通告された
   if (n.kind === 'alliance') return n.text.includes('同盟を結んだ') || n.text.includes('から離脱した') || (n.text.includes('離脱を通告') && n.countries.includes(me));
   return false;
@@ -58,7 +63,7 @@ export function Breaking({ view, me }: { view: GameView; me: CountryId }) {
   }, [current]);
 
   if (!current) return null;
-  const label = current.kind === 'worldline' ? '世界線' : current.kind === 'game' ? '終戦' : current.kind === 'info' ? '警告' : '速報';
+  const label = current.kind === 'worldline' ? '世界線' : current.kind === 'game' ? '終戦' : current.kind === 'info' ? '警告' : current.kind === 'peace' ? '停戦' : '速報';
   return (
     <div className={`breaking k-${current.kind}`} key={current.id} onClick={() => setQueue((q) => q.slice(1))}>
       <span className="breaking-label">{label}</span>

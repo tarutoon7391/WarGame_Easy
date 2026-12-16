@@ -1,5 +1,6 @@
 // クライアント側で状態を読むための小さな関数群（計算の正しさはサーバーが持つ）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
+import { regionBonusTotal } from '../../../shared/regions';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
 
 export function atWar(v: GameView, a: CountryId, b: CountryId): boolean {
@@ -147,7 +148,8 @@ export function ownFactoryTotals(v: GameView, c: CountryId) {
     civ += s.civFactories;
     mil += s.milFactories;
   }
-  return { civ, mil };
+  const r = regionBonusTotal(v.countries[c]?.regions); // 地域の恵み（地域の資源の工場）
+  return { civ: civ + r.civ, mil: mil + r.mil };
 }
 
 /** 貸し出している工場の合計 */
@@ -183,7 +185,8 @@ export function factoryTotals(v: GameView, c: CountryId) {
 export function victoryPoints(v: GameView, c: CountryId): number {
   let sum = 0;
   for (const s of Object.values(v.states)) if (s.owner === c) sum += s.victoryPoints;
-  return sum;
+  // 地域の恵み（制覇した地域の勝利点）。サーバーの victoryPointsOf と同じ数え方
+  return sum + regionBonusTotal(v.countries[c]?.regions).vp;
 }
 
 export function dailyManpower(v: GameView, c: CountryId): number {

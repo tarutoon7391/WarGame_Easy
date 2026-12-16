@@ -1,5 +1,6 @@
 // 生産・建設・人的資源・師団の回復
 import { BALANCE, DIVISION_STATS } from '../../../shared/constants';
+import { regionBonusTotal } from '../../../shared/regions';
 import type { CountryId, GameState } from '../../../shared/types';
 import { activeCountries, factoryTotals, isFriendly, maxOrg } from './helpers';
 import { spawnDivision } from './state';
@@ -40,6 +41,15 @@ function countryTotals(state: GameState): Map<CountryId, { civ: number; mil: num
     t.civ += s.civFactories;
     t.mil += s.milFactories;
     t.manpower += s.manpower * manpowerFactor(state, s.core, s.owner);
+  }
+  // 地域の恵み：地域の資源の工場を足す
+  for (const c of Object.values(state.countries)) {
+    if (!c.regions) continue;
+    const r = regionBonusTotal(c.regions);
+    let t = out.get(c.id);
+    if (!t) out.set(c.id, (t = { civ: 0, mil: 0, manpower: 0 }));
+    t.civ += r.civ;
+    t.mil += r.mil;
   }
   // 同盟国への貸し出し：工場は借りた国の分として数える
   const involved = new Set<CountryId>();

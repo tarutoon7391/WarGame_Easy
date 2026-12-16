@@ -1215,6 +1215,11 @@ select {
   background: #43301a;
   color: #f2bd7a;
 }
+/* 地域の恵み */
+.news-kind.k-region {
+  background: #1f3d2c;
+  color: #9fdcae;
+}
 .news-item.k-capitulation .news-text,
 .news-item.k-game .news-text {
   font-weight: 700;
@@ -4951,4 +4956,109 @@ body {
     min-height: 38px;
     font-size: 14px;
   }
+}
+
+/* ---------- 地域の恵み（RegionList.tsx） ---------- */
+.region-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.region-now {
+  font-size: 12px;
+  color: #9fdcae;
+}
+.region-row {
+  display: grid;
+  grid-template-columns: 7.5em 1fr 3em 2.6em;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  font-size: 12px;
+}
+.region-row .region-bonus {
+  grid-column: 1 / -1;
+  padding-left: 2px;
+}
+.region-row.asia {
+  grid-template-columns: 7.5em 1fr;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.region-row.asia .region-bonus {
+  grid-column: 2;
+}
+.region-row.t2 .region-name,
+.region-row.asia.t2 .region-name {
+  color: #9fdcae;
+  font-weight: 700;
+}
+.region-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.region-bar {
+  position: relative;
+  display: block;
+  min-width: 40px;
+}
+.region-bar .bar {
+  display: block;
+  background: var(--panel3);
+}
+.region-bar i {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--muted);
+  opacity: 0.7;
+}
+.region-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.region-tier {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.region-tier.t1 {
+  color: #e2cd85;
+}
+.region-tier.t2 {
+  color: #9fdcae;
+  font-weight: 700;
+}
+/* スマホ */
+.ph-head .ph-region-note {
+  flex: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ph-region {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 7em 1fr 2.8em 2.6em;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  font-size: 12px;
+}
+.ph-region-bonus {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ph-region.t2 .region-name {
+  color: #9fdcae;
+  font-weight: 700;
 }

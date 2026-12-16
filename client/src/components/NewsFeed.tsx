@@ -11,6 +11,7 @@ const KIND_LABEL: Record<NewsKind, string> = {
   statement: '声明',
   focus: '方針',
   capture: '占領',
+  region: '地域',
   info: '情報',
   game: '終戦',
   worldline: '世界線',

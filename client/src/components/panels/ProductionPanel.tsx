@@ -2,6 +2,7 @@ import { DIVISION_STATS, FACTORY_COST } from '../../../../shared/constants';
 import type { BuildItem, Command, CountryId, GameView } from '../../../../shared/types';
 import { dailyManpower, factoryTotals, formatManpower } from '../../lib/game';
 import { Icon } from '../Icon';
+import { RegionList } from '../RegionList';
 import { Bar, Section } from '../ui';
 
 type Props = {
@@ -115,6 +116,10 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
           onCancel={(id) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id })}
         />
         <div className="hint">州を選ばずに追加すると、空き枠の多い自国の州に建てます。自動ONにすると、民需と軍需の割合を見ながら空き枠に建てます。</div>
+      </Section>
+
+      <Section title="地域の恵み（ヨーロッパ以外）">
+        <RegionList view={view} me={me} />
       </Section>
     </div>
   );

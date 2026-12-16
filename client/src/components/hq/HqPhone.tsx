@@ -12,7 +12,7 @@ import { Brand, CmdBar, CountryName, FrontBar, type HqProps, MenuButton, type Po
 import './fonts';
 import './hq.css';
 import './nations.css';
-import { natClass } from './nations';
+import { natClass, natStyle } from './nations';
 
 type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip' | 'chat';
 const TABS: { id: PhoneTab; label: string; icon: IconName }[] = [
@@ -49,7 +49,7 @@ export function HqPhone(p: HqProps) {
   };
 
   return (
-    <div className={`hq hq-ph ${natClass(me)} ${tab ? 'drawer-open' : ''} ${pop ? 'pop-open' : ''}`}>
+    <div className={`hq hq-ph ${natClass(me)} ${tab ? 'drawer-open' : ''} ${pop ? 'pop-open' : ''}`} style={natStyle(me)}>
       <div className="hq-ptop">
         <Brand phone me={me} />
         <CountryName view={view} me={me} />

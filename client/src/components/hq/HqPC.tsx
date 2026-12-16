@@ -16,7 +16,7 @@ import { Brand, CmdBar, CountryName, FrontBar, type HqProps, MenuButton, NewsLin
 import './fonts';
 import './hq.css';
 import './nations.css';
-import { natClass } from './nations';
+import { natClass, natStyle } from './nations';
 
 type TabId = 'state' | 'military' | 'production' | 'focus' | 'diplomacy';
 
@@ -75,7 +75,7 @@ export function HqPC(p: HqProps) {
   const newsOpen = pop?.kind === 'news';
 
   return (
-    <div className={`hq hq-pc ${natClass(me)} ${tab ? 'panel-open' : ''}`}>
+    <div className={`hq hq-pc ${natClass(me)} ${tab ? 'panel-open' : ''}`} style={natStyle(me)}>
       <div className="hq-top">
         <Brand me={me} />
         <CountryName view={view} me={me} />

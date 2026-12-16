@@ -620,23 +620,226 @@
     linear-gradient(var(--c), var(--c)) bottom 6px right 0 / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom 0 right 6px / 2px 22px no-repeat;
 }
 
-/* ---------- 明るい地の国（イタリア・日本）：地図の上のボタンと危ないボタンを読める色に ---------- */
+/* ---------- 明るい地の国（イタリア・日本・南北アメリカの小国）：地図の上のボタンと危ないボタンを読める色に ---------- */
 .game .hq.nat-ITA .map-zoom .btn,
 .game .hq.nat-JAP .map-zoom .btn,
+.game .hq.nat-light .map-zoom .btn,
 .nat-ITA .map-zoom .btn.map-mode,
-.nat-JAP .map-zoom .btn.map-mode {
+.nat-JAP .map-zoom .btn.map-mode,
+.nat-light .map-zoom .btn.map-mode {
   background: var(--hq-glass);
   color: var(--text);
   border-color: var(--line);
 }
 .nat-ITA .hq-act.danger:not(:disabled),
-.nat-JAP .hq-act.danger:not(:disabled) {
+.nat-JAP .hq-act.danger:not(:disabled),
+.nat-light .hq-act.danger:not(:disabled) {
   background: linear-gradient(#fbefe9, #efd8cf);
   border-color: #a4523f;
   color: #8a2a1c;
 }
 .nat-ITA .hq-act.danger.alert:not(:disabled),
-.nat-JAP .hq-act.danger.alert:not(:disabled) {
+.nat-JAP .hq-act.danger.alert:not(:disabled),
+.nat-light .hq-act.danger.alert:not(:disabled) {
   background: linear-gradient(#b8321f, #8a2a1c);
   color: #fff;
+}
+
+/* =========================================================
+   小国：地域ごとの型。色（--bg・--m1 など）は minors.tsx が国旗の色から作って外枠に直接入れる
+   ========================================================= */
+.nat-min .hq-top,
+.nat-min .hq-ptop {
+  position: relative;
+}
+.nat-min .hq-frame::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ---------- 欧州：紋章の盾、二重線の枠、ローマ字の副題。地図枠の下に国旗の三色 ---------- */
+.hq.nat-r-eu {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-num: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-sub: 'Cinzel', serif;
+  --hq-map-filter: saturate(0.74) sepia(0.08) brightness(0.96);
+  --hq-btn-r: 2px;
+  --hq-card-r: 3px;
+}
+.nat-r-eu .hq-front,
+.nat-r-eu .hq-cmdbar {
+  border: 3px double var(--hq-edge);
+  outline: none;
+}
+.nat-r-eu .hq-frame::before {
+  inset: 6px;
+  border: 3px double var(--hq-edge);
+  outline: none;
+}
+.nat-r-eu .hq-frame::after {
+  left: 50%;
+  bottom: 4px;
+  width: 180px;
+  height: 4px;
+  margin-left: -90px;
+  background: var(--m-stripe);
+  box-shadow: 0 0 0 1px var(--hq-edge-out);
+}
+.nat-r-eu .hq-front-n,
+.nat-r-eu .hq-date {
+  font-weight: 700;
+}
+
+/* ---------- 中東・中央アジア：八つの角の星の模様、上が丸いアーチ形のボタンと札、金の線 ---------- */
+.hq.nat-r-me {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-num: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-sub: 'Poiret One', sans-serif;
+  --hq-map-filter: sepia(0.24) saturate(0.8) brightness(0.97);
+  --hq-btn-r: 10px 10px 2px 2px;
+  --hq-card-r: 16px 16px 3px 3px;
+  --m-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 4l2.9 4 5-.9-.9 5 4 2.9-4 2.9.9 5-5-.9L14 26l-2.9-4-5 .9.9-5-4-2.9 4-2.9-.9-5 5 .9z' fill='none' stroke='%23ddb45a' stroke-opacity='.16' stroke-width='1'/%3E%3C/svg%3E");
+}
+.nat-r-me .hq-top,
+.nat-r-me .hq-ptop {
+  background: var(--m-star) 0 50% / 28px 28px, var(--hq-topbar);
+}
+.nat-r-me .hq-cmdbar {
+  background-image: var(--m-star);
+  background-size: 28px 28px;
+}
+.nat-r-me .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair);
+  outline-offset: 3px;
+  border-radius: 26px 26px 4px 4px;
+}
+.nat-r-me .hq-frame::after {
+  top: 3px;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  background: var(--m-metal);
+  clip-path: polygon(50% 0, 62% 20%, 85% 15%, 80% 38%, 100% 50%, 80% 62%, 85% 85%, 62% 80%, 50% 100%, 38% 80%, 15% 85%, 20% 62%, 0 50%, 20% 38%, 15% 15%, 38% 20%);
+  opacity: 0.85;
+}
+.nat-r-me .hq-brand i {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  font-weight: 400;
+  color: var(--m-metal);
+}
+
+/* ---------- アジア・太平洋：波の模様、角の丸い札、太いゴシックの看板 ---------- */
+.hq.nat-r-as {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-brand-font: 'Shippori Mincho', serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-filter: saturate(0.82) brightness(0.97) hue-rotate(-4deg);
+  --hq-btn-r: 8px;
+  --hq-card-r: 12px;
+  --m-wave: radial-gradient(circle at 50% 100%, transparent 5px, rgba(211, 192, 138, 0.13) 5px 6px, transparent 6px 9px, rgba(211, 192, 138, 0.13) 9px 10px, transparent 10px);
+}
+.nat-r-as .hq-top,
+.nat-r-as .hq-ptop {
+  background: var(--m-wave) 0 0 / 22px 11px, var(--hq-topbar);
+}
+.nat-r-as .hq-cmdbar {
+  border-radius: 14px 14px 0 0;
+  background-image: var(--m-wave);
+  background-size: 22px 11px;
+}
+.nat-r-as .hq-frame::before {
+  inset: 6px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair2);
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+.nat-r-as .hq-frame::after {
+  top: 6px;
+  right: 6px;
+  width: 64px;
+  height: 64px;
+  border-radius: 0 18px 0 0;
+  border-top: 4px solid var(--m-s1);
+  border-right: 4px solid var(--m-s2);
+  opacity: 0.85;
+}
+.nat-r-as .hq-brand b {
+  letter-spacing: 0.04em;
+}
+
+/* ---------- アフリカ：国旗の色の織物の帯、角の立った板、太い看板の文字 ---------- */
+.hq.nat-r-af {
+  --hq-head: 'Zen Kaku Gothic New', sans-serif;
+  --hq-brand-font: 'Dela Gothic One', sans-serif;
+  --hq-map-font: 'Zen Kaku Gothic New', sans-serif;
+  --hq-map-filter: sepia(0.2) saturate(0.86) brightness(0.97);
+  --hq-btn-r: 0;
+  --hq-card-r: 0;
+  --m-kente: repeating-linear-gradient(180deg, var(--m-s1) 0 12px, #111 12px 14px, var(--m-s2) 14px 20px, #111 20px 22px, var(--m-s3) 22px 34px, var(--m-metal) 34px 36px);
+  --m-zig: linear-gradient(135deg, rgba(212, 154, 74, 0.1) 25%, transparent 25%) -7px 0 / 14px 14px, linear-gradient(225deg, rgba(212, 154, 74, 0.1) 25%, transparent 25%) -7px 0 / 14px 14px;
+}
+.nat-r-af .hq-top,
+.nat-r-af .hq-ptop {
+  background: var(--m-zig), var(--hq-topbar);
+}
+.nat-r-af .hq-brand b {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.nat-r-af .hq-frame::before {
+  inset: 6px 6px 6px 16px;
+  border: 2px solid var(--hq-edge);
+  outline: none;
+}
+.nat-r-af .hq-frame::after {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  background: var(--m-kente);
+  box-shadow: 1px 0 0 var(--hq-edge-out);
+}
+.nat-r-af .hq-front,
+.nat-r-af .hq-cmdbar {
+  border: 2px solid var(--hq-edge);
+  outline: none;
+}
+.nat-r-af .hq-cmdbar {
+  border-width: 2px 0 0;
+}
+
+/* ---------- 南北アメリカ：明るい紙の地、丸い印章、右上に国旗の色のたすき ---------- */
+.hq.nat-r-am {
+  --hq-head: 'Shippori Mincho', serif;
+  --hq-map-font: 'Shippori Mincho', serif;
+  --hq-num: 'Cinzel', 'Shippori Mincho', serif;
+  --hq-sub: 'Cinzel', serif;
+  --hq-map-filter: sepia(0.26) saturate(0.8) brightness(1.02);
+  --hq-btn-r: 3px;
+  --hq-card-r: 6px;
+}
+.nat-r-am .hq-frame::before {
+  inset: 7px;
+  border: 1px solid var(--hq-edge);
+  outline: 1px solid var(--hq-hair);
+  outline-offset: 3px;
+}
+.nat-r-am .hq-frame::after {
+  top: 8px;
+  right: 8px;
+  width: 110px;
+  height: 110px;
+  background: linear-gradient(225deg, transparent 0 22px, var(--m-s1) 22px 32px, var(--m-s2) 32px 42px, var(--m-s3) 42px 52px, transparent 52px);
+  opacity: 0.85;
+}
+.nat-r-am .hq-front-n,
+.nat-r-am .hq-date,
+.nat-r-am .hq-stat b {
+  font-weight: 700;
 }

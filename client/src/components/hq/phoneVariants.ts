@@ -67,3 +67,40 @@ export function readPhoneVariant(): PhoneVariant {
   }
   return PHONE_VARIANTS.find((v) => v.n === n) ?? PHONE_VARIANTS[0];
 }
+
+// ゲーム内のメニューから画面の形を切り替える（ホーム画面に追加したアプリでも、その端末にだけ残る）
+export const PHONE_PICKS: { n: number; label: string }[] = [
+  { n: 0, label: 'いつもの画面' },
+  { n: 101, label: '01 丸メニュー' },
+  { n: 104, label: '04 ドック' },
+  { n: 118, label: '18 作戦卓' },
+];
+
+export function storedPhoneVariant(): PhoneVariant {
+  let n = 0;
+  try {
+    n = Number(localStorage.getItem('pv') ?? 0) || 0;
+  } catch {
+    // 読めないときは今の画面
+  }
+  return PHONE_VARIANTS.find((v) => v.n === n) ?? PHONE_VARIANTS[0];
+}
+
+export function savePhoneVariant(n: number) {
+  try {
+    localStorage.setItem('pv', String(n));
+  } catch {
+    // 保存できなくても、この場では切り替える
+  }
+  try {
+    // アドレスに ?pv= が残っていると次に開いたときそちらが勝つので消す
+    const u = new URL(location.href);
+    if (u.searchParams.has('pv')) {
+      u.searchParams.delete('pv');
+      history.replaceState(history.state, '', u.toString());
+    }
+  } catch {
+    // 消せなくても切り替えは効く
+  }
+  window.dispatchEvent(new CustomEvent('pv-change', { detail: n }));
+}

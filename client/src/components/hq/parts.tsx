@@ -205,10 +205,13 @@ export function FrontBar({
   onOpen,
   onMore,
   onTransfer,
+  warOnly,
 }: {
   p: HqProps;
   phone?: boolean;
   max: number;
+  /** スマホの案：戦争中・攻勢中・割り当てのある戦線だけ出す（平時の隣国は軍の欄で見る） */
+  warOnly?: boolean;
   onOpen: (t: CountryId) => void;
   onMore: () => void;
   onTransfer?: (from: CountryId | null, to: CountryId | null) => void;
@@ -217,7 +220,9 @@ export function FrontBar({
   const { targets, touching } = useFronts(view, me, staticData);
   const divs = divisionsOf(view, me);
   const me_ = view.countries[me];
-  const rows = targets.map((t) => ({ t, n: divs.filter((d) => d.front === t).length, war: atWar(view, me, t), attack: me_.offensives.includes(t) }));
+  const rows = targets
+    .map((t) => ({ t, n: divs.filter((d) => d.front === t).length, war: atWar(view, me, t), attack: me_.offensives.includes(t) }))
+    .filter((r) => !warOnly || r.war || r.attack || r.n > 0);
   rows.sort((a, b) => Number(b.war) - Number(a.war) || b.n - a.n);
   // スマホは全部の戦線を横にスライドして見る。PCは数を絞って「+N」
   const shown = phone ? rows : rows.slice(0, max);
@@ -296,7 +301,7 @@ export function FrontBar({
   return (
     <div className={`hq-frontbar ${phone ? 'ph' : ''} ${dragState ? 'dragging' : ''}`}>
       {!phone && <div className="hq-fb-title">戦線</div>}
-      {shown.length === 0 && <span className="hq-front empty muted">接している国がありません</span>}
+      {shown.length === 0 && <span className="hq-front empty muted">{warOnly ? '戦争中の戦線はありません' : '接している国がありません'}</span>}
       {(() => {
         const cards = shown.map((r) => {
           const c = view.countries[r.t];

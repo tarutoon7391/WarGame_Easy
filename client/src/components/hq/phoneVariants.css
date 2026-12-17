@@ -672,3 +672,69 @@
 .hq-ph.pv:not(.pv-0) .pv-toggle-row > * {
   pointer-events: auto;
 }
+
+/* ---------- 軍・生産などのパネルを小さく（16・17） ---------- */
+.hq-ph.pv-drawer-compact .hq-drawer,
+.hq-ph.pv-drawer-mini .hq-drawer {
+  width: 236px;
+  padding: 6px;
+  gap: 6px;
+  font-size: 12px;
+}
+.hq-ph.pv-drawer-compact .hq-drawer .ph-btn,
+.hq-ph.pv-drawer-mini .hq-drawer .ph-btn {
+  height: 36px;
+  min-width: 34px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+.hq-ph.pv-drawer-compact .hq-drawer .ph-btn.wide,
+.hq-ph.pv-drawer-mini .hq-drawer .ph-btn.wide {
+  min-width: 0;
+}
+.hq-ph.pv-drawer-compact .hq-drawer .ph-summary,
+.hq-ph.pv-drawer-mini .hq-drawer .ph-summary {
+  font-size: 11px;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  column-gap: 8px;
+}
+.hq-ph.pv-drawer-compact .hq-drawer .ph-card,
+.hq-ph.pv-drawer-mini .hq-drawer .ph-card {
+  padding-left: 8px;
+  gap: 3px;
+}
+.hq-ph.pv-drawer-compact .hq-drawer .ph-card-main,
+.hq-ph.pv-drawer-mini .hq-drawer .ph-card-main {
+  font-size: 12px;
+}
+.hq-ph.pv-drawer-compact .hq-drawer .ph-pager .ph-btn,
+.hq-ph.pv-drawer-mini .hq-drawer .ph-pager .ph-btn {
+  min-width: 52px;
+}
+/* 16：右に細く寄せる */
+.hq-ph.pv-drawer-compact.drawer-open .pv-float {
+  right: 244px;
+}
+.hq-ph.pv-drawer-compact.drawer-open .hq-pbottom {
+  right: 302px;
+}
+/* 17：右上に浮かせる。丸いボタンと右下の地図・命令は隠さない */
+.hq-ph.pv-drawer-mini .hq-drawer {
+  top: 50px;
+  bottom: 8px;
+  right: 66px;
+  border: 1px solid var(--hq-edge);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hq-frame-bg) 88%, transparent);
+  backdrop-filter: blur(4px);
+}
+.hq-ph.pv-drawer-mini.pv-sel .hq-drawer {
+  bottom: 104px;
+}
+.hq-ph.pv-drawer-mini.drawer-open .pv-float {
+  right: 8px;
+}
+.hq-ph.pv-drawer-mini.drawer-open .hq-pbottom {
+  right: 66px;
+}

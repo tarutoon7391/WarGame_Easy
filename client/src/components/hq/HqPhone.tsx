@@ -102,7 +102,7 @@ export function HqPhone(p: HqProps) {
       onMore={() => openTab('mil')}
     />
   );
-  const cmd = <CmdBar p={p} phone narrow={!!tab && V.cmd !== 'panel'} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />;
+  const cmd = <CmdBar p={p} phone narrow={!!tab && V.cmd !== 'panel' && V.drawer !== 'mini'} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />;
   const unassigned = divisionsOf(view, me).filter((d) => !d.front && !d.garrison).length;
   const warCount = new Set(view.wars.flatMap((w) => (w.a === me ? [w.b] : w.b === me ? [w.a] : []))).size;
   const frontToggle = (
@@ -129,6 +129,7 @@ export function HqPhone(p: HqProps) {
     toolsOpen ? 'tools-open' : '',
     V.big ? 'pv-big' : '',
     V.glass ? 'pv-glass' : '',
+    V.drawer ? `pv-drawer-${V.drawer}` : '',
     p.selectedState ? 'pv-sel' : '',
     natClass(me),
     tab ? 'drawer-open' : '',

@@ -675,41 +675,48 @@
 
 /* ---------- 軍・生産などのパネルを小さく（16・17） ---------- */
 .hq-ph.pv-drawer-compact .hq-drawer,
-.hq-ph.pv-drawer-mini .hq-drawer {
+.hq-ph.pv-drawer-mini .hq-drawer,
+.hq-ph.pv-drawer-sheet .hq-drawer {
   width: 236px;
   padding: 6px;
   gap: 6px;
   font-size: 12px;
 }
 .hq-ph.pv-drawer-compact .hq-drawer .ph-btn,
-.hq-ph.pv-drawer-mini .hq-drawer .ph-btn {
+.hq-ph.pv-drawer-mini .hq-drawer .ph-btn,
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-btn {
   height: 36px;
   min-width: 34px;
   padding: 0 5px;
   font-size: 11px;
 }
 .hq-ph.pv-drawer-compact .hq-drawer .ph-btn.wide,
-.hq-ph.pv-drawer-mini .hq-drawer .ph-btn.wide {
+.hq-ph.pv-drawer-mini .hq-drawer .ph-btn.wide,
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-btn.wide {
   min-width: 0;
 }
 .hq-ph.pv-drawer-compact .hq-drawer .ph-summary,
-.hq-ph.pv-drawer-mini .hq-drawer .ph-summary {
+.hq-ph.pv-drawer-mini .hq-drawer .ph-summary,
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-summary {
   font-size: 11px;
   flex-wrap: wrap;
   row-gap: 2px;
   column-gap: 8px;
 }
 .hq-ph.pv-drawer-compact .hq-drawer .ph-card,
-.hq-ph.pv-drawer-mini .hq-drawer .ph-card {
+.hq-ph.pv-drawer-mini .hq-drawer .ph-card,
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-card {
   padding-left: 8px;
   gap: 3px;
 }
 .hq-ph.pv-drawer-compact .hq-drawer .ph-card-main,
-.hq-ph.pv-drawer-mini .hq-drawer .ph-card-main {
+.hq-ph.pv-drawer-mini .hq-drawer .ph-card-main,
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-card-main {
   font-size: 12px;
 }
 .hq-ph.pv-drawer-compact .hq-drawer .ph-pager .ph-btn,
-.hq-ph.pv-drawer-mini .hq-drawer .ph-pager .ph-btn {
+.hq-ph.pv-drawer-mini .hq-drawer .ph-pager .ph-btn,
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-pager .ph-btn {
   min-width: 52px;
 }
 /* 16：右に細く寄せる */
@@ -720,7 +727,8 @@
   right: 302px;
 }
 /* 17：右上に浮かせる。丸いボタンと右下の地図・命令は隠さない */
-.hq-ph.pv-drawer-mini .hq-drawer {
+.hq-ph.pv-drawer-mini .hq-drawer,
+.hq-ph.pv-drawer-sheet .hq-drawer {
   top: 50px;
   bottom: 8px;
   right: 66px;
@@ -737,4 +745,55 @@
 }
 .hq-ph.pv-drawer-mini.drawer-open .hq-pbottom {
   right: 66px;
+}
+
+/* 18：画面の下に横長で出す。右の丸いボタンは隠さず、命令はパネルの上に出す */
+.hq-ph.pv-drawer-sheet .hq-drawer {
+  top: auto;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: 66px;
+  bottom: 6px;
+  width: auto;
+  height: 48%;
+  border: 1px solid var(--hq-edge);
+  border-radius: 6px;
+}
+.hq-ph.pv-drawer-sheet.drawer-open .pv-float {
+  right: 8px;
+}
+.hq-ph.pv-drawer-sheet.drawer-open .hq-pbottom {
+  display: none;
+}
+/* 横長なので、上の要約やボタンは左、一覧は右に並べる */
+.hq-ph.pv-drawer-sheet .hq-drawer:has(> .ph-paged) {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: 10px;
+  row-gap: 6px;
+  align-content: stretch;
+}
+.hq-ph.pv-drawer-sheet .hq-drawer:has(> .ph-paged) > * {
+  grid-column: 1;
+  min-width: 0;
+}
+.hq-ph.pv-drawer-sheet .hq-drawer > .ph-paged {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  min-height: 0;
+}
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-seg {
+  flex-direction: column;
+  align-items: stretch;
+}
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-seg {
+  height: auto;
+  gap: 6px;
+}
+.hq-ph.pv-drawer-sheet .hq-drawer .ph-seg .ph-btn {
+  height: 34px;
+  flex: none;
+}
+.hq-ph.pv-drawer-sheet .hq-drawer {
+  background: color-mix(in srgb, var(--hq-frame-bg) 94%, transparent);
 }

@@ -1,4 +1,4 @@
-// スマホ画面の案（試作）：?pv=N（1〜17）で切り替える。0 か無指定なら今の画面
+// スマホ画面の案（試作）：?pv=N（1〜18）で切り替える。0 か無指定なら今の画面
 // 選んでもらったら、その1つだけを残して、この切り替えの仕組みは消す
 
 /** 上のバー：full＝今のまま / slim＝看板なしで細く / chips＝バーをなくして地図の角に小さく / merge＝下のバーにまとめる / rail＝アイコン中心で極細 */
@@ -24,8 +24,8 @@ export type PhoneVariant = {
   toolsMore?: boolean;
   big?: boolean;
   glass?: boolean;
-  /** 軍・生産などを開いたときのパネル：compact＝細くする / mini＝細く短くして地図の上に浮かせる */
-  drawer?: 'compact' | 'mini';
+  /** 軍・生産などを開いたときのパネル：compact＝細くする / mini＝細く短くして地図の上に浮かせる / sheet＝画面の下に横長で出す */
+  drawer?: 'compact' | 'mini' | 'sheet';
 };
 
 export const PHONE_VARIANTS: PhoneVariant[] = [
@@ -47,6 +47,7 @@ export const PHONE_VARIANTS: PhoneVariant[] = [
   { n: 15, name: '細いレール', aim: 'バーとタブを細くしてアイコン中心に。文字を減らして地図を広く', top: 'rail', tabs: 'icon', fronts: 'war', cmd: 'wrap', toolsMore: true, calm: true },
   { n: 16, name: '09＋細いパネル', aim: '09の形のまま、軍・生産などのパネルを細くしてボタンも小さく。地図が隠れる幅を減らす', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', toolsMore: true, calm: true, drawer: 'compact' },
   { n: 17, name: '09＋浮かぶ小パネル', aim: '09の形のまま、パネルを細く短くして右上に浮かせる。右下の地図と命令は隠さない', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', toolsMore: true, calm: true, drawer: 'mini' },
+  { n: 18, name: '09＋パネルを下に', aim: '09の形のまま、軍・生産などのパネルを画面の下に横長で出す。上半分の地図と右の丸ボタンは隠さない', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', toolsMore: true, calm: true, drawer: 'sheet' },
 ];
 
 export function readPhoneVariant(): PhoneVariant {

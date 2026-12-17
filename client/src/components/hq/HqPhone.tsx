@@ -1,6 +1,6 @@
 // 戦争中のメイン画面（スマホ横）：地図を全面に敷き、上の細いバー・右端の縦タブ・下の戦線バーとコマンドバーだけを重ねる
 // 試作：?pv=N で画面の案を切り替える（phoneVariants.ts）
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dayToJapanese } from '../../../../shared/dates';
 import { useChat } from '../../lib/chat';
 import { useLineDraw } from '../../lib/lineDraw';
@@ -56,6 +56,10 @@ export function HqPhone(p: HqProps) {
     setTab(t);
     if (t) setPopRaw(null);
   };
+  // 案18：下のパネルと命令は同じ場所に出るので、州を選んだらパネルを閉じて命令を出す
+  useEffect(() => {
+    if (V.drawer === 'sheet' && p.selectedState) setTab(null);
+  }, [V.drawer, p.selectedState]);
   const drawing = lineDraw.active || lineDraw.area;
   const date = dayToJapanese(view.day).replace(/^(\d+)年/, '$1/').replace('月', '/').replace('日', '');
   const shortDate = dayToJapanese(view.day).replace(/^\d+年/, '').replace('月', '/').replace('日', '');
@@ -102,7 +106,7 @@ export function HqPhone(p: HqProps) {
       onMore={() => openTab('mil')}
     />
   );
-  const cmd = <CmdBar p={p} phone narrow={!!tab && V.cmd !== 'panel' && V.drawer !== 'mini'} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />;
+  const cmd = <CmdBar p={p} phone narrow={!!tab && V.cmd !== 'panel' && V.drawer !== 'mini' && V.drawer !== 'sheet'} pop={pop} setPop={setPop} onBox={() => setBoxReq((n) => n + 1)} />;
   const unassigned = divisionsOf(view, me).filter((d) => !d.front && !d.garrison).length;
   const warCount = new Set(view.wars.flatMap((w) => (w.a === me ? [w.b] : w.b === me ? [w.a] : []))).size;
   const frontToggle = (

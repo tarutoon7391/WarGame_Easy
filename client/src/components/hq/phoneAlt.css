@@ -1,0 +1,622 @@
+/* スマホ画面の新しい案（試作）：101 丸メニュー / 104 ドック / 118 作戦卓。選んだ1案だけ hq.css に移して、ほかは消す */
+
+/* ---------- 共通：地図の角に浮かぶ小さな札 ---------- */
+.hq-ph.pk .pk-chip {
+  position: absolute;
+  top: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  background: var(--hq-glass);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--hq-shadow);
+  white-space: nowrap;
+}
+.hq-ph.pk .pk-chip .hq-date {
+  font-size: 15px;
+}
+.hq-ph.pk .pk-chip .hq-ctl {
+  height: 28px;
+  font-size: 12px;
+  border-radius: 14px;
+}
+.hq-ph.pk .pk-chip .hq-stats {
+  gap: 8px;
+}
+.hq-ph.pk .pk-chip .hq-stat .icon {
+  width: 15px;
+  height: 15px;
+}
+.hq-ph.pk .pk-chip.tl {
+  left: max(8px, env(safe-area-inset-left, 0px));
+}
+.hq-ph.pk .pk-chip.tr {
+  right: 8px;
+}
+.hq-ph.pk .pk-chip.tc {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.hq-ph.pk .pv-more {
+  top: 52px;
+  border-radius: 50%;
+}
+.hq-ph.pk.tools-open .map-zoom {
+  top: 98px;
+}
+.hq-ph.pk .pk-fronts-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--hq-glass);
+  border: 1px solid var(--hq-war-edge);
+  border-radius: 20px;
+  box-shadow: var(--hq-shadow);
+  color: var(--text);
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hq-ph.pk .pk-fronts-btn b {
+  font-family: var(--hq-num);
+  font-weight: 500;
+  font-size: 18px;
+  color: var(--accent);
+}
+.hq-ph.pk .pk-fronts-btn .muted {
+  font-family: var(--hq-font);
+  font-weight: 400;
+  font-size: 11px;
+}
+.hq-ph.pk .pk-fronts-open .hq-frontbar.ph {
+  flex-wrap: wrap;
+}
+.hq-ph.pk .pk-selname {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-family: var(--hq-head);
+}
+.hq-ph.pk .pk-selname b {
+  font-size: 14px;
+}
+.hq-ph.pk .drawing {
+  visibility: hidden;
+}
+.hq-ph.pk .dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e0574d;
+}
+
+/* ================= 101 指のまわりに丸メニュー ================= */
+.hq-ph.pk-ring .pk-tabicon {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.hq-ph.pk-ring .pk-tabicon.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.hq-ph.pk-ring .pk-tabicon .icon {
+  width: 17px;
+  height: 17px;
+}
+.hq-ph.pk-ring .pk-tabicon .dot {
+  top: -1px;
+  right: -1px;
+}
+.hq-ph.pk-ring .pk-ring-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.hq-ph.pk-ring .pk-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 7;
+}
+.hq-ph.pk-ring .pk-ring-hub {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.hq-ph.pk-ring .pk-rb {
+  position: absolute;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  padding: 0 4px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 30, 48, 0.95);
+  border: 1.5px solid var(--hq-btn-line);
+  color: var(--text);
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.15;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.hq-ph.pk-ring .pk-rb.primary {
+  background: var(--hq-gold-btn);
+  border-color: var(--hq-on-line);
+  color: var(--hq-on-text);
+}
+.hq-ph.pk-ring .pk-rb.danger:not(:disabled) {
+  border-color: #c4574a;
+  color: #ffd2c8;
+}
+.hq-ph.pk-ring .pk-rb.alert:not(:disabled) {
+  background: linear-gradient(#8a2a1c, #5c1910);
+  color: #fff;
+}
+.hq-ph.pk-ring .pk-rb.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.hq-ph.pk-ring .pk-rb:disabled {
+  opacity: 0.4;
+}
+.hq-ph.pk .pk-bottom {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: 8px;
+  bottom: 8px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.hq-ph.pk .pk-bottom > *,
+.hq-ph.pk .pk-bottom-row > * {
+  pointer-events: auto;
+}
+.hq-ph.pk .pk-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  pointer-events: none;
+}
+.hq-ph.pk .pk-pill {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 6px 0 12px;
+  background: var(--hq-glass);
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  box-shadow: var(--hq-shadow);
+}
+.hq-ph.pk .pk-pill.pk-news {
+  flex: 1;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.hq-ph.pk .pk-pill .hq-newsline {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.hq-ph.pk .pk-selpill {
+  margin: 0 auto;
+}
+.hq-ph.pk .pk-selpill .hq-act {
+  min-height: 34px;
+  border-radius: 17px;
+  padding: 0 14px;
+}
+.hq-ph.pk .pk-pill .dc,
+.hq-ph.pk .pk-note .dc {
+  gap: 6px;
+}
+.hq-ph.pk .pk-pill .dc-step,
+.hq-ph.pk .pk-pill .dc-preset {
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  font-weight: 700;
+}
+.hq-ph.pk .pk-pill .dc-preset {
+  min-width: 42px;
+  padding: 0 6px;
+}
+.hq-ph.pk .pk-pill .dc-input {
+  width: 40px;
+  height: 34px;
+  font-size: 16px;
+}
+.hq-ph.pk .pk-pill .dc-sum,
+.hq-ph.pk .pk-note .dc-sum {
+  display: none;
+}
+.hq-ph.pk-ring .hq-drawer {
+  right: 8px;
+}
+.hq-ph.pk-ring .hq-pop.ph {
+  bottom: 62px;
+}
+
+/* ================= 104 下に浮かぶドック ================= */
+.hq-ph.pk-dock .pk-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  background: rgba(13, 22, 38, 0.9);
+  border: 1px solid var(--hq-edge);
+  border-radius: 18px;
+  box-shadow: var(--hq-shadow);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.hq-ph.pk-dock .pk-dk {
+  position: relative;
+  width: 54px;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  font-family: var(--hq-head);
+  font-weight: 700;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.hq-ph.pk-dock .pk-dk .icon {
+  width: 20px;
+  height: 20px;
+}
+.hq-ph.pk-dock .pk-dk .pk-dk-n {
+  font-family: var(--hq-num);
+  font-size: 17px;
+  line-height: 20px;
+  color: var(--accent);
+}
+.hq-ph.pk-dock .pk-dk.on {
+  background: rgba(212, 180, 106, 0.16);
+  color: var(--accent);
+}
+.hq-ph.pk-dock .pk-above {
+  position: absolute;
+  left: 50%;
+  bottom: 62px;
+  transform: translateX(-50%);
+  z-index: 7;
+  width: max-content;
+  max-width: calc(100% - 16px);
+}
+.hq-ph.pk-dock .pk-above .hq-cmdbar.ph {
+  border-radius: 14px;
+  min-height: 44px;
+  padding: 3px 4px 3px 12px;
+}
+.hq-ph.pk-dock .pk-above .hq-cmdbar.ph.idle {
+  width: min(480px, calc(100vw - 16px));
+}
+.hq-ph.pk-dock .pk-above .hq-cmdbar.ph .hq-act {
+  min-height: 34px;
+  border-radius: 9px;
+}
+.hq-ph.pk-dock .pk-above .hq-cmd-sel {
+  white-space: nowrap;
+}
+.hq-ph.pk-dock .pk-above .hq-cmd-sel .muted {
+  display: none;
+}
+/* パネルはドックの上に横長で出す */
+.hq-ph.pk-dock.pv-drawer-sheet .hq-drawer {
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: 8px;
+  bottom: 62px;
+  height: calc(100% - 114px);
+  border-radius: 12px;
+}
+.hq-ph.pk-dock .hq-pop.ph {
+  bottom: 118px;
+  max-height: calc(100% - 170px);
+}
+
+/* ================= 118 作戦卓（紙の地図と付箋） ================= */
+.hq.hq-ph.pk-desk {
+  --hq-map-font: 'Yuji Syuku', var(--hq-head);
+}
+.hq-ph.pk-desk .hq-pbody {
+  padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px));
+  background: repeating-linear-gradient(90deg, #4a3422 0 3px, #45301f 3px 9px, #4f3825 9px 12px);
+}
+.hq-ph.pk-desk .hq-mapbox {
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 3px #2a1d12,
+    0 8px 22px rgba(0, 0, 0, 0.7);
+}
+.hq-ph.pk-desk .pk-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, #e9d6a6 40%, #c9a96d 100%);
+  mix-blend-mode: multiply;
+  opacity: 0.6;
+}
+.hq-ph.pk-desk .pk-note {
+  position: absolute;
+  z-index: 6;
+  padding: 8px 10px;
+  color: #2b2416;
+  font-family: 'Yuji Syuku', var(--hq-head);
+  font-size: 13px;
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.55);
+  --text: #2b2416;
+  --muted: #6b5d44;
+  --line: rgba(43, 36, 22, 0.35);
+  --accent: #a3241c;
+}
+.hq-ph.pk-desk .pk-note.yellow {
+  background: #f3e3a2;
+}
+.hq-ph.pk-desk .pk-note.blue {
+  background: #d3e5ef;
+}
+.hq-ph.pk-desk .pk-note.pink {
+  background: #f4d2c9;
+}
+.hq-ph.pk-desk .pk-pin {
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff6b5e, #a3170f);
+  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.5);
+}
+.hq-ph.pk-desk .pk-note-h {
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+.hq-ph.pk-desk .pk-note .hq-stats {
+  gap: 8px;
+  font-size: 12px;
+}
+.hq-ph.pk-desk .pk-note .hq-stat .icon {
+  width: 14px;
+  height: 14px;
+}
+.hq-ph.pk-desk .pk-note .hq-paused {
+  margin-left: 6px;
+  color: #a3241c;
+}
+.hq-ph.pk-desk .pk-note.tl {
+  left: 8px;
+  top: 8px;
+  transform: rotate(-2deg);
+}
+.hq-ph.pk-desk .pk-note.tr {
+  right: 8px;
+  top: 8px;
+  transform: rotate(1.5deg);
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px;
+}
+.hq-ph.pk-desk .pk-note.bl {
+  left: 8px;
+  bottom: 8px;
+  transform: rotate(1.5deg);
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.hq-ph.pk-desk .pk-note.br {
+  right: 8px;
+  bottom: 8px;
+  transform: rotate(-1.5deg);
+  width: 250px;
+}
+.hq-ph.pk-desk .pk-note.br.sel {
+  width: auto;
+  max-width: 330px;
+}
+.hq-ph.pk-desk .pk-word {
+  position: relative;
+  height: 34px;
+  padding: 0 8px;
+  background: none;
+  border: none;
+  color: #2b2416;
+  font-family: inherit;
+  font-size: 15px;
+}
+.hq-ph.pk-desk .pk-word.on {
+  text-decoration: underline 2px #a3241c;
+  text-underline-offset: 4px;
+}
+.hq-ph.pk-desk .pk-reddot {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c22;
+}
+.hq-ph.pk-desk .pk-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 2px;
+  background: none;
+  border: none;
+  border-bottom: 1px dashed rgba(43, 36, 22, 0.3);
+  color: #2b2416;
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  align-items: center;
+}
+.hq-ph.pk-desk .pk-line b {
+  margin-left: auto;
+  font-family: var(--hq-num);
+  font-size: 17px;
+}
+.hq-ph.pk-desk .pk-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.hq-ph.pk-desk .pk-stamp {
+  min-width: 46px;
+  height: 46px;
+  padding: 0 6px;
+  border-radius: 23px;
+  border: 2.5px solid #2b2416;
+  background: rgba(255, 255, 255, 0.45);
+  color: #2b2416;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.hq-ph.pk-desk .pk-stamp.red {
+  border-color: #b8261c;
+  color: #b8261c;
+}
+.hq-ph.pk-desk .pk-stamp.on {
+  background: rgba(184, 38, 28, 0.15);
+}
+.hq-ph.pk-desk .pk-stamp.alert {
+  background: #b8261c;
+  color: #fff;
+}
+.hq-ph.pk-desk .pk-stamp:disabled {
+  opacity: 0.35;
+}
+.hq-ph.pk-desk .pk-stamps .pk-stamp:nth-child(odd) {
+  transform: rotate(-5deg);
+}
+.hq-ph.pk-desk .pk-stamps .pk-stamp:nth-child(even) {
+  transform: rotate(4deg);
+}
+.hq-ph.pk-desk .pk-note .hq-newsline {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: #2b2416;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+}
+.hq-ph.pk-desk .pk-note .hq-newsline .hq-tag {
+  display: none;
+}
+.hq-ph.pk-desk .pk-small {
+  margin-top: 4px;
+  font-size: 11px;
+}
+.hq-ph.pk-desk .pk-note .dc-step,
+.hq-ph.pk-desk .pk-note .dc-preset,
+.hq-ph.pk-desk .pk-note .dc-input {
+  height: 32px;
+  min-width: 32px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(43, 36, 22, 0.45);
+  color: #2b2416;
+}
+.hq-ph.pk-desk .pk-note .dc-input {
+  width: 38px;
+  font-size: 15px;
+}
+.hq-ph.pk-desk .pv-more {
+  top: auto;
+  bottom: 8px;
+  left: 50%;
+  margin-left: -20px;
+}
+.hq-ph.pk-desk.tools-open .map-zoom {
+  top: 118px;
+}
+/* 引き出しと地図の上の欄も紙にする */
+.hq-ph.pk-desk .hq-drawer,
+.hq-ph.pk-desk .hq-pop {
+  --text: #2b2416;
+  --muted: #6b5d44;
+  --line: rgba(43, 36, 22, 0.3);
+  --panel: rgba(255, 255, 255, 0.35);
+  --panel2: rgba(255, 255, 255, 0.5);
+  --panel3: rgba(43, 36, 22, 0.08);
+  --accent: #a3241c;
+  --hq-btn: linear-gradient(#fbf3dc, #eadcb5);
+  --hq-btn-line: rgba(43, 36, 22, 0.45);
+  --hq-gold-btn: linear-gradient(#c23a2c, #8e2017);
+  --hq-on-line: #8e2017;
+  --hq-on-text: #fff;
+  --hq-hair: rgba(43, 36, 22, 0.2);
+  --hq-hair2: rgba(43, 36, 22, 0.1);
+  background: #f1e6c8;
+  color: #2b2416;
+  border: 1px solid #b9a67a;
+  box-shadow: 3px 6px 16px rgba(0, 0, 0, 0.55);
+}
+.hq-ph.pk-desk.pv-drawer-mini .hq-drawer {
+  top: 62px;
+  right: 8px;
+  bottom: 8px;
+  width: 300px;
+  background: #f1e6c8;
+  backdrop-filter: none;
+}

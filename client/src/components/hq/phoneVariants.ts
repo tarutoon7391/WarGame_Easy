@@ -1,4 +1,4 @@
-// スマホ画面の案（試作）：?pv=N（1〜18）で切り替える。0 か無指定なら今の画面
+// スマホ画面の案（試作）：?pv=N（1〜18、101・104・118）で切り替える。0 か無指定なら今の画面
 // 選んでもらったら、その1つだけを残して、この切り替えの仕組みは消す
 
 /** 上のバー：full＝今のまま / slim＝看板なしで細く / chips＝バーをなくして地図の角に小さく / merge＝下のバーにまとめる / rail＝アイコン中心で極細 */
@@ -26,6 +26,8 @@ export type PhoneVariant = {
   glass?: boolean;
   /** 軍・生産などを開いたときのパネル：compact＝細くする / mini＝細く短くして地図の上に浮かせる / sheet＝画面の下に横長で出す */
   drawer?: 'compact' | 'mini' | 'sheet';
+  /** 一から考え直した案（HqPhoneAlt で、まったく別の画面として出す） */
+  alt?: 'ring' | 'dock' | 'desk';
 };
 
 export const PHONE_VARIANTS: PhoneVariant[] = [
@@ -48,6 +50,10 @@ export const PHONE_VARIANTS: PhoneVariant[] = [
   { n: 16, name: '09＋細いパネル', aim: '09の形のまま、軍・生産などのパネルを細くしてボタンも小さく。地図が隠れる幅を減らす', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', toolsMore: true, calm: true, drawer: 'compact' },
   { n: 17, name: '09＋浮かぶ小パネル', aim: '09の形のまま、パネルを細く短くして右上に浮かせる。右下の地図と命令は隠さない', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', toolsMore: true, calm: true, drawer: 'mini' },
   { n: 18, name: '09＋パネルを下に', aim: '09の形のまま、軍・生産などのパネルを画面の下に横長で出す。上半分の地図と右の丸ボタンは隠さない', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', toolsMore: true, calm: true, drawer: 'sheet' },
+  // 一から考え直した20案のうち、実際に触って比べる3つ（番号は「100＋案の番号」）
+  { n: 101, name: '指のまわりに丸メニュー', aim: '地図だけを出しておき、州を押すと指のまわりに命令が丸く並ぶ', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', alt: 'ring' },
+  { n: 104, name: '下に浮かぶドック', aim: '下に浮かぶドックで画面を切り替え、命令はその上の1本の帯に出す', top: 'chips', tabs: 'bottom', fronts: 'toggle', cmd: 'row', alt: 'dock' },
+  { n: 118, name: '作戦卓', aim: '紙の地図に付箋とハンコで命令する、作戦会議の見た目', top: 'chips', tabs: 'float', fronts: 'panel', cmd: 'panel', alt: 'desk' },
 ];
 
 export function readPhoneVariant(): PhoneVariant {

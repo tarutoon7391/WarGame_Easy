@@ -476,38 +476,17 @@ type CmdProps = {
 };
 
 /** コマンドバー：選んだ州・師団に合わせて命令を出す */
-export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
+export type CmdAct = { key: string; label: string; title: string; on: () => void; disabled?: boolean; primary?: boolean; danger?: boolean; alert?: boolean; toggled?: boolean };
+
+/** 選んだ州に出す命令の一覧（コマンドバーと、スマホの別の形の命令欄で同じものを使う）。州を選んでいなければ null */
+export function useCmdModel({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
   const { view, me, selectedState, selectedDivs, offshore } = p;
   const orders = useOrders(p, setPop);
   // 宣戦布告の確かめ中の国（もう一度押すと通告する）
   const [warAsk, setWarAsk] = useState<CountryId | null>(null);
   const [peaceAsk, setPeaceAsk] = useState<CountryId | null>(null);
   const s = selectedState ? view.states[selectedState] : null;
-  const newsOpen = pop?.kind === 'news';
-  const toggleNews = () => setPop(newsOpen ? null : { kind: 'news' });
-  if (!s) {
-    return (
-      <div className={`hq-cmdbar idle ${phone ? 'ph' : ''}`}>
-        {phone ? (
-          <NewsLine view={view} me={me} open={newsOpen} onToggle={toggleNews} />
-        ) : (
-          <span className="muted hq-cmd-hint">州を押すと、ここに命令が出ます。引っぱると移動、右クリックで行き先へ送れます。</span>
-        )}
-        {!narrow && (
-          <div className="hq-cmd-acts">
-            <button className="hq-act" onClick={onBox} title="地図を引っぱって四角で囲むと、中の自国の師団をまとめて選びます">
-              範囲
-            </button>
-            {!phone && (
-              <button className={`hq-act ${pop?.kind === 'amount' && pop.mode.kind === 'rally' && !pop.mode.to ? 'on' : ''}`} onClick={() => setPop({ kind: 'amount', mode: { kind: 'rally' } })} title="自国の師団を首都へ向かわせる（数を選べる）">
-                首都に集結…
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
+  if (!s) return null;
   const owner = view.countries[s.owner];
   const here = divisionsIn(view, s.id);
   const mine = offshore ? offshoreDivisions(view, me, s.id, offshore) : here.filter((d) => d.owner === me);
@@ -515,7 +494,7 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
   // 撤退先（自国の師団がいる、味方の州のときだけ）と、負けそうか
   const retreatTo = has && isFriendly(view, me, s.owner) ? retreatTarget(view, orders.adjacency, me, s.id) : null;
   const losing = losingAt(view, me, s.id);
-  type Act = { key: string; label: string; title: string; on: () => void; disabled?: boolean; primary?: boolean; danger?: boolean; alert?: boolean; toggled?: boolean };
+  type Act = CmdAct;
   const acts: Act[] = [
     { key: 'move', label: '移動', title: '選んだ師団の行き先を、次に押した州にする（遠くても道を探します）', on: p.onFarMove, disabled: !has, primary: true },
     { key: 'box', label: '範囲', title: '地図を引っぱって四角で囲むと、中の自国の師団をまとめて選びます', on: onBox },
@@ -650,6 +629,40 @@ export function CmdBar({ p, phone, narrow, pop, setPop, onBox }: CmdProps) {
       : phone
         ? acts.filter((a) => a.key !== 'attack' && a.key !== 'rally' && (a.key !== 'box' || !has))
         : acts;
+  return { s, owner, here, mine, has, shown, cTag };
+}
+
+/** コマンドバー：選んだ州・師団に合わせて命令を出す */
+export function CmdBar(props: CmdProps) {
+  const { p, phone, narrow, pop, setPop, onBox } = props;
+  const { view, me, selectedDivs, offshore } = p;
+  const m = useCmdModel(props);
+  const newsOpen = pop?.kind === 'news';
+  const toggleNews = () => setPop(newsOpen ? null : { kind: 'news' });
+  if (!m) {
+    return (
+      <div className={`hq-cmdbar idle ${phone ? 'ph' : ''}`}>
+        {phone ? (
+          <NewsLine view={view} me={me} open={newsOpen} onToggle={toggleNews} />
+        ) : (
+          <span className="muted hq-cmd-hint">州を押すと、ここに命令が出ます。引っぱると移動、右クリックで行き先へ送れます。</span>
+        )}
+        {!narrow && (
+          <div className="hq-cmd-acts">
+            <button className="hq-act" onClick={onBox} title="地図を引っぱって四角で囲むと、中の自国の師団をまとめて選びます">
+              範囲
+            </button>
+            {!phone && (
+              <button className={`hq-act ${pop?.kind === 'amount' && pop.mode.kind === 'rally' && !pop.mode.to ? 'on' : ''}`} onClick={() => setPop({ kind: 'amount', mode: { kind: 'rally' } })} title="自国の師団を首都へ向かわせる（数を選べる）">
+                首都に集結…
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const { s, owner, here, mine, shown, cTag } = m;
   return (
     <div className={`hq-cmdbar ${phone ? 'ph' : ''}`}>
       <div className="hq-cmd-sel">

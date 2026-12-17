@@ -12,6 +12,7 @@ import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from '../phone/PhonePanels';
 import { Brand, CmdBar, CountryName, FrontBar, type HqProps, MenuButton, NewsLine, type Pop, PopPanel, Stats } from './parts';
 import { readPhoneVariant } from './phoneVariants';
+import { HqPhoneAlt } from './HqPhoneAlt';
 import './fonts';
 import './hq.css';
 import './nations.css';
@@ -30,7 +31,12 @@ const CHAT_TAB = { id: 'chat' as const, label: '会話', icon: 'chat' as IconNam
 
 const V = readPhoneVariant();
 
+/** 一から考え直した案（101・104・118）はまったく別の画面にする */
 export function HqPhone(p: HqProps) {
+  return V.alt ? <HqPhoneAlt {...p} kind={V.alt} /> : <HqPhoneClassic {...p} />;
+}
+
+function HqPhoneClassic(p: HqProps) {
   const { view, me, staticData, onCommand } = p;
   const [tab, setTab] = useState<PhoneTab | null>(null);
   const [pop, setPopRaw] = useState<Pop | null>(null);

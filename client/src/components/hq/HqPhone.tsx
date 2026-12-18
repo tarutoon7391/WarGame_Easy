@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../Icon';
 import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from '../phone/PhonePanels';
 import { Brand, CmdBar, CountryName, FrontBar, type HqProps, MenuButton, NewsLine, type Pop, PopPanel, Stats } from './parts';
-import { readPhoneVariant } from './phoneVariants';
+import { readPhoneVariant, storedPhoneVariant } from './phoneVariants';
 import { HqPhoneAlt } from './HqPhoneAlt';
 import './fonts';
 import './hq.css';
@@ -29,10 +29,20 @@ const TABS: { id: PhoneTab; label: string; icon: IconName }[] = [
 ];
 const CHAT_TAB = { id: 'chat' as const, label: '会話', icon: 'chat' as IconName };
 
-const V = readPhoneVariant();
+let V = readPhoneVariant();
 
 /** 一から考え直した案（101・104・118）はまったく別の画面にする */
 export function HqPhone(p: HqProps) {
+  // メニューで画面の形を切り替えたら、その場で描き直す
+  const [, setPv] = useState(V.n);
+  useEffect(() => {
+    const on = () => {
+      V = storedPhoneVariant();
+      setPv(V.n);
+    };
+    window.addEventListener('pv-change', on);
+    return () => window.removeEventListener('pv-change', on);
+  }, []);
   return V.alt ? <HqPhoneAlt {...p} kind={V.alt} /> : <HqPhoneClassic {...p} />;
 }
 

@@ -14,6 +14,7 @@ import { HelpDialog } from './HelpDialog';
 import { EndOverlay } from './EndOverlay';
 import { HqPC } from './hq/HqPC';
 import { HqPhone } from './hq/HqPhone';
+import { PHONE_PICKS, savePhoneVariant, storedPhoneVariant } from './hq/phoneVariants';
 
 type Props = {
   staticData: StaticData;
@@ -604,6 +605,7 @@ export function GameScreen(props: Props) {
               >
                 遊び方
               </button>
+              {phone && <PhonePick onPicked={() => setMenu(false)} />}
               <button className="btn danger" onClick={onLeave}>
                 {view.gameOver
                   ? 'タイトルへ戻る'
@@ -629,5 +631,29 @@ export function GameScreen(props: Props) {
       {showEnd && <EndOverlay view={view} me={me} onClose={() => setDismissedEnd(endKind)} onLeave={onLeave} />}
     </div>
     </LineDrawContext.Provider>
+  );
+}
+
+/** スマホ画面の形を選ぶ（試作。選んだ形はこの端末にだけ残る） */
+function PhonePick({ onPicked }: { onPicked: () => void }) {
+  const cur = storedPhoneVariant().n;
+  return (
+    <div className="menu-pv">
+      <div className="menu-pv-title">画面の形（試作）</div>
+      <div className="menu-pv-row">
+        {PHONE_PICKS.map((o) => (
+          <button
+            key={o.n}
+            className={`btn menu-pv-btn ${cur === o.n ? 'on' : ''}`}
+            onClick={() => {
+              savePhoneVariant(o.n);
+              onPicked();
+            }}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

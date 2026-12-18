@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { MAJOR_IDS } from '../shared/constants';
 import { loadGameData } from '../server/src/data';
 import { quietState } from './helpers';
+import { ACTIVE_BOOSTS, BOOSTS } from '../shared/majorBoost';
 
 // 主要国の開始時の工場（植民地の分を含む）
 const TARGET_FACTORIES: Record<string, { civ: number; mil: number }> = {
@@ -87,7 +88,13 @@ test('主要国の工場の数が指示どおり', () => {
       mil += s.milFactories;
       assert.ok(s.civFactories + s.milFactories <= s.factorySlots, `${s.id} の工場が枠を超えている`);
     }
-    assert.deepEqual({ civ, mil }, TARGET_FACTORIES[id], `${id} の工場`);
+    // 弱い主要国の強化案（shared/majorBoost.ts）で足した工場のぶんを足して比べる
+    const want = { ...TARGET_FACTORIES[id] };
+    for (const b of ACTIVE_BOOSTS.map((x) => BOOSTS[x]).filter((x) => x.country === id)) {
+      want.civ += b.civ ?? 0;
+      want.mil += b.mil ?? 0;
+    }
+    assert.deepEqual({ civ, mil }, want, `${id} の工場`);
   }
 });
 

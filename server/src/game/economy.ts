@@ -1,6 +1,6 @@
 // 生産・建設・人的資源・師団の回復
 import { BALANCE, DIVISION_STATS } from '../../../shared/constants';
-import { captureFactories, captureManpower } from '../../../shared/captureBonus';
+import { captureFactories, captureManpower, majorCaptureBase, majorCaptureFactories } from '../../../shared/captureBonus';
 import type { CountryId, GameState } from '../../../shared/types';
 import { activeCountries, factoryTotals, isFriendly, maxOrg } from './helpers';
 import { spawnDivision } from './state';
@@ -35,6 +35,7 @@ export function dailyManpower(state: GameState, c: CountryId): number {
 /** 国ごとの工場数と人的資源（1日1回、州をまとめて1回だけ数える） */
 function countryTotals(state: GameState): Map<CountryId, { civ: number; mil: number; manpower: number }> {
   const out = new Map<CountryId, { civ: number; mil: number; manpower: number }>();
+  const bases = new Map<CountryId, { civ: number; mil: number }>();
   for (const s of Object.values(state.states)) {
     let t = out.get(s.owner);
     if (!t) out.set(s.owner, (t = { civ: 0, mil: 0, manpower: 0 }));
@@ -42,6 +43,19 @@ function countryTotals(state: GameState): Map<CountryId, { civ: number; mil: num
     t.civ += s.civFactories + cap.civ;
     t.mil += s.milFactories + cap.mil;
     t.manpower += s.manpower * manpowerFactor(state, s.core, s.owner) + captureManpower(s);
+    const b = majorCaptureBase(s); // 大国がほかの国を取ったときの上乗せの元
+    if (b.civ + b.mil > 0) {
+      let tb = bases.get(s.owner);
+      if (!tb) bases.set(s.owner, (tb = { civ: 0, mil: 0 }));
+      tb.civ += b.civ;
+      tb.mil += b.mil;
+    }
+  }
+  for (const [c, b] of bases) {
+    const m = majorCaptureFactories(b);
+    const t = out.get(c)!;
+    t.civ += m.civ;
+    t.mil += m.mil;
   }
   // 同盟国への貸し出し：工場は借りた国の分として数える
   const involved = new Set<CountryId>();

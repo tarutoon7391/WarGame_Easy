@@ -41,6 +41,10 @@ export class LlmCpuController {
   private lastSignature = new Map<CountryId, string>();
   private lastNewsSeen = new Map<CountryId, number>();
   private lastChatAt = new Map<CountryId, number>();
+  /** 名前で話しかけられて返事をした時刻（自分から話す間隔とは別に数える） */
+  private lastReplyAt = new Map<CountryId, number>();
+  /** すぐ返せなかった話しかけ（国ごとに最新の1件）。間隔が空いたら返す */
+  private pendingReplies = new Map<CountryId, ChatMessage>();
   private strategyInFlight = new Set<CountryId>();
   private chatInFlight = new Set<CountryId>();
   /** 部屋全体で、最後に CPU 国が自分から話しかけた時刻 */
@@ -114,6 +118,7 @@ export class LlmCpuController {
       if (due) this.maybeAskStrategist(id);
     });
     for (const e of events) this.onEvent(e, ids);
+    this.flushPendingReplies(ids);
   }
 
   private reapply(id: CountryId): void {
@@ -195,23 +200,34 @@ export class LlmCpuController {
     return last === undefined || this.now() - last >= this.config.chatIntervalMs;
   }
 
+  /** 話しかけへの返事を出せるか。自分から話した直後でも、返事の間隔（短め）が空いていれば返す */
+  private canReply(id: CountryId): boolean {
+    if (this.chatInFlight.has(id)) return false;
+    const last = this.lastReplyAt.get(id);
+    return last === undefined || this.now() - last >= this.config.replyIntervalMs;
+  }
+
   /**
    * LLM に一言書かせてチャットに載せる。fallback があれば、LLM が使えないときや失敗したときにそれを載せる
+   * reply が true なら話しかけへの返事として、返事の間隔で判断する
    * 話したら true（呼び出しを始めた・代わりの文を載せた）
    */
-  private speak(id: CountryId, channel: ChatChannel, prompt: string, fallback?: string): boolean {
+  private speak(id: CountryId, channel: ChatChannel, prompt: string, fallback?: string, reply = false): boolean {
     const post = (text: string) => {
       const c = this.hooks.getState().countries[id];
       if (c.controller !== 'ai' || c.capitulated) return;
       this.hooks.postChat(id, channel, text);
+      if (reply) console.log(`[LLM CPU] ルーム ${this.hooks.getState().roomId}: ${id} が${channel === 'ally' ? '同盟' : '全体'}チャットで返事`);
     };
-    if (!this.canChat(id) || unavailableReason() || !this.takeBudget()) {
+    const ready = reply ? this.canReply(id) : this.canChat(id);
+    if (!ready || unavailableReason() || !this.takeBudget()) {
       if (!fallback || this.chatInFlight.has(id)) return false;
       this.lastChatAt.set(id, this.now());
       post(fallback);
       return true;
     }
     this.lastChatAt.set(id, this.now());
+    if (reply) this.lastReplyAt.set(id, this.now());
     this.chatInFlight.add(id);
     askLlm({ system: systemFor(channel), user: prompt, maxTokens: 1000 })
       .then((r) => {
@@ -223,6 +239,7 @@ export class LlmCpuController {
         }
         const text = cleanChat(r.value) ?? fallback;
         if (text) post(text);
+        else console.warn(`[LLM CPU] ${id} チャット: 返事が空だった（発言しない）`);
       })
       .catch((err) => console.warn(`[LLM CPU] ${id} チャット:`, err instanceof Error ? err.message : err))
       .finally(() => this.chatInFlight.delete(id));
@@ -272,20 +289,63 @@ export class LlmCpuController {
   onHumanChat(msg: ChatMessage): void {
     if (!this.alive || this.stopped) return;
     const state = this.hooks.getState();
-    const log = this.hooks.chatLog();
     const ids = this.countries();
-    const named = ids.filter((id) => isAddressed(state, id, msg.text));
-    // 名前を呼ばずに全体へ挨拶されたら、CPU 国のうち1か国が挨拶を返す（部屋全体の間隔に従う）
-    if (named.length === 0 && msg.channel === 'all' && isGreeting(msg.text) && this.proactiveReady()) {
-      const who = ids.find((id) => this.canChat(id));
-      if (who) named.push(who);
+    // 同盟チャットは、書いた人と同じ同盟の CPU 国にだけ見える
+    const hears = (id: CountryId) => msg.channel === 'all' || !!(msg.countryId && sameFaction(state, id, msg.countryId));
+    const named = ids.filter((id) => hears(id) && isAddressed(state, id, msg.text));
+    let greeting = false;
+    if (named.length === 0) {
+      if (msg.channel === 'ally') {
+        // 同盟チャットは同盟国あての書き込みなので、名前が無くても同盟の CPU 国のうち1か国が返す
+        const who = ids.find((id) => hears(id) && this.canReply(id)) ?? ids.find((id) => hears(id));
+        if (who) named.push(who);
+      } else if (isGreeting(msg.text) && this.proactiveReady()) {
+        // 名前を呼ばずに全体へ挨拶されたら、CPU 国のうち1か国が挨拶を返す（部屋全体の間隔に従う）
+        const who = ids.find((id) => this.canReply(id));
+        if (who) {
+          named.push(who);
+          greeting = true;
+        }
+      }
+    }
+    if (named.length === 0) {
+      console.log(`[LLM CPU] ルーム ${state.roomId}: ${msg.channel === 'ally' ? '同盟' : '全体'}チャットの書き込みに、返事をする国なし（名前の呼びかけなし）`);
+      return;
     }
     for (const id of named) {
-      // 同盟チャットは、同じ同盟の CPU 国にだけ見える
-      if (msg.channel === 'ally' && !(msg.countryId && sameFaction(state, id, msg.countryId))) continue;
-      const visible = log.filter((m) => m.channel === 'all' || (m.countryId && sameFaction(state, id, m.countryId)));
-      const spoke = this.speak(id, msg.channel, replyPrompt(state, id, visibleSummary(state, id), msg, visible));
-      if (spoke && !isAddressed(state, id, msg.text)) this.lastProactiveAt = this.now();
+      if (this.replyTo(id, msg) && greeting) this.lastProactiveAt = this.now();
+    }
+  }
+
+  /** 話しかけに返事をする。すぐ返せないときは覚えておき、間隔が空いたら返す */
+  private replyTo(id: CountryId, msg: ChatMessage): boolean {
+    const state = this.hooks.getState();
+    const why = unavailableReason();
+    if (why) {
+      console.log(`[LLM CPU] ルーム ${state.roomId}: ${id} は話しかけに返事できない（${why}）`);
+      return false;
+    }
+    if (!this.canReply(id)) {
+      this.pendingReplies.set(id, msg);
+      console.log(`[LLM CPU] ルーム ${state.roomId}: ${id} は話したばかりなので、少し待って返事する`);
+      return false;
+    }
+    this.pendingReplies.delete(id);
+    const log = this.hooks.chatLog();
+    const visible = log.filter((m) => m.channel === 'all' || (m.countryId && sameFaction(state, id, m.countryId)));
+    const spoke = this.speak(id, msg.channel, replyPrompt(state, id, visibleSummary(state, id), msg, visible), undefined, true);
+    if (!spoke) console.log(`[LLM CPU] ルーム ${state.roomId}: ${id} は話しかけに返事できない（呼び出しの上限）`);
+    return spoke;
+  }
+
+  /** 待たせていた返事を、間隔が空いた国から返す（毎日1回見る） */
+  private flushPendingReplies(ids: CountryId[]): void {
+    for (const [id, msg] of [...this.pendingReplies]) {
+      if (!ids.includes(id)) {
+        this.pendingReplies.delete(id);
+        continue;
+      }
+      if (this.canReply(id)) this.replyTo(id, msg);
     }
   }
 

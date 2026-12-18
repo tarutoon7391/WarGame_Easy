@@ -54,10 +54,22 @@ export function isGreeting(text: string): boolean {
   return /(よろしく|宜しく|こんにち[はわ]|こんばん[はわ]|おはよう|はじめまして|初めまして|どうも|^hi\b|^hello\b|^yo\b)/i.test(text.trim());
 }
 
-/** その国が名前で話しかけられているか（国名か国id） */
+/** 国名のほかに、話しかけるときによく使う呼び方（1文字の略は他の言葉とまぎれるので入れない） */
+export const NAME_ALIASES: Partial<Record<CountryId, string[]>> = {
+  GER: ['ドイツ', '独国', '独逸', 'ドイツ帝国', 'ナチス'],
+  SOV: ['ソ連', 'ソビエト', 'ソヴィエト', 'ロシア'],
+  ENG: ['イギリス', '英国', 'イングランド', 'ブリテン'],
+  ITA: ['イタリア', '伊国'],
+  USA: ['アメリカ', '米国', '合衆国'],
+  CHI: ['中華民国', '中国', '中華', '国民党'],
+  JAP: ['日本', '大日本帝国'],
+  FRA: ['フランス', '仏国'],
+};
+
+/** その国が名前で話しかけられているか（国名・よく使う呼び方・国id） */
 export function isAddressed(state: GameState, self: CountryId, text: string): boolean {
-  const name = state.countries[self].name;
-  if (name && text.includes(name)) return true;
+  const names = [state.countries[self].name, ...(NAME_ALIASES[self] ?? [])].filter(Boolean);
+  if (names.some((n) => text.includes(n))) return true;
   return new RegExp(`(^|[^A-Za-z])${self}([^A-Za-z]|$)`).test(text.toUpperCase());
 }
 

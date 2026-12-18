@@ -215,3 +215,60 @@ test('挨拶：人間が同盟に加わったら同盟チャットで挨拶、�
   await flush();
   assert.equal(chats.filter((c) => c.channel === 'all').length, 1);
 });
+
+const human = (text: string, channel: ChatChannel = 'all'): ChatMessage => ({ id: 9, channel, from: 'p1', name: 'たろう', countryId: 'ENG', text, at: 0, day: 0 });
+
+test('返事：自分から話した直後でも、名前で話しかけられたら返す', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '', chat_channel: 'all', chat_text: 'ごきげんよう' }, '何か用かね。');
+  const { room, cpu, chats } = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  room.start(false);
+  await flush();
+  assert.deepEqual(chats, [{ id: 'GER', channel: 'all', text: 'ごきげんよう' }]);
+  // 自分から話す間隔（3分）の中でも、話しかけには返す
+  cpu.onHumanChat(human('ドイツさん、どういう意味？'));
+  await flush();
+  assert.deepEqual(chats[1], { id: 'GER', channel: 'all', text: '何か用かね。' });
+});
+
+test('返事：続けて話しかけられたら覚えておき、間隔が空いたら返す', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' }, '承知した。');
+  const { room, cpu, chats, tick } = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  room.start(false);
+  await flush();
+  cpu.onHumanChat(human('ドイツ、聞こえる？'));
+  await flush();
+  cpu.onHumanChat(human('ドイツ、もう一つ質問'));
+  await flush();
+  assert.equal(chats.length, 1);
+  tick(21_000);
+  cpu.afterStaff([]);
+  await flush();
+  assert.equal(chats.length, 2);
+  assert.ok(sent.at(-1)!.user.includes('もう一つ質問'));
+});
+
+test('返事：よく使う呼び方（中国・英国・米国など）でも話しかけられたと分かる', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' });
+  const { room, cpu, chats } = setup({ LLM_CPU_COUNTRIES: 'CHI,USA' });
+  room.start(false);
+  await flush();
+  cpu.onHumanChat(human('中国さん元気？'));
+  cpu.onHumanChat(human('米国はどうする？'));
+  await flush();
+  assert.deepEqual(chats.map((c) => c.id).sort(), ['CHI', 'USA']);
+});
+
+test('返事：同盟チャットは名前が無くても、同盟の CPU 国が1か国だけ返す', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' }, '心得た。');
+  const { room, cpu, chats } = setup({ LLM_CPU_COUNTRIES: 'GER,SOV' });
+  room.start(false);
+  await flush();
+  allyGerEng(room.state);
+  cpu.onHumanChat(human('どこ攻めますか？', 'ally'));
+  await flush();
+  assert.deepEqual(chats, [{ id: 'GER', channel: 'ally', text: '心得た。' }]);
+});

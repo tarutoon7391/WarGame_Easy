@@ -1146,7 +1146,9 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <rect width="30" height="20" fill="#00a1de" />
       <rect y="10" width="30" height="5" fill="#fad201" />
       <rect y="15" width="30" height="5" fill="#20603d" />
-      <circle cx="24" cy="5" r="2.4" fill="#e5be01" />
+      {star(24, 5, 3, '#e5be01', 1, 24, 0.62)}
+      <circle cx="24" cy="5" r="1.45" fill="#00a1de" />
+      <circle cx="24" cy="5" r="1.15" fill="#e5be01" />
     </>
   ),
   BDI: (
@@ -1166,7 +1168,7 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <rect width="30" height="20" fill="#ffffff" />
       <rect y="13.3" width="30" height="6.7" fill="#009543" />
       <rect width="30" height="5.5" fill="#00209f" />
-      <path d="M12.5,12 L17.5,12 L16.4,10.2 L13.6,10.2 Z M14.4,10.2 L15,8.4 L15.6,10.2 Z" fill="#000000" />
+      <path d="M11.6,12.6 Q15,11.4 18.4,12.6 Q17,11.6 16.2,9.8 L15.4,8.6 L15.6,7.6 L14.4,7.6 L14.6,8.6 L13.8,9.8 Q13,11.6 11.6,12.6 Z" fill="#000000" />
     </>
   ),
   SWZ: (
@@ -1174,8 +1176,12 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <rect width="30" height="20" fill="#3e5eb9" />
       <rect y="4" width="30" height="12" fill="#ffd900" />
       <rect y="5" width="30" height="10" fill="#b10c0c" />
-      <ellipse cx="15" cy="10" rx="6" ry="3.2" fill="#ffffff" />
-      <path d="M15,6.8 A6,3.2 0 0 1 15,13.2 A6,3.2 0 0 1 9,10 Z" fill="#000000" />
+      <path d="M5,10 H25" stroke="#ffd900" strokeWidth="0.6" />
+      <ellipse cx="15" cy="10" rx="6" ry="3.2" fill="#ffffff" stroke="#000000" strokeWidth="0.3" />
+      <path d="M15,6.8 A6,3.2 0 0 1 15,13.2 Q17.4,10 15,6.8 Z" fill="#000000" />
+      <circle cx="12" cy="9.2" r="0.45" fill="#000000" />
+      <circle cx="13" cy="11" r="0.45" fill="#000000" />
+      <circle cx="18.2" cy="9.4" r="0.45" fill="#ffffff" />
     </>
   ),
   COM: (
@@ -1185,7 +1191,8 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <rect y="10" width="30" height="5" fill="#ce1126" />
       <rect y="15" width="30" height="5" fill="#3a75c4" />
       <polygon points="0,0 13,10 0,20" fill="#3d8e33" />
-      {crescent(5, 10, 3, '#ffffff', 1)}
+      {crescent(4.6, 10, 3.2, '#ffffff', 1)}
+      {[7.4, 9.1, 10.9, 12.6].map((y, i) => star(5.8, y, 0.75, '#ffffff', i))}
     </>
   ),
   CPV: (
@@ -1267,6 +1274,8 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <polygon points="2.5,17.5 27.5,17.5 15,10" fill="#fcd116" />
       <circle cx="15" cy="10" r="2.6" fill="#ce1126" />
       {star(15, 10, 1.6, '#fcd116')}
+      {[7.5, 15, 22.5].flatMap((x) => [star(x, 1.25, 0.95, '#fcd116', `t${x}`), star(x, 18.75, 0.95, '#fcd116', `b${x}`)])}
+      <ellipse cx="6.2" cy="10" rx="1" ry="1.4" fill="#ce1126" />
     </>
   ),
   VCT: (
@@ -1390,8 +1399,8 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <rect width="30" height="10" fill="#ce1126" />
       <rect y="10" width="30" height="10" fill="#003f87" />
       <path d="M0,12 Q3.75,10.8 7.5,12 T15,12 T22.5,12 T30,12 M0,15 Q3.75,13.8 7.5,15 T15,15 T22.5,15 T30,15 M0,18 Q3.75,16.8 7.5,18 T15,18 T22.5,18 T30,18" stroke="#ffffff" strokeWidth="1.2" fill="none" />
-      <path d="M8,10 A7,7 0 0 1 22,10 Z" fill="#fcd116" />
-      <path d="M11,4.6 L19,4.6 L16.5,3.4 Z" fill="#fcd116" />
+      <path d="M9.6,10 A5.4,5.4 0 0 1 20.4,10 Z" fill="#fcd116" />
+      <path d="M9,2.6 Q12.2,0.6 15,2.2 Q17.8,0.4 21.4,1.8 L18.4,2.4 Q16.6,3 15.2,3.8 Q13.6,2.8 9,2.6 Z" fill="#fcd116" />
     </>
   ),
   PLW: (

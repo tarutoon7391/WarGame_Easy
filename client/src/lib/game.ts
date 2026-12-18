@@ -3,6 +3,30 @@ import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
 import { captureFactories, captureManpower, majorCaptureBase, majorCaptureFactories } from '../../../shared/captureBonus';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
 
+/** 数字を隠している国（同盟国以外）か。隠している国の州の工場・生産・人的資源は 0 で届くので、数を出さずに目安を出す */
+export function isHidden(v: GameView, c: CountryId): boolean {
+  return !!v.intel?.[c];
+}
+
+/**
+ * その州にいる相手の師団が見えているか（サーバーの visibleStates と同じ決まり）。
+ * 自国・同盟国の州か、それと陸で接している州か、自国・同盟国の師団が攻め込んでいる州なら見える
+ */
+export function stateSeen(v: GameView, adjacency: Adjacency, me: CountryId, stateId: string): boolean {
+  const s = v.states[stateId];
+  if (!s || !isHidden(v, s.owner)) return true;
+  if ((adjacency.get(stateId) ?? []).some((n) => !n.edge.sea && !isHidden(v, v.states[n.id].owner))) return true;
+  if (Object.values(v.divisions).some((d) => d.attacking === stateId && !isHidden(v, d.owner))) return true;
+  return v.battles.some((b) => b.stateId === stateId && !b.hidden);
+}
+
+/** 州の工場の文字（同盟国以外の州は「？」） */
+export function stateFactoryText(v: GameView, stateId: string, sep = '/'): string {
+  const s = v.states[stateId];
+  if (isHidden(v, s.owner)) return '？';
+  return `民${s.civFactories}${sep}軍${s.milFactories}`;
+}
+
 export function atWar(v: GameView, a: CountryId, b: CountryId): boolean {
   return a !== b && v.wars.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
 }

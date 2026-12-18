@@ -3982,9 +3982,36 @@ body {
 }
 
 /* 自国の首都は赤い星（ほかの国の首都は金色の星のまま） */
+/* 首都の星：自国＝青、同盟国＝黄、戦争中の相手＝赤、それ以外＝緑 */
 .capital-mark.mine {
-  fill: #e0352b;
+  fill: #3d8bfd;
   font-size: 16px;
+}
+.capital-mark.ally {
+  fill: #f2c230;
+}
+.capital-mark.enemy {
+  fill: #e0352b;
+}
+.capital-mark.other {
+  fill: #3fbf6f;
+}
+.cap-lg {
+  font-weight: 400;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.5px #10151b;
+}
+.cap-lg.mine {
+  color: #3d8bfd;
+}
+.cap-lg.ally {
+  color: #f2c230;
+}
+.cap-lg.enemy {
+  color: #e0352b;
+}
+.cap-lg.other {
+  color: #3fbf6f;
 }
 
 /* ---------- 地図：同盟モード・範囲選択・行き先待ち ---------- */
@@ -5027,4 +5054,13 @@ body {
 }
 .special-build small {
   color: var(--muted);
+}
+
+/* ---------- 同盟国以外の国の数字の目安（5段階） ---------- */
+.intel-pips {
+  letter-spacing: -0.12em;
+  font-size: 0.8em;
+  color: var(--accent);
+  white-space: nowrap;
+  cursor: help;
 }

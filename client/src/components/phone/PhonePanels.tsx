@@ -1,6 +1,7 @@
 // スマホ横画面用のパネル。PC のパネルと同じ命令（Command）を出すが、スクロールなしで収まる量だけ見せる
 import { useMemo, useState } from 'react';
 import type { BuildItem, Command, CountryId, GameView, StaticData } from '../../../../shared/types';
+import { intelDots } from '../IntelGauge';
 import {
   atWar,
   buildAdjacency,
@@ -326,6 +327,9 @@ export function PhoneDiplomacy({
     if (view.proposals.some((p) => p.from === me && p.to === c)) return { text: '同盟を提案中', cls: '' };
     const truce = truceLeft(view, me, c);
     if (truce > 0) return { text: `停戦中・${truce}日`, cls: 'ok' };
+    const intel = view.intel?.[c];
+    // 同盟国以外の国は、くわしい数の代わりに5段階の目安（●●●○○）
+    if (intel) return { text: `師団${intelDots(intel.divisions)}・工場${intelDots(intel.factories)}`, cls: '' };
     const f = factoryTotals(view, c);
     return { text: `師団${divisionsOf(view, c).length}・工場${f.civ + f.mil}`, cls: '' };
   };

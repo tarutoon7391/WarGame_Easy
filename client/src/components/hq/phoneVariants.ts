@@ -1,4 +1,4 @@
-// スマホ画面の案（試作）：?pv=N（1〜18、101・104・118）で切り替える。0 か無指定なら今の画面
+// スマホ画面の形：?pv=N（1〜18、101・104・118）で切り替える。無指定なら 118（作戦卓）、0 なら前の画面
 // 選んでもらったら、その1つだけを残して、この切り替えの仕組みは消す
 
 /** 上のバー：full＝今のまま / slim＝看板なしで細く / chips＝バーをなくして地図の角に小さく / merge＝下のバーにまとめる / rail＝アイコン中心で極細 */
@@ -56,11 +56,20 @@ export const PHONE_VARIANTS: PhoneVariant[] = [
   { n: 118, name: '作戦卓', aim: '紙の地図に付箋とハンコで命令する、作戦会議の見た目', top: 'chips', tabs: 'float', fronts: 'panel', cmd: 'panel', alt: 'desk' },
 ];
 
+/** 何も選んでいない端末で出す形（18 作戦卓） */
+export const DEFAULT_PV = 118;
+
+function pvNumber(raw: string | null): number {
+  if (raw === null || raw === '') return DEFAULT_PV;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : DEFAULT_PV;
+}
+
 export function readPhoneVariant(): PhoneVariant {
-  let n = 0;
+  let n = DEFAULT_PV;
   try {
     const q = new URLSearchParams(location.search).get('pv');
-    n = Number(q ?? localStorage.getItem('pv') ?? 0) || 0;
+    n = pvNumber(q ?? localStorage.getItem('pv'));
     if (q !== null) localStorage.setItem('pv', String(n));
   } catch {
     // 読めないときは今の画面
@@ -70,16 +79,16 @@ export function readPhoneVariant(): PhoneVariant {
 
 // ゲーム内のメニューから画面の形を切り替える（ホーム画面に追加したアプリでも、その端末にだけ残る）
 export const PHONE_PICKS: { n: number; label: string }[] = [
-  { n: 0, label: 'いつもの画面' },
-  { n: 101, label: '01 丸メニュー' },
-  { n: 104, label: '04 ドック' },
-  { n: 118, label: '18 作戦卓' },
+  { n: 118, label: '作戦卓（標準）' },
+  { n: 0, label: '前の画面' },
+  { n: 101, label: '丸メニュー' },
+  { n: 104, label: 'ドック' },
 ];
 
 export function storedPhoneVariant(): PhoneVariant {
-  let n = 0;
+  let n = DEFAULT_PV;
   try {
-    n = Number(localStorage.getItem('pv') ?? 0) || 0;
+    n = pvNumber(localStorage.getItem('pv'));
   } catch {
     // 読めないときは今の画面
   }

@@ -639,7 +639,7 @@ function PhonePick({ onPicked }: { onPicked: () => void }) {
   const cur = storedPhoneVariant().n;
   return (
     <div className="menu-pv">
-      <div className="menu-pv-title">画面の形（試作）</div>
+      <div className="menu-pv-title">画面の形</div>
       <div className="menu-pv-row">
         {PHONE_PICKS.map((o) => (
           <button

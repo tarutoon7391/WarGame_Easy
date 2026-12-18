@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { atWar, peaceBlock, truceLeft, buildAdjacency, divisionsIn, divisionsOf, factoryTotals, formatManpower, frontTargets, isFriendly, offshoreDivisions, ownBorderCountries, victoryPoints, type Adjacency } from '../../lib/game';
+import { atWar, isHidden, peaceBlock, truceLeft, buildAdjacency, divisionsIn, divisionsOf, factoryTotals, formatManpower, frontTargets, isFriendly, offshoreDivisions, ownBorderCountries, victoryPoints, type Adjacency } from '../../lib/game';
 import { useLineDraw } from '../../lib/lineDraw';
 import { losingAt, pickTransfer, retreatTarget } from '../../lib/route';
 import { type AmountMode, ArmyAmount } from '../ArmyAmount';
@@ -676,13 +676,13 @@ export function CmdBar(props: CmdProps) {
         {offshore && mine.length > 0 && <span className="hq-accent">{view.states[offshore]?.name}の沖</span>}
         {!phone && mine.length === 0 && (
           <span className="muted">
-            {owner.name}・勝利点{s.victoryPoints}・工場{s.civFactories + s.milFactories}
+            {owner.name}・勝利点{s.victoryPoints}・工場{isHidden(view, s.owner) ? '？' : s.civFactories + s.milFactories}
             {here.length > 0 && `・${here.length}師団`}
           </span>
         )}
         {phone && mine.length === 0 && !narrow && (
           <span className="muted">
-            {owner.name}・工場{s.civFactories + s.milFactories}・勝利点{s.victoryPoints}
+            {owner.name}・工場{isHidden(view, s.owner) ? '？' : s.civFactories + s.milFactories}・勝利点{s.victoryPoints}
           </span>
         )}
       </div>

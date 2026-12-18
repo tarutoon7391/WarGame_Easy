@@ -19,6 +19,8 @@ export class GeneralStaff {
   private mockMemory: Partial<Record<CountryId, MockMemory>> = {};
   private disabledReason: string | null = null;
   private alive = true;
+  /** true を返す国は、テンプレの方針の一言をニュースに出さない（LLM CPU国が自分の一言を出すため） */
+  muteStatements: ((id: CountryId) => boolean) | null = null;
 
   constructor(
     private readonly getState: () => GameState,
@@ -100,7 +102,7 @@ export class GeneralStaff {
     c.policy = policy;
     c.policySource = source;
     c.policyDay = state.day;
-    if (announce && changed) addNews(state, 'statement', `${c.name}「${policy.statement}」`, [id]);
+    if (announce && changed && !this.muteStatements?.(id)) addNews(state, 'statement', `${c.name}「${policy.statement}」`, [id]);
     this.onPolicyApplied();
   }
 

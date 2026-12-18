@@ -5,7 +5,7 @@ import { buildAiIndex, newFieldMemory, runAutoBuild, runFieldAI, type FieldMemor
 import type { LlmConfig } from './ai/llm';
 import { GeneralStaff } from './ai/staff';
 import { processCommands } from './game/commands';
-import { newContext, type RejectedCommand, type TickContext } from './game/events';
+import { newContext, type GameEvent, type RejectedCommand, type TickContext } from './game/events';
 import { addNews } from './game/helpers';
 import { applyDevScenario } from './devScenario';
 import { createInitialState } from './game/state';
@@ -24,6 +24,8 @@ export type RoomOptions = {
   /** サドンデス */
   suddenDeath?: boolean;
   llm: LlmConfig | null;
+  /** 作戦部（テンプレ）のあと・現場層の前に毎回呼ぶ（LLM CPU国が方針を重ねる口） */
+  afterStaff?: (room: Room, events: GameEvent[]) => void;
   /** テスト用：1日のミリ秒を固定する */
   msPerDayOverride?: number;
   onUpdate?: (room: Room) => void;
@@ -52,6 +54,7 @@ export class Room {
   /** ゲーム開始（AIの初期方針を入れ、時計を動かす） */
   start(autoRun = true): void {
     this.staff.start();
+    this.opts.afterStaff?.(this, []);
     this.collectAiCommands();
     if (autoRun) this.schedule();
   }
@@ -124,6 +127,7 @@ export class Room {
     this.queue = [];
     runDay(this.state, ctx, queue);
     this.staff.onDay(ctx.events);
+    this.opts.afterStaff?.(this, ctx.events);
     this.collectAiCommands();
     if (ctx.rejected.length) this.opts.onRejected?.(this, ctx.rejected);
     this.opts.onUpdate?.(this);
@@ -142,6 +146,7 @@ export class Room {
     this.queue = [];
     processCommands(this.state, ctx, queue);
     this.staff.onDay(ctx.events);
+    this.opts.afterStaff?.(this, ctx.events);
     if (ctx.rejected.length) this.opts.onRejected?.(this, ctx.rejected);
     this.opts.onUpdate?.(this);
   }

@@ -230,6 +230,38 @@ export class Match {
     return { msg, to };
   }
 
+  /**
+   * LLM CPU国の発言を載せる（プレイヤーではないので、送り主は cpu:国id）
+   * ally は、その国と同じ同盟の人にだけ届く
+   */
+  postCpuChat(countryId: CountryId, channel: ChatChannel, text: string): { msg: ChatMessage; to: string[] | null } | null {
+    const state = this.room?.state;
+    if (!state) return null;
+    let to: string[] | null = null;
+    if (channel === 'ally') {
+      if (!state.countries[countryId].faction) return null;
+      to = this.players.filter((x) => x.countryId && sameFaction(state, countryId, x.countryId)).map((x) => x.id);
+    }
+    const msg: ChatMessage = {
+      id: ++this.chatSeq,
+      channel,
+      from: `cpu:${countryId}`,
+      name: state.countries[countryId].name,
+      countryId,
+      text: [...text].slice(0, MATCH_SETTINGS.CHAT_MAX).join(''),
+      at: Date.now(),
+      day: state.day,
+    };
+    this.chatLog.push({ msg, to });
+    if (this.chatLog.length > MATCH_SETTINGS.CHAT_KEEP) this.chatLog.splice(0, this.chatLog.length - MATCH_SETTINGS.CHAT_KEEP);
+    return { msg, to };
+  }
+
+  /** チャットの記録をすべて（LLM CPU国が読む。同盟チャットの絞り込みは読む側でする） */
+  allChat(): ChatMessage[] {
+    return this.chatLog.map((x) => x.msg);
+  }
+
   /** その人が読めるこれまでのチャット */
   chatHistory(playerId: string): ChatMessage[] {
     return this.chatLog.filter((x) => !x.to || x.to.includes(playerId)).map((x) => x.msg);

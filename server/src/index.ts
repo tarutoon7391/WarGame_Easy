@@ -5,9 +5,12 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
-import type { ClientToServer, Command, CountryId, CountryMeta, ServerToClient } from '../../shared/types';
+import type { ChatMessage, ClientToServer, Command, CountryId, CountryMeta, ServerToClient } from '../../shared/types';
 import { MAJOR_IDS } from '../../shared/constants';
-import { llmConfigFromEnv, llmStats, verifyApiKey } from './ai/llm';
+import { attachLlmCpu } from './llmcpu/attach';
+import { readLlmCpuConfig, startupLine } from './llmcpu/config';
+import type { LlmCpuController } from './llmcpu/controller';
+import { badgeStats, initLlmClient, llmCpuStats } from './llmcpu/llmClient';
 import { focusesOf, loadGameData, minorFocusScale } from './data';
 import { KIND_WEIGHTS, MINOR_FLAVOR, MINOR_REGIONS } from './minorFlavor';
 import { isPlayableId } from './game/helpers';
@@ -21,7 +24,11 @@ const PORT = Number(process.env.PORT) || 3000;
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 30;
 const IDLE_MS = 3 * 60 * 1000; // 誰もつながっていないルームを片付けるまでの時間
 const LOBBY_GRACE_MS = 60 * 1000; // ロビーで切断した人を外すまでの時間（ゲーム中は外さない）
-const llm = llmConfigFromEnv();
+// LLM を呼ぶのは LLM CPU（server/src/llmcpu）だけ。キーを入れただけでは呼ばない（LLM_CPU_ENABLED が要る）
+const llmCpu = readLlmCpuConfig();
+initLlmClient(llmCpu);
+/** ルームコード → その部屋の LLM CPU */
+const llmCpus = new Map<string, LlmCpuController>();
 
 type SocketData = { code?: string; playerId?: string; countryId?: CountryId };
 type GameSocket = Socket<ClientToServer, ServerToClient, Record<string, never>, SocketData>;
@@ -44,7 +51,7 @@ const lastActive = new Map<string, number>();
 app.get('/healthz', (_req, res) => {
   let players = 0;
   for (const m of matches.values()) players += m.connectedCount;
-  res.json({ ok: true, rooms: matches.size, players, llm: llmStats });
+  res.json({ ok: true, rooms: matches.size, players, llm: badgeStats(), llmCpu: { enabled: llmCpu.enabled, reason: llmCpu.reason, ...llmCpuStats } });
 });
 
 /** 小国を選ぶ画面に出す、その国らしさ（地域・得意分野・方針の名前） */
@@ -138,7 +145,8 @@ function makeRoom(match: Match, humanCountries: CountryId[]): Room {
     fixedRoutes: match.fixedRoutes,
     alliances: match.alliances,
     suddenDeath: match.suddenDeath,
-    llm: llmStats.disabled ? null : llm,
+    llm: null,
+    afterStaff: (r, events) => llmCpus.get(r.id)?.afterStaff(events),
     msPerDayOverride: process.env.MS_PER_DAY ? Number(process.env.MS_PER_DAY) : undefined,
     onUpdate: broadcastState,
     onRejected: (r, rejected) => {
@@ -147,9 +155,18 @@ function makeRoom(match: Match, humanCountries: CountryId[]): Room {
       }
     },
   });
+  const cpu = attachLlmCpu(llmCpu, match, room, (r) => deliverChat(match, r));
+  if (cpu) llmCpus.set(match.code, cpu);
   room.start();
   console.log(`[room] ${match.code} 開始 (人間: ${humanCountries.join(',')}) / ルーム数 ${matches.size}`);
   return room;
+}
+
+/** チャットを部屋の人に届ける（to が null なら全員） */
+function deliverChat(match: Match, r: { msg: ChatMessage; to: string[] | null }): void {
+  for (const s of socketsOf(match.code)) {
+    if (s.data.playerId && (!r.to || r.to.includes(s.data.playerId))) s.emit('chat', r.msg);
+  }
 }
 
 function disposeMatch(code: string, message?: string): void {
@@ -161,6 +178,8 @@ function disposeMatch(code: string, message?: string): void {
   }
   for (const p of match.players) playerSockets.delete(p.id);
   match.room?.dispose();
+  llmCpus.get(code)?.dispose();
+  llmCpus.delete(code);
   matches.delete(code);
   lastActive.delete(code);
   console.log(`[room] ${code} 終了 / ルーム数 ${matches.size}`);
@@ -255,7 +274,7 @@ setInterval(() => {
 }, 15 * 1000).unref();
 
 io.on('connection', (socket: GameSocket) => {
-  socket.emit('welcome', { countries: countryMeta(), llmMode: llm && !llmStats.disabled ? 'llm' : 'mock', routes: routeList() });
+  socket.emit('welcome', { countries: countryMeta(), llmMode: llmCpu.enabled ? 'llm' : 'mock', routes: routeList() });
 
   // 1人で遊ぶ：自分だけのルームを作ってすぐ始める
   socket.on('startGame', (data) => {
@@ -384,9 +403,9 @@ io.on('connection', (socket: GameSocket) => {
     const r = cur.match.postChat(cur.player.id, data.channel, data.text);
     if (typeof r === 'string') return notice(socket, r);
     lastActive.set(cur.match.code, Date.now());
-    for (const s of socketsOf(cur.match.code)) {
-      if (s.data.playerId && (!r.to || r.to.includes(s.data.playerId))) s.emit('chat', r.msg);
-    }
+    deliverChat(cur.match, r);
+    // 人間の書き込みだけを LLM CPU に渡す（CPU同士の会話は連鎖させない）
+    llmCpus.get(cur.match.code)?.onHumanChat(r.msg);
   });
 
   socket.on('disconnect', () => {
@@ -425,6 +444,5 @@ async function setupClient(): Promise<void> {
 await setupClient();
 server.listen(PORT, () => {
   console.log(`WarGame_Easy サーバー起動: http://localhost:${PORT} ${DEV ? '(開発モード)' : ''}`);
-  console.log(llm ? `作戦部: LLM (${llm.model}, effort=${llm.effort ?? '指定なし'})` : '作戦部: モックLLM（ANTHROPIC_API_KEY なし）');
-  void verifyApiKey();
+  console.log(startupLine(llmCpu));
 });

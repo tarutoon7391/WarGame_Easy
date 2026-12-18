@@ -60,6 +60,7 @@ export function shareView(prev: GameView | null, next: GameView): GameView {
     factions: shareValue(prev.factions, next.factions),
     battles: shareValue(prev.battles, next.battles),
     supplyBases: shareValue(prev.supplyBases, next.supplyBases),
+    intel: shareValue(prev.intel, next.intel),
     worldline: shareValue(prev.worldline, next.worldline),
     chronicle: prev.chronicle.length === next.chronicle.length ? prev.chronicle : next.chronicle,
     history: prev.history.length === next.history.length ? prev.history : next.history,

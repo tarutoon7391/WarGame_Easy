@@ -9,6 +9,7 @@ import { proposePeace, respondPeace, truceLeft } from './peace';
 import type { TickContext } from './events';
 import { advanceGoal, goalPath, haltAction, startReturn, stopDivision } from './orders';
 import { canFrontAgainst } from './fronts';
+import { openingAllianceBlock, openingWarBlock } from './opening';
 
 export { stopDivision };
 import { addNews, atWar, countryName, isCountryId, isFriendly, newId, sameFaction } from './helpers';
@@ -91,6 +92,9 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (state.declarations.some((d) => d.from === cmd.countryId && d.to === t)) return 'すでに宣戦布告を通告しています';
       const truce = truceLeft(state, cmd.countryId, t);
       if (truce > 0) return `停戦中です（あと${truce}日は宣戦できません）`;
+      // 試合開始から1か月は、人もAIも宣戦できない
+      const opening = openingWarBlock(state);
+      if (opening) return opening;
       revealIfRouteDriven(state, cmd.countryId, 'war', t);
       beginDeclaration(state, ctx, cmd.countryId, t);
       return null;
@@ -102,7 +106,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
       if (!country.major && country.controller !== 'human') return 'AIの小国は同盟を申し込みません';
       // 主要国から小国へは、人間が動かす主要国だけ（AIの主要国は今までどおり小国へは申し込まない）
       if (country.major && !state.countries[t].major && country.controller !== 'human') return 'AIの主要国は小国へ同盟を申し込みません';
-      const reason = canAlly(state, cmd.countryId, t);
+      const reason = canAlly(state, cmd.countryId, t) ?? openingAllianceBlock(state, cmd.countryId, t);
       if (reason) return reason;
       if (state.proposals.some((p) => (p.from === cmd.countryId && p.to === t) || (p.from === t && p.to === cmd.countryId))) {
         return 'すでに同盟の提案が出ています';
@@ -120,7 +124,7 @@ export function applyCommand(state: GameState, ctx: TickContext, cmd: Command): 
         addNews(state, 'alliance', `${country.name}は${countryName(state, from)}の同盟提案を断った。`, [from, cmd.countryId]);
         return null;
       }
-      const reason = canAlly(state, from, cmd.countryId);
+      const reason = canAlly(state, from, cmd.countryId) ?? openingAllianceBlock(state, from, cmd.countryId);
       if (reason) return reason;
       formAlliance(state, ctx, from, cmd.countryId);
       return null;

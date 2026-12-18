@@ -1,5 +1,6 @@
 // サーバーとクライアントで共有する型。
 // ゲーム状態の「正しい値」はサーバーだけが持ち、クライアントは buildView() で作った見え方を受け取る。
+import type { Intel } from './intel';
 
 /** 国のID。主要国（プレイ可能）は MAJOR_IDS、それ以外は小国（server/data/countries.json） */
 export type CountryId = string;
@@ -241,6 +242,8 @@ export type Battle = {
   defenderOrg: number; // 0〜1（平均）
   fromStateIds: string[];
   startedDay: number;
+  /** 画面用：自国・同盟国が関わらず、見えない場所の戦闘。師団数と組織力は送らない（0 になっている） */
+  hidden?: boolean;
 };
 
 export type NewsKind =
@@ -333,9 +336,17 @@ export type GameState = {
   history: HistoryPoint[];
 };
 
-/** クライアントに送る「その国から見た」状態。今は全情報を見せる（霧は Phase 3） */
+/**
+ * クライアントに送る「その国から見た」状態。
+ * 同盟国以外の国の師団数・工場数・人的資源などは送らず、intel の5段階の目安だけ送る（server/src/game/view.ts）
+ */
 export type GameView = Omit<GameState, 'rngState' | 'nextId' | 'edges' | 'supplyLog' | 'routes'> & {
   viewer: CountryId | null;
+  /**
+   * 数字を隠している国（同盟国以外）→ 5段階の目安。ここに載っている国の州の工場・生産・人的資源は 0 で届く。
+   * 観戦中（自国が降伏した）・ゲーム終了後・viewer なしのときは空（全部見える）
+   */
+  intel: Record<CountryId, Intel>;
 };
 
 /** 接続時に一度だけ送る変化しないデータ */

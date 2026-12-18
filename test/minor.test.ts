@@ -15,6 +15,7 @@ import { advance, quietState, spawn } from './helpers';
 
 test('小国への宣戦は準備10日で開戦する', () => {
   const state = quietState();
+  state.day = BALANCE.OPENING_PEACE_DAYS; // 開始1か月の宣戦禁止が明けた日から
   advance(state, 1, [{ type: 'declareWar', countryId: 'GER', targetCountryId: 'AUS' }]);
   const d = state.declarations.find((x) => x.from === 'GER' && x.to === 'AUS');
   assert.ok(d, '宣戦通告がない');

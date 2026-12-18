@@ -11,6 +11,7 @@ import { advance, clearDivisions, landBorder, quietState, spawn } from './helper
 
 test('人どうし：停戦を申し込んで受けると戦争が終わり、すぐまた宣戦もできる', () => {
   const state = quietState();
+  state.day = BALANCE.OPENING_PEACE_DAYS; // 開始1か月の宣戦禁止が明けた日から
   const ctx = newContext();
   startWar(state, ctx, 'GER', 'FRA');
   assert.equal(applyCommand(state, ctx, { type: 'proposePeace', countryId: 'GER', targetCountryId: 'FRA' }), null);

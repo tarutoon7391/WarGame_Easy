@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
-import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, offshoreDivisions, orgRatio, ownBorderCountries } from '../../lib/game';
+import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, offshoreDivisions, orgRatio, ownBorderCountries, stateFactoryText, stateSeen } from '../../lib/game';
 import { DivCount } from '../DivCount';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
@@ -78,7 +78,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
         <b>{s.victoryPoints}</b>
         <span>工場</span>
         <b>
-          民{s.civFactories}・軍{s.milFactories}（枠{s.factorySlots}）
+          {stateFactoryText(view, s.id, '・')}（枠{s.factorySlots}）
         </b>
         <span>人的資源</span>
         <b>+{s.manpower}/日</b>
@@ -99,11 +99,11 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
         <Section title="戦闘中">
           <div className="battle-box">
             <div>
-              攻撃 {battle.attackers.map((c) => view.countries[c].name).join('・')} {battle.attackerDivisions}師団
+              攻撃 {battle.attackers.map((c) => view.countries[c].name).join('・')} {battle.hidden ? '？' : battle.attackerDivisions}師団
               <Bar value={battle.attackerOrg} color="#d0473a" title="攻撃側の組織力" />
             </div>
             <div>
-              防御 {battle.defenders.map((c) => view.countries[c].name).join('・')} {battle.defenderDivisions}師団
+              防御 {battle.defenders.map((c) => view.countries[c].name).join('・')} {battle.hidden ? '？' : battle.defenderDivisions}師団
               <Bar value={battle.defenderOrg} color="#4c8fd6" title="防御側の組織力" />
             </div>
           </div>
@@ -213,6 +213,9 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
             </div>
           ))}
         </Section>
+      )}
+      {!stateSeen(view, adjacency, me, s.id) && (
+        <div className="muted small">この州の師団は見えません。自国か同盟国の州と陸で接するか、攻め込むと見えます。</div>
       )}
     </div>
   );

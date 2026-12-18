@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../../shared/constants';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { allianceFull, atWar, buildAdjacency, warGroups, declared, divisionsOf, exitDays, factoryTotals, majors, minors, neighborCountries, sameFaction, truceLeft, victoryPoints } from '../../lib/game';
+import { IntelPips } from '../IntelGauge';
+import { allianceFull, atWar, isHidden, buildAdjacency, warGroups, declared, divisionsOf, exitDays, factoryTotals, majors, minors, neighborCountries, sameFaction, truceLeft, victoryPoints } from '../../lib/game';
 import { PlayerTag } from '../PlayerTag';
 import { Icon } from '../Icon';
 import { Chip, Section } from '../ui';
@@ -177,7 +178,16 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                   <span className={`tag ${rel.cls}`}>{rel.text}</span>
                 </div>
                 <div className="muted small">
-                  <Icon name="vp" /> {victoryPoints(view, c)}　<Icon name="division" /> {divisionsOf(view, c).length}　<Icon name="civ" /> {f.civ}　<Icon name="mil" /> {f.mil}
+                  {isHidden(view, c) ? (
+                    <>
+                      <Icon name="vp" /> {victoryPoints(view, c)}　<Icon name="division" /> <IntelPips view={view} c={c} kind="divisions" />　<Icon name="civ" />{' '}
+                      <IntelPips view={view} c={c} kind="civ" />　<Icon name="mil" /> <IntelPips view={view} c={c} kind="mil" />
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="vp" /> {victoryPoints(view, c)}　<Icon name="division" /> {divisionsOf(view, c).length}　<Icon name="civ" /> {f.civ}　<Icon name="mil" /> {f.mil}
+                    </>
+                  )}
                   {cc.policySource !== 'default' && cc.controller === 'ai' && cc.policy.statement && (
                     <div className="statement">「{cc.policy.statement}」</div>
                   )}
@@ -282,7 +292,15 @@ export function DiplomacyPanel({ view, staticData, me, selectedState, onCommand 
                   <Chip view={view} id={c} />
                   <PlayerTag countryId={c} humanOnly />
                   <span className="muted small dip-stats">
-                    点{victoryPoints(view, c)} 師{divisionsOf(view, c).length} 工{f.civ + f.mil}
+                    {isHidden(view, c) ? (
+                      <>
+                        点{victoryPoints(view, c)} 師<IntelPips view={view} c={c} kind="divisions" /> 工<IntelPips view={view} c={c} kind="factories" />
+                      </>
+                    ) : (
+                      <>
+                        点{victoryPoints(view, c)} 師{divisionsOf(view, c).length} 工{f.civ + f.mil}
+                      </>
+                    )}
                   </span>
                   <span className={`tag ${rel.cls}`}>{rel.text}</span>
                 </div>

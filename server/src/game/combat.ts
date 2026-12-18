@@ -1,6 +1,6 @@
 // 戦闘（毎日の処理）と占領・退却
 import { BALANCE, DIVISION_STATS, TERRAIN_FACTOR } from '../../../shared/constants';
-import type { Battle, CountryId, Division, GameState } from '../../../shared/types';
+import type { Battle, CountryId, Division, GameState, Terrain } from '../../../shared/types';
 import { captureState } from './diplomacy';
 import type { TickContext } from './events';
 import { neighbors } from './graph';
@@ -10,21 +10,32 @@ import { isStarving } from './supply';
 
 export function attackPower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
-  let p = DIVISION_STATS[d.type].attack * (d.strength / 100) * (1 + c.modifiers.attack);
-  if (d.attackBySea) p *= Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + c.modifiers.seaAttack));
+  const stats = DIVISION_STATS[d.type];
+  let p = stats.attack * (d.strength / 100) * (1 + c.modifiers.attack);
+  // 独自の師団（コマンドなど）は海越しの攻撃がさらに強い
+  if (d.attackBySea) p *= Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + c.modifiers.seaAttack + (stats.seaAttack ?? 0)));
   if (isStarving(d)) p *= BALANCE.UNSUPPLIED_POWER;
   return p;
 }
 
 export function defensePower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
-  let p = DIVISION_STATS[d.type].defense * (d.strength / 100) * (1 + c.modifiers.defense);
+  const stats = DIVISION_STATS[d.type];
+  // 独自の師団（遊撃隊）は自国の元の領土で守ると防御が上がる
+  const core = stats.coreDefense && state.states[d.stateId]?.core === d.owner ? stats.coreDefense : 0;
+  let p = stats.defense * (d.strength / 100) * (1 + c.modifiers.defense + core);
   if (d.org <= 0) p *= BALANCE.ORGLESS_DEFENSE_FACTOR;
   if (isStarving(d)) p *= BALANCE.UNSUPPLIED_POWER;
   return p;
 }
 
 /** 戦闘を1日ぶん進める。戦闘した師団のIDを返す */
+/** 攻めるときの地形補正（独自の師団のアルピーニは山でも不利にならない） */
+export function terrainFactor(d: Division, terrain: Terrain): number {
+  const m = DIVISION_STATS[d.type].mountainAttack;
+  return terrain === 'mountain' && m !== undefined ? m : TERRAIN_FACTOR[terrain];
+}
+
 export function processCombat(state: GameState, ctx: TickContext): Set<string> {
   const inCombat = new Set<string>();
   const byTarget = new Map<string, Division[]>();
@@ -66,11 +77,11 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
     }
 
     // ---- ダメージ計算 ----
-    const terrain = TERRAIN_FACTOR[target.terrain];
-    const atkSum = attackers.reduce((s, d) => s + attackPower(state, d), 0);
+    // 地形補正は師団ごとにかける（アルピーニは山でも不利にならない）
+    const atkSum = attackers.reduce((s, d) => s + attackPower(state, d) * terrainFactor(d, target.terrain), 0);
     const defSum = defenders.reduce((s, d) => s + defensePower(state, d), 0);
     const dmgToDef =
-      (atkSum * terrain * randomRange(state, BALANCE.RANDOM_MIN, BALANCE.RANDOM_MAX) * BALANCE.ORG_DAMAGE_FACTOR) /
+      (atkSum * randomRange(state, BALANCE.RANDOM_MIN, BALANCE.RANDOM_MAX) * BALANCE.ORG_DAMAGE_FACTOR) /
       defenders.length;
     const dmgToAtk =
       (defSum * randomRange(state, BALANCE.RANDOM_MIN, BALANCE.RANDOM_MAX) * BALANCE.ORG_DAMAGE_FACTOR) /

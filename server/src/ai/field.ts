@@ -1,5 +1,6 @@
 // AI 現場層（普通のコード、毎日動く）。今の方針に従って、人間と同じ Command を作るだけ
-import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, MAJOR_IDS, canBuildDivision, divisionKind, specialDivisionOf } from '../../../shared/constants';
+import type { DivisionType } from '../../../shared/types';
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { canAlly } from '../game/diplomacy';
 import { pickFactoryState } from '../game/commands';
@@ -108,10 +109,18 @@ function planProduction(state: GameState, id: CountryId, idx: AiIndex, cmds: Com
   const r = c.policy.productionRatio;
   const tankShare = r.tank / Math.max(0.0001, r.tank + r.infantry);
   const divs = divsOf(idx, id);
-  const tanks = divs.filter((d) => d.type === 'tank').length + c.productionQueue.filter((q) => q.item === 'tank').length;
+  const tanks = divs.filter((d) => divisionKind(d.type) === 'tank').length + c.productionQueue.filter((q) => divisionKind(q.item) === 'tank').length;
   const total = divs.length + c.productionQueue.length;
-  let item: 'infantry' | 'tank' = tanks / Math.max(1, total) < tankShare ? 'tank' : 'infantry';
-  if (item === 'infantry' && c.manpowerPool < DIVISION_STATS.infantry.manpower && tankShare > 0) item = 'tank';
+  let kind: 'infantry' | 'tank' = tanks / Math.max(1, total) < tankShare ? 'tank' : 'infantry';
+  if (kind === 'infantry' && c.manpowerPool < DIVISION_STATS.infantry.manpower && tankShare > 0) kind = 'tank';
+  // 独自の師団が作れるなら、同じ兵科のうち SPECIAL_AI_SHARE ほどを独自の師団にする
+  let item: DivisionType = kind;
+  const sp = specialDivisionOf(id);
+  if (sp && divisionKind(sp) === kind && canBuildDivision(c, sp) && c.manpowerPool >= DIVISION_STATS[sp].manpower) {
+    const same = divs.filter((d) => divisionKind(d.type) === kind).length + c.productionQueue.filter((q) => divisionKind(q.item) === kind).length;
+    const special = divs.filter((d) => d.type === sp).length + c.productionQueue.filter((q) => q.item === sp).length;
+    if (special < (same + 1) * BALANCE.SPECIAL_AI_SHARE) item = sp;
+  }
   cmds.push({ type: 'build', countryId: id, item });
 }
 

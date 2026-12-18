@@ -1,5 +1,5 @@
 // モックLLM：APIキーがないときに、ルールベースで方針を返す（開発・テスト用）
-import { BALANCE, rankedIds } from '../../../shared/constants';
+import { BALANCE, divisionKind, rankedIds } from '../../../shared/constants';
 import { isoToDay } from '../../../shared/dates';
 import type { CountryId, GameState, Policy } from '../../../shared/types';
 import { availableFocuses } from '../game/focus';
@@ -12,7 +12,7 @@ import { personalityOf } from './routes';
 export function factionPower(state: GameState, c: CountryId): number {
   let sum = 0;
   for (const m of [c, ...alliesOf(state, c)]) {
-    for (const d of divisionsOf(state, m)) sum += (d.type === 'tank' ? 1.6 : 1) * (d.strength / 100);
+    for (const d of divisionsOf(state, m)) sum += (divisionKind(d.type) === 'tank' ? 1.6 : 1) * (d.strength / 100);
   }
   return sum;
 }
@@ -20,7 +20,7 @@ export function factionPower(state: GameState, c: CountryId): number {
 /** その国だけの戦力（同盟国は数えない） */
 export function ownPower(state: GameState, c: CountryId): number {
   let sum = 0;
-  for (const d of divisionsOf(state, c)) sum += (d.type === 'tank' ? 1.6 : 1) * (d.strength / 100);
+  for (const d of divisionsOf(state, c)) sum += (divisionKind(d.type) === 'tank' ? 1.6 : 1) * (d.strength / 100);
   return sum;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MAP_WIDTH } from '../../../shared/constants';
+import { MAP_WIDTH, divisionKind } from '../../../shared/constants';
 import type { Command, CountryId, GameView, StaticData } from '../../../shared/types';
 import { atWar, buildAdjacency, isFriendly, offshoreDivisions, offshoreTarget } from '../lib/game';
 import { usePhone } from '../lib/usePhone';
@@ -415,7 +415,7 @@ export function GameScreen(props: Props) {
         hostile = plan.hostile;
       }
     }
-    const inf = divs.filter((d) => d.type === 'infantry').length;
+    const inf = divs.filter((d) => divisionKind(d.type) === 'infantry').length;
     const froms = [...byFrom.keys()];
     const fromName = froms.length === 1 ? view.states[froms[0]].name : `${froms.length}州`;
     const toName = view.states[confirm.to].name;

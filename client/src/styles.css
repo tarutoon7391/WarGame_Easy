@@ -927,6 +927,14 @@ select {
   background: #4a3a1c;
   color: #f2cf8a;
 }
+/* 独自の師団：金の枠で目立たせる。名前が長いので少し詰める */
+.div-type.special {
+  box-shadow: inset 0 0 0 1px #d9a441;
+  font-size: 10px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+}
 .div-bars {
   display: flex;
   flex-direction: column;
@@ -2388,6 +2396,10 @@ input:focus {
 }
 .ph-head-title {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 700;
 }
 .ph-grow3,
@@ -5001,4 +5013,18 @@ body {
     min-height: 38px;
     font-size: 14px;
   }
+}
+
+/* 独自の師団の生産ボタン（PC） */
+.special-build {
+  margin-top: 6px;
+}
+.special-build .btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.special-build small {
+  color: var(--muted);
 }

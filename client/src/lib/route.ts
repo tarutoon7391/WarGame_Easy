@@ -20,10 +20,11 @@ export type RoutePlan = {
   hostile: number;
 };
 
-/** 師団の種類のうち、いちばん遅いもの（歩兵がいれば歩兵） */
+/** 師団の種類のうち、いちばん遅いもの（独自の師団もあるので速さで比べる） */
 export function slowestType(types: Iterable<DivisionType>): DivisionType {
-  for (const t of types) if (t === 'infantry') return 'infantry';
-  return 'tank';
+  let slow: DivisionType = 'tank';
+  for (const t of types) if (DIVISION_STATS[t].speed < DIVISION_STATS[slow].speed) slow = t;
+  return slow;
 }
 
 /**

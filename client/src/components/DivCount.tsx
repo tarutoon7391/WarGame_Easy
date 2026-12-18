@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DIVISION_STATS } from '../../../shared/constants';
+import { DIVISION_STATS, DIVISION_TYPES } from '../../../shared/constants';
 import type { Division, DivisionType } from '../../../shared/types';
 import { orgRatio } from '../lib/game';
 
@@ -13,7 +13,8 @@ type Props = {
   rank?: (d: Division) => number;
 };
 
-const TYPES: DivisionType[] = ['infantry', 'tank'];
+/** 兵科ごとに数を決める（独自の師団は別に数える） */
+const TYPES: DivisionType[] = DIVISION_TYPES;
 
 /** 元気な師団（組織力→戦力の順）から先に選ぶ。rank があればそれを最優先 */
 function bestBy(divs: Division[], n: number, rank?: (d: Division) => number): string[] {
@@ -94,7 +95,7 @@ export function DivCount({ mine, selected, onChange, rank }: Props) {
       {TYPES.filter((t) => byType(t).length > 0).map((t) => {
         const total = byType(t).length;
         const n = count(t);
-        const name = DIVISION_STATS[t].name;
+        const name = DIVISION_STATS[t].short ?? DIVISION_STATS[t].name;
         return (
           <span key={t} className="dc-type">
             <span className="dc-name">{name}</span>

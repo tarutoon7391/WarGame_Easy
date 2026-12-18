@@ -19,7 +19,7 @@ import {
   truceLeft,
   warGroups,
 } from '../../lib/game';
-import { BALANCE } from '../../../../shared/constants';
+import { BALANCE, DIVISION_STATS, canBuildDivision, divisionKind, specialDivisionOf } from '../../../../shared/constants';
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
 import { FactionRow, WarRow } from '../WarList';
@@ -36,7 +36,7 @@ type Base = { view: GameView; me: CountryId; onCommand: (cmd: Command) => void }
 export function PhoneMilitary({ view, me, onCommand, staticData }: Base & { staticData: StaticData }) {
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const divs = divisionsOf(view, me);
-  const inf = divs.filter((d) => d.type === 'infantry').length;
+  const inf = divs.filter((d) => divisionKind(d.type) === 'infantry').length;
   const unassigned = divs.filter((d) => !d.front && !d.garrison);
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const mine = view.countries[me];
@@ -120,11 +120,15 @@ export function PhoneMilitary({ view, me, onCommand, staticData }: Base & { stat
 }
 
 // ---------- 生産 ----------
-const ITEM_NAME: Record<BuildItem, string> = { infantry: '歩兵', tank: '戦車', civFactory: '民需', milFactory: '軍需' };
+const FACTORY_NAME = { civFactory: '民需', milFactory: '軍需' } as const;
+const itemName = (item: BuildItem): string => (item === 'civFactory' || item === 'milFactory' ? FACTORY_NAME[item] : DIVISION_STATS[item].name);
 
 export function PhoneProduction({ view, me, onCommand }: Base) {
   const c = view.countries[me];
   const build = (item: BuildItem) => onCommand({ type: 'build', countryId: me, item });
+  // 独自の師団は作れるようになってから出す（詰めすぎないように）
+  const sp = specialDivisionOf(me);
+  const special = sp && canBuildDivision(c, sp) ? sp : null;
   const auto = c.autoBuild ?? { factories: false, divisions: false };
   const autoBtn = (key: 'factories' | 'divisions', label: string) => (
     <button
@@ -161,12 +165,17 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
         <button className="ph-btn wide" onClick={() => build('tank')}>
           <Icon name="tank" decorative /> ＋戦車
         </button>
+        {special && (
+          <button className="ph-btn wide" onClick={() => build(special)} aria-label={`${DIVISION_STATS[special].name}を作る：${DIVISION_STATS[special].note}`}>
+            <Icon name={divisionKind(special)} decorative /> ＋{DIVISION_STATS[special].short}
+          </button>
+        )}
       </div>
       <div className="ph-grow3">
         <FitList
           items={c.productionQueue.map((q) => ({
             id: q.id,
-            name: ITEM_NAME[q.item],
+            name: itemName(q.item),
             progress: q.progress / q.cost,
             note: q.progress >= q.cost - 1e-6 ? '人員待ち' : `${Math.round((q.progress / q.cost) * 100)}%`,
           }))}
@@ -190,7 +199,7 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
         <FitList
           items={c.constructionQueue.map((q) => ({
             id: q.id,
-            name: `${ITEM_NAME[q.item]}・${view.states[q.stateId]?.name ?? '?'}`,
+            name: `${itemName(q.item)}・${view.states[q.stateId]?.name ?? '?'}`,
             progress: q.progress / q.cost,
             note: `${Math.round((q.progress / q.cost) * 100)}%`,
           }))}

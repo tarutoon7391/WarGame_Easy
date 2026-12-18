@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DIVISION_STATS, TERRAIN_NAME } from '../../../../shared/constants';
+import { DIVISION_STATS, DIVISION_TYPES, TERRAIN_NAME, divisionKind } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
 import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, offshoreDivisions, orgRatio, ownBorderCountries } from '../../lib/game';
 import { DivCount } from '../DivCount';
@@ -35,7 +35,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
   const s = view.states[selectedState];
   const divs = divisionsIn(view, s.id);
   // 沖の師団を選んでいるときは、その師団だけを並べる
-  const mine = (offshore ? offshoreDivisions(view, me, s.id, offshore) : divs.filter((d) => d.owner === me)).sort((a, b) => (a.type === b.type ? (a.id < b.id ? -1 : 1) : a.type === 'tank' ? -1 : 1));
+  const mine = (offshore ? offshoreDivisions(view, me, s.id, offshore) : divs.filter((d) => d.owner === me)).sort((a, b) => (a.type === b.type ? (a.id < b.id ? -1 : 1) : DIVISION_TYPES.indexOf(b.type) - DIVISION_TYPES.indexOf(a.type)));
   const byOwner = new Map<CountryId, Division[]>();
   for (const d of divs) {
     if (d.owner === me) continue;
@@ -142,7 +142,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
               {mine.map((d) => (
                 <label key={d.id} className={`div-row ${selectedSet.has(d.id) ? 'on' : ''}`}>
                   <input type="checkbox" checked={selectedSet.has(d.id)} onChange={() => toggle(d.id)} />
-                  <span className={`div-type ${d.type}`}>{DIVISION_STATS[d.type].name}</span>
+                  <span className={`div-type ${divisionKind(d.type)}${divisionKind(d.type) !== d.type ? ' special' : ''}`} title={DIVISION_STATS[d.type].note ? `${DIVISION_STATS[d.type].name}：${DIVISION_STATS[d.type].note}` : undefined}>{DIVISION_STATS[d.type].short ?? DIVISION_STATS[d.type].name}</span>
                   <span className="div-bars">
                     <Bar value={d.strength / 100} color="#4caf7a" title={`戦力 ${Math.round(d.strength)}`} />
                     <Bar value={orgRatio(d)} color="#d9a441" title={`組織力 ${d.org.toFixed(1)}`} />
@@ -206,7 +206,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
           {others.map(({ c, ds }) => (
             <div key={c} className="other-row">
               <Chip view={view} id={c} />
-              <UnitCount infantry={ds.filter((d) => d.type === 'infantry').length} tank={ds.filter((d) => d.type === 'tank').length} />
+              <UnitCount infantry={ds.filter((d) => divisionKind(d.type) === 'infantry').length} tank={ds.filter((d) => divisionKind(d.type) === 'tank').length} />
               <span className="muted small">
                 戦力{Math.round(ds.reduce((a, d) => a + d.strength, 0) / ds.length)}％
               </span>

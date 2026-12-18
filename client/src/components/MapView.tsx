@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
+import { DIVISION_STATS, TERRAIN_NAME, divisionKind } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView, PlayerInfo } from '../../../shared/types';
 import geoJson from '../generated/geo.json';
 import { atWar, isFriendly } from '../lib/game';
@@ -1354,7 +1354,7 @@ export function MapView({
       const key = `${d.stateId}>${d.moveTo}>${d.owner}`;
       const hostile = !isFriendly(view, d.owner, states[d.moveTo].owner);
       const prog = d.moveDaysTotal > 0 ? Math.max(0, Math.min(1, 1 - d.moveDaysLeft / d.moveDaysTotal)) : 0;
-      const inf = d.type === 'infantry' ? 1 : 0;
+      const inf = divisionKind(d.type) === 'infantry' ? 1 : 0;
       const a = m.get(key);
       if (a) {
         a.count++;
@@ -1687,7 +1687,7 @@ export function MapView({
                 .map(([c, ds]) => {
                   const rel = related(c);
                   if (rel) relatedHere = true;
-                  const inf = ds.filter((d) => d.type === 'infantry').length;
+                  const inf = ds.filter((d) => divisionKind(d.type) === 'infantry').length;
                   return `${countries[c].color}|${countries[c].textColor}|${inf}|${ds.length - inf}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
                 })
                 .join(';');
@@ -1702,7 +1702,7 @@ export function MapView({
                 .map(([c, ds]) => {
                   const rel = related(c);
                   if (rel) relatedHere = true;
-                  const inf = ds.filter((d) => d.type === 'infantry').length;
+                  const inf = ds.filter((d) => divisionKind(d.type) === 'infantry').length;
                   return `${countries[c].color}|${countries[c].textColor}|${inf}|${ds.length - inf}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
                 })
                 .join(';');
@@ -1970,7 +1970,7 @@ export function MapView({
 }
 
 function divSummary(ds: Division[]): string {
-  const inf = ds.filter((d) => d.type === 'infantry').length;
+  const inf = ds.filter((d) => divisionKind(d.type) === 'infantry').length;
   const tank = ds.length - inf;
   return `${DIVISION_STATS.infantry.name}${inf}${tank ? `・${DIVISION_STATS.tank.name}${tank}` : ''}`;
 }

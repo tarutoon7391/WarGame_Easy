@@ -1,6 +1,7 @@
 // LLM CPU国に渡す状況の要約。その国から「見えていい情報」だけを短い文章にする
 // 入れるもの：自国の工場・師団、国境を接する国の戦力、同盟関係（公表されている）、直近の大きな出来事（ニュース欄に出たもの）
 // 入れないもの：国境を接していない国の戦力、他国の生産・国家方針・作戦、非公開の提案
+import { divisionKind } from '../../../shared/constants';
 import { dayToIso } from '../../../shared/dates';
 import type { CountryId, GameState, NewsKind } from '../../../shared/types';
 import { borderStates } from '../game/fronts';
@@ -12,7 +13,7 @@ const RECENT_NEWS = 8;
 
 function divCount(state: GameState, c: CountryId): { inf: number; tank: number } {
   const divs = divisionsOf(state, c);
-  return { inf: divs.filter((d) => d.type === 'infantry').length, tank: divs.filter((d) => d.type === 'tank').length };
+  return { inf: divs.filter((d) => divisionKind(d.type) === 'infantry').length, tank: divs.filter((d) => divisionKind(d.type) === 'tank').length };
 }
 
 /** 国境を接している国（降伏済みは除く） */

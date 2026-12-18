@@ -1,5 +1,5 @@
 // 調整用の数値はすべてここにまとめる（バランス調整はこのファイルを触る）
-import type { CountryId, DivisionType, Terrain } from './types';
+import type { CountryId, DivisionKind, DivisionType, SpecialDivisionType, Terrain } from './types';
 
 /** 主要国（プレイできる国）。それ以外の国は小国 */
 /** ランキング（勝利点の表・グラフ）に出す国：主要国と、人間が選んだ小国 */
@@ -27,12 +27,108 @@ export type DivisionStats = {
   moveDays: number; // 海上ルートの基準日数（× SEA_MOVE_MULT × ルートの長さ）
   cost: number; // 生産コスト
   manpower: number; // 必要な人的資源
+  /** 地図の形・数え方（歩兵＝丸、戦車＝ひし形） */
+  kind: DivisionKind;
 };
 
-export const DIVISION_STATS: Record<DivisionType, DivisionStats> = {
-  infantry: { name: '歩兵', attack: 10, defense: 15, maxOrg: 40, speed: 16, moveDays: 5, cost: 100, manpower: 10000 },
-  tank: { name: '戦車', attack: 25, defense: 10, maxOrg: 30, speed: 27, moveDays: 3, cost: 300, manpower: 5000 },
+/** 独自の師団：作れる国・解禁する国家方針・ひとことの説明と、特別な性質 */
+export type SpecialDivisionStats = DivisionStats & {
+  country: CountryId;
+  /** この国家方針を終えると作れる（unlockName はその名前。生産画面に出す） */
+  unlock: string;
+  unlockName: string;
+  /** 生産画面に出す短い説明 */
+  note: string;
+  /** スマホの狭いボタンに出す短い名前 */
+  short: string;
+  /** 山の州を攻めるときの地形補正（ふつうは 0.6。1.0 なら山でも不利にならない） */
+  mountainAttack?: number;
+  /** 海越しの攻撃の上乗せ（国の海上攻撃に足す。+0.6 なら 0.5 倍 → 0.8 倍） */
+  seaAttack?: number;
+  /** 自国の元の領土（中核州）で守るときの防御の上乗せ（+0.2 = +20%） */
+  coreDefense?: number;
 };
+
+const BASE_DIVISIONS: Record<DivisionKind, DivisionStats> = {
+  infantry: { name: '歩兵', attack: 10, defense: 15, maxOrg: 40, speed: 16, moveDays: 5, cost: 100, manpower: 10000, kind: 'infantry' },
+  tank: { name: '戦車', attack: 25, defense: 10, maxOrg: 30, speed: 27, moveDays: 3, cost: 300, manpower: 5000, kind: 'tank' },
+};
+
+/** 主要国8か国の独自の師団（各国1つ）。バランス調整はここの数値を触る */
+export const SPECIAL_DIVISIONS: Record<SpecialDivisionType, SpecialDivisionStats> = {
+  // ドイツ：戦車に歩兵を乗せた師団。戦車より守れるが高い
+  panzerGrenadier: {
+    name: '装甲擲弾兵', short: '擲弾兵', country: 'GER', unlock: 'ger_panzer', unlockName: '装甲師団の増設', kind: 'tank',
+    attack: 22, defense: 16, maxOrg: 35, speed: 24, moveDays: 3, cost: 320, manpower: 8000,
+    note: '戦車並みに攻めて、歩兵並みに守る。高い',
+  },
+  // ソ連：精鋭の歩兵。人を多く使う
+  guardsRifle: {
+    name: '親衛狙撃兵', short: '親衛', country: 'SOV', unlock: 'sov_deep', unlockName: '縦深攻撃理論', kind: 'infantry',
+    attack: 13, defense: 18, maxOrg: 45, speed: 15, moveDays: 5, cost: 130, manpower: 15000,
+    note: '粘り強い精鋭の歩兵。人的資源を多く使う',
+  },
+  // イギリス：海から上陸して戦う。守りは弱い
+  commando: {
+    name: 'コマンド', short: '奇襲', country: 'ENG', unlock: 'eng_commando', unlockName: 'コマンド部隊', kind: 'infantry',
+    attack: 13, defense: 11, maxOrg: 40, speed: 18, moveDays: 4, cost: 140, manpower: 6000, seaAttack: 0.6,
+    note: '海越しの攻撃が強い（0.5倍→0.8倍）。守りは弱い',
+  },
+  // フランス：国境の要塞を守る。攻めには向かない
+  fortress: {
+    name: '要塞歩兵', short: '要塞', country: 'FRA', unlock: 'fra_maginot', unlockName: 'マジノ線の強化', kind: 'infantry',
+    attack: 5, defense: 22, maxOrg: 45, speed: 10, moveDays: 6, cost: 110, manpower: 9000,
+    note: 'とても固いが、攻撃が弱く足も遅い',
+  },
+  // イタリア：山岳兵。山で戦っても不利にならない
+  alpini: {
+    name: 'アルピーニ', short: '山岳', country: 'ITA', unlock: 'ita_alpini', unlockName: '山岳部隊', kind: 'infantry',
+    attack: 11, defense: 16, maxOrg: 40, speed: 15, moveDays: 5, cost: 120, manpower: 9000, mountainAttack: 1.0,
+    note: '山の州を攻めても不利にならない',
+  },
+  // 日本：自転車で進む歩兵。速いが打たれ弱い
+  ginrin: {
+    name: '銀輪部隊', short: '銀輪', country: 'JAP', unlock: 'jap_south', unlockName: '南進論', kind: 'infantry',
+    attack: 11, defense: 12, maxOrg: 35, speed: 22, moveDays: 5, cost: 90, manpower: 9000,
+    note: '歩兵より速くて安い。守りは弱い',
+  },
+  // アメリカ：工場で大量に作る戦車。少し弱いが安い
+  massArmor: {
+    name: '量産機甲', short: '量産', country: 'USA', unlock: 'usa_armored', unlockName: '機甲部隊', kind: 'tank',
+    attack: 22, defense: 12, maxOrg: 32, speed: 27, moveDays: 3, cost: 230, manpower: 6000,
+    note: '戦車より少し弱いが、安く作れる',
+  },
+  // 中華民国：遊撃隊。安くて、自国の土地で粘る
+  guerrilla: {
+    name: '遊撃隊', short: '遊撃', country: 'CHI', unlock: 'chi_guerrilla', unlockName: '遊撃戦', kind: 'infantry',
+    attack: 7, defense: 12, maxOrg: 35, speed: 16, moveDays: 5, cost: 70, manpower: 8000, coreDefense: 0.2,
+    note: '安い。自国の元の領土で守ると防御+20%',
+  },
+};
+
+export const DIVISION_STATS: Record<DivisionType, DivisionStats & Partial<SpecialDivisionStats>> = { ...BASE_DIVISIONS, ...SPECIAL_DIVISIONS };
+
+/** すべての兵科（表示の順） */
+export const DIVISION_TYPES = Object.keys(DIVISION_STATS) as DivisionType[];
+
+/** 地図の形・数え方の兵科（歩兵・戦車） */
+export function divisionKind(type: DivisionType): DivisionKind {
+  return DIVISION_STATS[type].kind;
+}
+
+/** その国の独自の師団（なければ null） */
+export function specialDivisionOf(countryId: CountryId): SpecialDivisionType | null {
+  for (const [t, s] of Object.entries(SPECIAL_DIVISIONS)) if (s.country === countryId) return t as SpecialDivisionType;
+  return null;
+}
+
+/** その国がこの師団を作れるか（独自の師団は自国のもので、解禁の国家方針を終えていること） */
+export function canBuildDivision(c: { id: CountryId; focusDone: string[] }, type: DivisionType): boolean {
+  if (!Object.hasOwn(DIVISION_STATS, type)) return false;
+  const s = DIVISION_STATS[type];
+  if (!s.country) return true;
+  return s.country === c.id && !!s.unlock && c.focusDone.includes(s.unlock);
+}
 
 /** 地図の横幅（地図の単位。scripts/geo/places.ts の MAP_WIDTH と同じ）。東西の端はつながっている */
 export const MAP_WIDTH = 6800;
@@ -159,6 +255,8 @@ export const BALANCE = {
    */
   MINOR_OFFENSIVE_ON: 0.7,
   MINOR_OFFENSIVE_OFF: 0.45,
+  /** AIの主要国は、独自の師団が作れるようになったら、同じ兵科（歩兵・戦車）のうちこの割合ほどを独自の師団にする */
+  SPECIAL_AI_SHARE: 0.35,
   /** キューの最大長 */
   MAX_QUEUE: 20,
   /** 保持するニュースの数 */

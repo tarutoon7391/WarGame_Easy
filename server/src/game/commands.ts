@@ -1,5 +1,5 @@
 // 命令の検証と実行。人間もAIも同じ関数を通る（送り主は区別しない）
-import { BALANCE, DIVISION_STATS, FACTORY_COST } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, FACTORY_COST, canBuildDivision } from '../../../shared/constants';
 import type { Command, CountryId, Division, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
 import { revealIfRouteDriven } from '../ai/routes';
@@ -376,7 +376,9 @@ export function pickFactoryState(state: GameState, countryId: CountryId): string
 
 function applyBuild(state: GameState, cmd: Extract<Command, { type: 'build' }>): string | null {
   const country = state.countries[cmd.countryId];
-  if (cmd.item === 'infantry' || cmd.item === 'tank') {
+  if (cmd.item !== 'civFactory' && cmd.item !== 'milFactory') {
+    if (!Object.hasOwn(DIVISION_STATS, cmd.item)) return 'その師団はありません';
+    if (!canBuildDivision(country, cmd.item)) return 'その師団はまだ作れません';
     if (country.productionQueue.length >= BALANCE.MAX_QUEUE) return '生産キューがいっぱいです';
     country.productionQueue.push({
       id: newId(state, 'p'),

@@ -1,4 +1,4 @@
-import { DIVISION_STATS, FACTORY_COST } from '../../../../shared/constants';
+import { DIVISION_STATS, FACTORY_COST, canBuildDivision, specialDivisionOf } from '../../../../shared/constants';
 import type { BuildItem, Command, CountryId, GameView } from '../../../../shared/types';
 import { dailyManpower, factoryTotals, formatManpower } from '../../lib/game';
 import { Icon } from '../Icon';
@@ -10,12 +10,35 @@ type Props = {
   onCommand: (cmd: Command) => void;
 };
 
-const ITEM_NAME: Record<BuildItem, string> = {
-  infantry: '歩兵師団',
-  tank: '戦車師団',
-  civFactory: '民需工場',
-  milFactory: '軍需工場',
-};
+/** キューに出す名前 */
+function itemName(item: BuildItem): string {
+  if (item === 'civFactory') return '民需工場';
+  if (item === 'milFactory') return '軍需工場';
+  return `${DIVISION_STATS[item].name}師団`;
+}
+
+/** その国の独自の師団の生産ボタン（解禁前は、解禁する国家方針の名前を出す） */
+function SpecialBuild({ me, onBuild }: { me: GameView['countries'][string]; onBuild: (item: BuildItem) => void }) {
+  const sp = specialDivisionOf(me.id);
+  if (!sp) return null;
+  const st = DIVISION_STATS[sp];
+  const ok = canBuildDivision(me, sp);
+  return (
+    <div className="special-build">
+      <button className="btn" disabled={!ok} onClick={() => onBuild(sp)} title={st.note}>
+        <span>
+          <Icon name={st.kind} decorative /> ＋{st.name}
+        </span>
+        <small>
+          {st.cost}・{formatManpower(st.manpower)}人
+        </small>
+      </button>
+      <div className="hint">
+        独自の師団：{st.note}（攻{st.attack}・防{st.defense}）{ok ? '' : `。国家方針「${st.unlockName}」で作れるようになります`}
+      </div>
+    </div>
+  );
+}
 
 export function ProductionPanel({ view, me, onCommand }: Props) {
   const c = view.countries[me];
@@ -75,11 +98,12 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
             ＋戦車×3
           </button>
         </div>
+        <SpecialBuild me={c} onBuild={(item) => build(item)} />
         <QueueList
           empty="生産キューは空です。軍需工場が遊んでいます。"
           items={c.productionQueue.map((q) => ({
             id: q.id,
-            name: ITEM_NAME[q.item],
+            name: itemName(q.item),
             progress: q.progress / q.cost,
             note:
               q.progress >= q.cost - 1e-6
@@ -90,7 +114,7 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
           }))}
           onCancel={(id) => onCommand({ type: 'cancelBuild', countryId: me, queueItemId: id })}
         />
-        <div className="hint">完成した師団は首都に出ます。人的資源は既存の師団の補充が優先です。自動ONにすると、国家方針の生産の割合に合わせて歩兵・戦車を足します。</div>
+        <div className="hint">完成した師団は首都に出ます。人的資源は既存の師団の補充が優先です。自動ONにすると、国家方針の生産の割合に合わせて歩兵・戦車（作れるなら独自の師団も）を足します。</div>
       </Section>
 
       <Section title="工場の建設（民需工場）" right={autoToggle('factories', '工場')}>
@@ -108,7 +132,7 @@ export function ProductionPanel({ view, me, onCommand }: Props) {
           empty="建設キューは空です。"
           items={c.constructionQueue.map((q) => ({
             id: q.id,
-            name: `${ITEM_NAME[q.item]}（${view.states[q.stateId]?.name ?? '?'}）`,
+            name: `${itemName(q.item)}（${view.states[q.stateId]?.name ?? '?'}）`,
             progress: q.progress / q.cost,
             note: `${Math.round(q.progress)}/${q.cost}`,
           }))}

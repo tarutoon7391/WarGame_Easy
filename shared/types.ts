@@ -4,8 +4,20 @@
 /** 国のID。主要国（プレイ可能）は MAJOR_IDS、それ以外は小国（server/data/countries.json） */
 export type CountryId = string;
 export type Terrain = 'plain' | 'mountain' | 'river';
-export type DivisionType = 'infantry' | 'tank';
-export type BuildItem = 'infantry' | 'tank' | 'civFactory' | 'milFactory';
+/** 基本の兵科（地図の形・数え方はこの2つにまとめる） */
+export type DivisionKind = 'infantry' | 'tank';
+/** 主要国だけが作れる独自の師団（国家方針で解禁。中身は shared/constants.ts の DIVISION_STATS） */
+export type SpecialDivisionType =
+  | 'panzerGrenadier'
+  | 'guardsRifle'
+  | 'commando'
+  | 'fortress'
+  | 'alpini'
+  | 'ginrin'
+  | 'massArmor'
+  | 'guerrilla';
+export type DivisionType = DivisionKind | SpecialDivisionType;
+export type BuildItem = DivisionType | 'civFactory' | 'milFactory';
 export type Controller = 'human' | 'ai';
 
 /** 州（マップ上の点） */
@@ -109,7 +121,7 @@ export type Division = {
   frontLine?: string[];
 };
 
-export type ProductionItem = { id: string; item: 'infantry' | 'tank'; progress: number; cost: number };
+export type ProductionItem = { id: string; item: DivisionType; progress: number; cost: number };
 export type ConstructionItem = {
   id: string;
   item: 'civFactory' | 'milFactory';

@@ -1,5 +1,5 @@
 // LLM作戦部に渡す「その国から見た状況の要約」
-import { MAJOR_IDS } from '../../../shared/constants';
+import { MAJOR_IDS, divisionKind } from '../../../shared/constants';
 import { dayToIso } from '../../../shared/dates';
 import type { CountryId, GameState } from '../../../shared/types';
 import { getFocus } from '../data';
@@ -13,8 +13,8 @@ export type CountrySummary = ReturnType<typeof summarize>;
 function divCounts(state: GameState, c: CountryId) {
   const divs = divisionsOf(state, c);
   return {
-    infantry: divs.filter((d) => d.type === 'infantry').length,
-    tank: divs.filter((d) => d.type === 'tank').length,
+    infantry: divs.filter((d) => divisionKind(d.type) === 'infantry').length,
+    tank: divs.filter((d) => divisionKind(d.type) === 'tank').length,
     averageStrength: divs.length ? Math.round(divs.reduce((s, d) => s + d.strength, 0) / divs.length) : 0,
   };
 }

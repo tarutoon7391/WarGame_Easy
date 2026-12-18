@@ -1,6 +1,6 @@
 // クライアント側で状態を読むための小さな関数群（計算の正しさはサーバーが持つ）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS } from '../../../shared/constants';
-import { captureFactories, captureManpower } from '../../../shared/captureBonus';
+import { captureFactories, captureManpower, majorCaptureBase, majorCaptureFactories } from '../../../shared/captureBonus';
 import type { CountryId, Division, Edge, GameView } from '../../../shared/types';
 
 export function atWar(v: GameView, a: CountryId, b: CountryId): boolean {
@@ -178,13 +178,18 @@ export function divisionsOf(v: GameView, c: CountryId): Division[] {
 export function ownFactoryTotals(v: GameView, c: CountryId) {
   let civ = 0;
   let mil = 0;
+  const base = { civ: 0, mil: 0 };
   for (const s of Object.values(v.states)) {
     if (s.owner !== c) continue;
     const cap = captureFactories(s); // ヨーロッパ以外の国を取ったときの見えない上乗せ
     civ += s.civFactories + cap.civ;
     mil += s.milFactories + cap.mil;
+    const b = majorCaptureBase(s); // 大国がほかの国を取ったときの上乗せの元
+    base.civ += b.civ;
+    base.mil += b.mil;
   }
-  return { civ, mil };
+  const major = majorCaptureFactories(base);
+  return { civ: civ + major.civ, mil: mil + major.mil };
 }
 
 /** 貸し出している工場の合計 */

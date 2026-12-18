@@ -1,6 +1,6 @@
 // 状態を読むための小さな関数群（関係・乱数・ニュース・ID）
 import { BALANCE, DIVISION_STATS, MAJOR_IDS, rankedIds } from '../../../shared/constants';
-import { captureFactories } from '../../../shared/captureBonus';
+import { captureFactories, majorCaptureBase, majorCaptureFactories } from '../../../shared/captureBonus';
 import type { Country, CountryId, Division, GameState, NewsKind } from '../../../shared/types';
 import { loadGameData } from '../data';
 
@@ -138,13 +138,18 @@ export function victoryPointsOf(state: GameState, c: CountryId): number {
 export function ownFactoryTotals(state: GameState, c: CountryId): { civ: number; mil: number } {
   let civ = 0;
   let mil = 0;
+  const base = { civ: 0, mil: 0 };
   for (const s of Object.values(state.states)) {
     if (s.owner !== c) continue;
     const cap = captureFactories(s); // ヨーロッパ以外の国を取ったときの見えない上乗せ
     civ += s.civFactories + cap.civ;
     mil += s.milFactories + cap.mil;
+    const b = majorCaptureBase(s); // 大国がほかの国を取ったときの上乗せの元
+    base.civ += b.civ;
+    base.mil += b.mil;
   }
-  return { civ, mil };
+  const major = majorCaptureFactories(base);
+  return { civ: civ + major.civ, mil: mil + major.mil };
 }
 
 /** 貸し出している工場の合計（約束の数。持っている数より多ければ、持っている分しか貸せていない） */

@@ -1,6 +1,7 @@
 // 小国（プレイできない国）の決まりごと
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { MAJOR_CAPTURE } from '../shared/captureBonus';
 import { BALANCE } from '../shared/constants';
 import { runFieldAI, newFieldMemory } from '../server/src/ai/field';
 import { summarize } from '../server/src/ai/summary';
@@ -72,10 +73,10 @@ test('小国は首都を取られると降伏し、すべての州と工場が�
     .filter((s) => s.owner === 'GER')
     .reduce((a, s) => a + s.civFactories + s.milFactories, 0);
   assert.ok(after >= 50 + factories, '工場が引き継がれていない');
-  // 併合した州の人的資源は半分が入る
+  // 併合した州の人的資源は半分が入り、大国が取ったのでさらに上乗せがつく
   const gained = dailyManpower(state, 'GER') - before;
   const polManpower = polStates.reduce((a, s) => a + s.manpower, 0);
-  assert.ok(Math.abs(gained - polManpower * BALANCE.ANNEXED_MANPOWER_FACTOR) < 1e-6, `人的資源 ${gained}`);
+  assert.ok(Math.abs(gained - polManpower * (BALANCE.ANNEXED_MANPOWER_FACTOR + MAJOR_CAPTURE.MANPOWER)) < 1e-6, `人的資源 ${gained}`);
   assert.ok(state.news.some((n) => n.text.includes('併合')));
 });
 

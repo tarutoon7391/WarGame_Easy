@@ -3,6 +3,7 @@
 // ヨーロッパは州の勝利点あたりの工場がもともと多い（勝利点1あたり約0.4）ので、取ったもん勝ちになりやすい。
 // ヨーロッパ以外の国の州には「取ったとき」だけ効く工場と人的資源の上乗せを入れて、取ったときのうまみを近づける。
 // もともとの国（core）が持っている間は何も起きない。ほかの国が持っているときだけ、その国の工場・人的資源に足す。
+import { MAJOR_IDS } from './constants';
 import type { CountryId, State } from './types';
 
 /** 上乗せがない国（ヨーロッパとソ連）。ここにない国はすべて上乗せがある */
@@ -69,6 +70,35 @@ export function captureFactories(s: State): { civ: number; mil: number } {
 
 /** その州を持っている国にいま効いている人的資源の上乗せ（毎日の量） */
 export function captureManpower(s: State): number {
-  if (s.owner === s.core || NO_CAPTURE_BONUS.has(s.core)) return 0;
-  return s.manpower * CAPTURE_BONUS.MANPOWER;
+  if (s.owner === s.core) return 0;
+  const region = NO_CAPTURE_BONUS.has(s.core) ? 0 : CAPTURE_BONUS.MANPOWER;
+  const major = isMajorCountry(s.owner) ? MAJOR_CAPTURE.MANPOWER : 0;
+  return s.manpower * (region + major);
+}
+
+// ---- 大国（主要国）がほかの国を取ったときの上乗せ（画面の数字にも入る） ----
+// 大国はほかの国を取っても伸びが小さく、弱く感じやすいので、主要国が持っている「中核でない州」にだけ足す。
+// 小国（人が動かしている小国も）が取ったときは足さない。
+
+export const MAJOR_CAPTURE = {
+  /** 取った州の工場（ヨーロッパ以外の上乗せを含む）の合計に、さらに足す割合。国ごとに合計してから切り捨てる */
+  FACTORIES: 0.5,
+  /** 取った州の人的資源にさらに足す割合（占領地は3割→6割、併合地は5割→8割） */
+  MANPOWER: 0.3,
+};
+
+export function isMajorCountry(c: CountryId): boolean {
+  return MAJOR_IDS.includes(c);
+}
+
+/** 大国の上乗せの元になる、その州の工場（主要国が持つ中核でない州だけ。それ以外は0） */
+export function majorCaptureBase(s: State): { civ: number; mil: number } {
+  if (s.owner === s.core || !isMajorCountry(s.owner)) return { civ: 0, mil: 0 };
+  const cap = captureFactories(s);
+  return { civ: s.civFactories + cap.civ, mil: s.milFactories + cap.mil };
+}
+
+/** 大国の上乗せの工場の数（取った州の工場の合計から。切り捨て） */
+export function majorCaptureFactories(base: { civ: number; mil: number }): { civ: number; mil: number } {
+  return { civ: Math.floor(base.civ * MAJOR_CAPTURE.FACTORIES + 1e-9), mil: Math.floor(base.mil * MAJOR_CAPTURE.FACTORIES + 1e-9) };
 }

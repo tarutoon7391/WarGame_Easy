@@ -1,7 +1,7 @@
 // ヨーロッパ以外の国を取ったときの見えない上乗せ
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAPTURE_BONUS, captureFactoryBonus, NO_CAPTURE_BONUS } from '../shared/captureBonus';
+import { CAPTURE_BONUS, captureFactoryBonus, MAJOR_CAPTURE, NO_CAPTURE_BONUS } from '../shared/captureBonus';
 import type { CountryId, GameState } from '../shared/types';
 import { loadGameData } from '../server/src/data';
 import { dailyManpower } from '../server/src/game/economy';
@@ -67,21 +67,56 @@ test('日本が中国を全部取ると、中国の上乗せが日本の工場�
   }
   give(state, 'CHI', 'JAP');
   const after = factoryTotals(state, 'JAP');
-  assert.equal(after.civ, before.civ + chiCiv + 8);
-  assert.equal(after.mil, before.mil + chiMil + 8);
+  // 地域の上乗せ（8・8）に、大国の上乗せ（取った州の工場の5割、切り捨て）が重なる
+  assert.equal(after.civ, before.civ + chiCiv + 8 + Math.floor((chiCiv + 8) * MAJOR_CAPTURE.FACTORIES));
+  assert.equal(after.mil, before.mil + chiMil + 8 + Math.floor((chiMil + 8) * MAJOR_CAPTURE.FACTORIES));
   const mod = 1 + state.countries.JAP.modifiers.manpower;
-  const expected = mpBefore + chiMp * (0.3 + CAPTURE_BONUS.MANPOWER) * mod;
+  const expected = mpBefore + chiMp * (0.3 + CAPTURE_BONUS.MANPOWER + MAJOR_CAPTURE.MANPOWER) * mod;
   assert.ok(Math.abs(dailyManpower(state, 'JAP') - expected) < 1e-6);
   give(state, 'CHI', 'CHI');
   assert.deepEqual(factoryTotals(state, 'JAP'), before);
 });
 
-test('ヨーロッパの国を取っても上乗せはない', () => {
+test('ヨーロッパの国を取っても地域の上乗せはなく、大国の上乗せだけがつく', () => {
   const state = quietState(1);
   const before = factoryTotals(state, 'GER');
-  let fra = 0;
-  for (const s of Object.values(state.states)) if (s.core === 'FRA') fra += s.civFactories + s.milFactories;
+  let civ = 0;
+  let mil = 0;
+  for (const s of Object.values(state.states)) {
+    if (s.core !== 'FRA') continue;
+    civ += s.civFactories;
+    mil += s.milFactories;
+  }
   give(state, 'FRA', 'GER');
   const after = factoryTotals(state, 'GER');
-  assert.equal(after.civ + after.mil, before.civ + before.mil + fra);
+  assert.equal(after.civ, before.civ + civ + Math.floor(civ * MAJOR_CAPTURE.FACTORIES));
+  assert.equal(after.mil, before.mil + mil + Math.floor(mil * MAJOR_CAPTURE.FACTORIES));
+});
+
+test('小国が取ったときは大国の上乗せはつかない', () => {
+  const state = quietState(1);
+  const before = factoryTotals(state, 'POL');
+  const mpBefore = dailyManpower(state, 'POL');
+  let lit = 0;
+  let litMp = 0;
+  for (const s of Object.values(state.states)) {
+    if (s.core !== 'LIT') continue;
+    lit += s.civFactories + s.milFactories;
+    litMp += s.manpower;
+  }
+  give(state, 'LIT', 'POL');
+  const after = factoryTotals(state, 'POL');
+  assert.equal(after.civ + after.mil, before.civ + before.mil + lit);
+  const mod = 1 + state.countries.POL.modifiers.manpower;
+  assert.ok(Math.abs(dailyManpower(state, 'POL') - (mpBefore + litMp * 0.3 * mod)) < 1e-6);
+});
+
+test('大国の上乗せは、画面（client）の工場の数え方でも同じになる', async () => {
+  const { ownFactoryTotals: clientTotals } = await import('../client/src/lib/game');
+  const state = quietState(1);
+  give(state, 'CHI', 'JAP');
+  give(state, 'FRA', 'GER');
+  for (const c of ['JAP', 'GER', 'CHI', 'FRA'] as CountryId[]) {
+    assert.deepEqual(clientTotals(state as never, c), ownFactoryTotals(state, c));
+  }
 });

@@ -5,7 +5,7 @@ import type { ChatChannel, ChatMessage, CountryId, GameState } from '../../../sh
 import type { GameEvent } from '../game/events';
 import { addNews, alliesOf, sameFaction } from '../game/helpers';
 import { RoomCallBudget } from './budget';
-import { allyGreetingPrompt, cleanChat, eventPrompt, isAddressed, isGreeting, replyPrompt, systemFor, warNoticePrompt, warNoticeText } from './chatAgent';
+import { allyGreetingPrompt, cleanChat, eventPrompt, isAddressed, isPass, addressedToOther, replyPrompt, systemFor, warNoticePrompt, warNoticeText } from './chatAgent';
 import type { LlmCpuConfig } from './config';
 import { askLlm, unavailableReason } from './llmClient';
 import { mergeStrategy, parseStrategy, STRATEGY_SYSTEM, STRATEGY_TOOL, strategyPrompt, type Strategy } from './strategist';
@@ -15,6 +15,10 @@ import { humanCountries, neighborsOf, visibleSummary } from './visibleSummary';
 export const STRATEGY_INTERVAL_DAYS = 30;
 /** CPU国が自分から話しかける（返事ではない）発言の、部屋全体での最短の間隔（ミリ秒） */
 export const PROACTIVE_INTERVAL_MS = 60_000;
+/** 名前を呼ばない全体チャットの書き込みに CPU 国が返す、部屋全体での最短の間隔（ミリ秒） */
+export const UNNAMED_REPLY_INTERVAL_MS = 30_000;
+/** この時間内に全体チャットで話した CPU 国がいれば、名前を呼ばない書き込みはその国あての続きとみなす（ミリ秒） */
+export const CONVERSATION_WINDOW_MS = 3 * 60_000;
 
 export type LlmCpuHooks = {
   getState: () => GameState;
@@ -44,11 +48,13 @@ export class LlmCpuController {
   /** 名前で話しかけられて返事をした時刻（自分から話す間隔とは別に数える） */
   private lastReplyAt = new Map<CountryId, number>();
   /** すぐ返せなかった話しかけ（国ごとに最新の1件）。間隔が空いたら返す */
-  private pendingReplies = new Map<CountryId, ChatMessage>();
+  private pendingReplies = new Map<CountryId, { msg: ChatMessage; unnamed: boolean }>();
   private strategyInFlight = new Set<CountryId>();
   private chatInFlight = new Set<CountryId>();
   /** 部屋全体で、最後に CPU 国が自分から話しかけた時刻 */
   private lastProactiveAt: number | null = null;
+  /** 部屋全体で、最後に名前を呼ばない書き込みへ返事をした時刻 */
+  private lastUnnamedAt: number | null = null;
   /** CPU 国ごとに、最後に見た同盟国（人間が新しく加わったら挨拶する） */
   private knownAllies = new Map<CountryId, Set<CountryId>>();
   private alive = true;
@@ -238,7 +244,8 @@ export class LlmCpuController {
           return;
         }
         const text = cleanChat(r.value) ?? fallback;
-        if (text) post(text);
+        if (text && isPass(text)) console.log(`[LLM CPU] ルーム ${this.hooks.getState().roomId}: ${id} は口をはさまないことにした`);
+        else if (text) post(text);
         else console.warn(`[LLM CPU] ${id} チャット: 返事が空だった（発言しない）`);
       })
       .catch((err) => console.warn(`[LLM CPU] ${id} チャット:`, err instanceof Error ? err.message : err))
@@ -293,32 +300,74 @@ export class LlmCpuController {
     // 同盟チャットは、書いた人と同じ同盟の CPU 国にだけ見える
     const hears = (id: CountryId) => msg.channel === 'all' || !!(msg.countryId && sameFaction(state, id, msg.countryId));
     const named = ids.filter((id) => hears(id) && isAddressed(state, id, msg.text));
-    let greeting = false;
-    if (named.length === 0) {
-      if (msg.channel === 'ally') {
-        // 同盟チャットは同盟国あての書き込みなので、名前が無くても同盟の CPU 国のうち1か国が返す
-        const who = ids.find((id) => hears(id) && this.canReply(id)) ?? ids.find((id) => hears(id));
-        if (who) named.push(who);
-      } else if (isGreeting(msg.text) && this.proactiveReady()) {
-        // 名前を呼ばずに全体へ挨拶されたら、CPU 国のうち1か国が挨拶を返す（部屋全体の間隔に従う）
-        const who = ids.find((id) => this.canReply(id));
-        if (who) {
-          named.push(who);
-          greeting = true;
-        }
-      }
-    }
-    if (named.length === 0) {
-      console.log(`[LLM CPU] ルーム ${state.roomId}: ${msg.channel === 'ally' ? '同盟' : '全体'}チャットの書き込みに、返事をする国なし（名前の呼びかけなし）`);
+    if (named.length > 0) {
+      for (const id of named) this.replyTo(id, msg, false);
       return;
     }
-    for (const id of named) {
-      if (this.replyTo(id, msg) && greeting) this.lastProactiveAt = this.now();
+    const where = msg.channel === 'ally' ? '同盟' : '全体';
+    if (msg.channel === 'ally') {
+      // 同盟チャットは同盟国あての書き込みなので、名前が無くても同盟の CPU 国のうち1か国が返す
+      const who = ids.find((id) => hears(id) && this.canReply(id)) ?? ids.find((id) => hears(id));
+      if (who) this.replyTo(who, msg, true);
+      else console.log(`[LLM CPU] ルーム ${state.roomId}: 同盟チャットの書き込みに、返事をする国なし（同盟に CPU 国がいない）`);
+      return;
     }
+    // 全体チャットで名前を呼ばない書き込み：人間どうしの話でなければ、いちばん関係のありそうな CPU 国が1か国返す
+    if (addressedToOther(state, msg, this.hooks.chatLog(), ids)) {
+      console.log(`[LLM CPU] ルーム ${state.roomId}: ${where}チャットの書き込みはほかの相手あてなので、返事しない`);
+      return;
+    }
+    // 少し前に全体チャットで話した CPU 国がいれば、その国あての続きとみなす（話したばかりなら少し待って返す）
+    const partner = this.conversationPartner(msg, ids);
+    if (partner) {
+      this.replyTo(partner, msg, true);
+      return;
+    }
+    if (this.lastUnnamedAt !== null && this.now() - this.lastUnnamedAt < UNNAMED_REPLY_INTERVAL_MS) {
+      console.log(`[LLM CPU] ルーム ${state.roomId}: 名前の無い書き込みへの返事は${UNNAMED_REPLY_INTERVAL_MS / 1000}秒に1回までなので、今回は返事しない`);
+      return;
+    }
+    const who = this.pickListener(msg, ids);
+    if (!who) {
+      console.log(`[LLM CPU] ルーム ${state.roomId}: ${where}チャットの書き込みに、すぐ返事できる国なし`);
+      return;
+    }
+    if (this.replyTo(who, msg, true)) this.lastUnnamedAt = this.now();
   }
 
-  /** 話しかけに返事をする。すぐ返せないときは覚えておき、間隔が空いたら返す */
-  private replyTo(id: CountryId, msg: ChatMessage): boolean {
+  /** 少し前に全体チャットで話した CPU 国（いちばん新しい発言の国）。いなければ null */
+  private conversationPartner(msg: ChatMessage, ids: CountryId[]): CountryId | null {
+    const last = this.hooks
+      .chatLog()
+      .filter((m) => m.channel === 'all' && m.from.startsWith('cpu:') && m.countryId && m.at >= msg.at - CONVERSATION_WINDOW_MS)
+      .at(-1);
+    const id = last?.countryId as CountryId | undefined;
+    return id && ids.includes(id) ? id : null;
+  }
+
+  /**
+   * 名前を呼ばない全体チャットの書き込みに返す国を選ぶ（すぐ返事できる国の中から）
+   * 1. 書いた人の同盟国 2. 書いた人の隣の国 3. そのほか
+   */
+  private pickListener(msg: ChatMessage, ids: CountryId[]): CountryId | null {
+    const state = this.hooks.getState();
+    const free = ids.filter((id) => this.canReply(id));
+    if (free.length === 0) return null;
+    const sender = msg.countryId;
+    const allies = sender ? alliesOf(state, sender) : [];
+    const near = sender ? neighborsOf(state, sender) : [];
+    for (const group of [allies, near]) {
+      const hit = group.find((id) => free.includes(id));
+      if (hit) return hit;
+    }
+    return free[0];
+  }
+
+  /**
+   * 話しかけに返事をする。すぐ返せないときは覚えておき、間隔が空いたら返す
+   * unnamed は名前を呼ばれていない書き込み（口をはさむと不自然なら返事しない）
+   */
+  private replyTo(id: CountryId, msg: ChatMessage, unnamed: boolean): boolean {
     const state = this.hooks.getState();
     const why = unavailableReason();
     if (why) {
@@ -326,26 +375,26 @@ export class LlmCpuController {
       return false;
     }
     if (!this.canReply(id)) {
-      this.pendingReplies.set(id, msg);
+      this.pendingReplies.set(id, { msg, unnamed });
       console.log(`[LLM CPU] ルーム ${state.roomId}: ${id} は話したばかりなので、少し待って返事する`);
       return false;
     }
     this.pendingReplies.delete(id);
     const log = this.hooks.chatLog();
     const visible = log.filter((m) => m.channel === 'all' || (m.countryId && sameFaction(state, id, m.countryId)));
-    const spoke = this.speak(id, msg.channel, replyPrompt(state, id, visibleSummary(state, id), msg, visible), undefined, true);
+    const spoke = this.speak(id, msg.channel, replyPrompt(state, id, visibleSummary(state, id), msg, visible, unnamed), undefined, true);
     if (!spoke) console.log(`[LLM CPU] ルーム ${state.roomId}: ${id} は話しかけに返事できない（呼び出しの上限）`);
     return spoke;
   }
 
   /** 待たせていた返事を、間隔が空いた国から返す（毎日1回見る） */
   private flushPendingReplies(ids: CountryId[]): void {
-    for (const [id, msg] of [...this.pendingReplies]) {
+    for (const [id, p] of [...this.pendingReplies]) {
       if (!ids.includes(id)) {
         this.pendingReplies.delete(id);
         continue;
       }
-      if (this.canReply(id)) this.replyTo(id, msg);
+      if (this.canReply(id)) this.replyTo(id, p.msg, p.unnamed);
     }
   }
 

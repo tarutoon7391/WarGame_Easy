@@ -29,13 +29,14 @@ function setup(env: Record<string, string> = {}) {
   initLlmClient(config);
   const chats: { id: CountryId; channel: ChatChannel; text: string }[] = [];
   const reverted: CountryId[] = [];
+  const log: ChatMessage[] = [];
   let now = 0;
   let cpu: LlmCpuController | null = null;
   const room = new Room({ id: 't', humanCountries: ['ENG'], seed: 2, llm: null, afterStaff: (_r, ev) => cpu?.afterStaff(ev) });
   cpu = new LlmCpuController(config, {
     getState: () => room.state,
     postChat: (id, channel, text) => chats.push({ id, channel, text }),
-    chatLog: () => [],
+    chatLog: () => log,
     revertToTemplate: (id) => {
       reverted.push(id);
       room.staff.adopt(id);
@@ -43,7 +44,7 @@ function setup(env: Record<string, string> = {}) {
     now: () => now,
   });
   room.staff.muteStatements = (id) => cpu!.countries().includes(id);
-  return { room, cpu, chats, reverted, tick: (ms: number) => (now += ms) };
+  return { room, cpu, chats, reverted, log, tick: (ms: number) => (now += ms) };
 }
 
 afterEach(() => {
@@ -271,4 +272,64 @@ test('返事：同盟チャットは名前が無くても、同盟の CPU 国が
   cpu.onHumanChat(human('どこ攻めますか？', 'ally'));
   await flush();
   assert.deepEqual(chats, [{ id: 'GER', channel: 'ally', text: '心得た。' }]);
+});
+
+test('名前なしの全体チャット：CPU 国のうち1か国だけ返す。30秒以内の2回目には返さない', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' }, '考えておこう。');
+  const { room, cpu, chats, tick } = setup({ LLM_CPU_COUNTRIES: 'GER,SOV' });
+  room.start(false);
+  await flush();
+  cpu.onHumanChat(human('誰か一緒に攻めない？'));
+  await flush();
+  assert.equal(chats.length, 1);
+  assert.ok(sent.at(-1)!.user.includes('名前で呼んでいません'));
+  cpu.onHumanChat(human('返事ちょうだい'));
+  await flush();
+  assert.equal(chats.length, 1);
+  tick(31_000);
+  cpu.onHumanChat(human('返事ちょうだい'));
+  await flush();
+  assert.equal(chats.length, 2);
+});
+
+test('名前なしの全体チャット：少し前に話した CPU 国が、会話の続きとして返す', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' }, 'そういうことだ。');
+  const { room, cpu, chats, log } = setup({ LLM_CPU_COUNTRIES: 'GER,SOV' });
+  room.start(false);
+  await flush();
+  log.push({ id: 1, channel: 'all', from: 'cpu:SOV', name: 'ソ連', countryId: 'SOV', text: '同志諸君、団結せよ。', at: 0, day: 0 });
+  cpu.onHumanChat(human('どういう意味？'));
+  await flush();
+  assert.deepEqual(chats.map((c) => c.id), ['SOV']);
+});
+
+test('名前なしの全体チャット：人間どうしの話や、テンプレの国への呼びかけには口をはさまない', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' });
+  const { room, cpu, chats, log } = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  room.start(false);
+  await flush();
+  log.push({ id: 1, channel: 'all', from: 'p2', name: 'じろう', countryId: null, text: 'やあ', at: 0, day: 0 });
+  cpu.onHumanChat(human('じろうさんどう思う？'));
+  cpu.onHumanChat(human('ポーランドさん元気？'));
+  await flush();
+  assert.equal(chats.length, 0);
+  // 話題に出ただけならテンプレの国でも返す
+  cpu.onHumanChat(human('ポーランドを攻めたいな'));
+  await flush();
+  assert.equal(chats.length, 1);
+});
+
+test('名前なしの全体チャット：口をはさむと不自然なら「-」で返事しない', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' }, '-');
+  const { room, cpu, chats } = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  room.start(false);
+  await flush();
+  cpu.onHumanChat(human('今日は眠いな'));
+  await flush();
+  assert.equal(sent.filter((s) => !s.tool).length, 1);
+  assert.equal(chats.length, 0);
 });

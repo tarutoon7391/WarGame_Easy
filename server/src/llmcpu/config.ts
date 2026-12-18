@@ -31,7 +31,7 @@ export const LLM_CPU_DEFAULTS = {
   MAX_COUNT: 8,
   ROOM_CALL_LIMIT: 300,
   CHAT_INTERVAL_SEC: 180,
-  REPLY_INTERVAL_SEC: 20,
+  REPLY_INTERVAL_SEC: 8,
   TIMEOUT_MS: 10_000,
   /** 続けてこの回数失敗したら、しばらく呼ぶのをやめる */
   FAIL_STREAK: 3,
@@ -65,7 +65,7 @@ export function readLlmCpuConfig(env: NodeJS.ProcessEnv = process.env): LlmCpuCo
     countries: [...new Set(countries)].slice(0, LLM_CPU_DEFAULTS.MAX_COUNT),
     allMajors,
     chatIntervalMs: intEnv(env.LLM_CPU_CHAT_INTERVAL_SEC, LLM_CPU_DEFAULTS.CHAT_INTERVAL_SEC, 10, 3600) * 1000,
-    replyIntervalMs: intEnv(env.LLM_CPU_REPLY_INTERVAL_SEC, LLM_CPU_DEFAULTS.REPLY_INTERVAL_SEC, 5, 600) * 1000,
+    replyIntervalMs: intEnv(env.LLM_CPU_REPLY_INTERVAL_SEC, LLM_CPU_DEFAULTS.REPLY_INTERVAL_SEC, 3, 600) * 1000,
     // none（または unlimited）で上限なし。試しに遊ぶとき用
     roomCallLimit: ['none', 'unlimited'].includes((env.LLM_CPU_ROOM_CALL_LIMIT ?? '').trim().toLowerCase())
       ? Infinity

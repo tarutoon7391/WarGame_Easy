@@ -2177,7 +2177,7 @@ export const SPECS: Record<string, Spec> = {
   },
   GYN: {
     n: '防衛軍司令部',
-    sub: 'British Guiana Militia',
+    sub: 'Guyana Defence Force',
     em: 'lotus',
     ec: '#ffffff',
     ed: '#fcd116',

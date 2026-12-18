@@ -97,11 +97,16 @@ export const MINOR_SCALE_BONUS: Record<string, number> = Object.fromEntries([
   ...bonus(1.5, ['PNG', 'AST', 'UZB', 'TKM', 'IRQ', 'KUW', 'ISR', 'SVK', 'BOS', 'SER', 'BLR', 'HOL']),
   ...bonus(1.5, ['BEL', 'HAI', 'DOM', 'VEN', 'PAR', 'ERI', 'DJI', 'SEN', 'SIE', 'CHA', 'CAM', 'CGO']),
   ...bonus(1.5, ['KEN', 'ZAM', 'ZIM']),
-  ...bonus(1.4, ['KOR', 'MAL', 'SYR', 'SAU', 'POR', 'ALB', 'NOR', 'FIN', 'GYN', 'BOL', 'CHL', 'TUN']),
+  ...bonus(1.4, ['KOR', 'MAL', 'SYR', 'SAU', 'POR', 'ALB', 'NOR', 'FIN', 'BOL', 'CHL', 'TUN']),
   ...bonus(1.4, ['SUD', 'ETH', 'SOM', 'MLI', 'GHA', 'NIG', 'NGR', 'CON', 'TAN', 'ANG']),
   ...bonus(1.3, ['PER', 'MOR', 'MOZ']),
   ...bonus(1.2, ['INS', 'SWE', 'LBY', 'ALG', 'SAF']),
   ...bonus(1.3, ['NEP', 'BHU']),
+  // 2026年12月に足した国（同じ決め方。ガイアナはスリナムと仏領ギアナが分かれて1州になったので 1.4 → 1.5）
+  ...bonus(1.8, ['COM', 'CPV', 'STP', 'MUS', 'SEY', 'BAH', 'TRI', 'BRB', 'GRN', 'VCT', 'LCA', 'KNA', 'ATG', 'DMA', 'TLS', 'FIJ']),
+  ...bonus(1.8, ['SOL', 'VAN', 'SAM', 'TON', 'KIR', 'PLW', 'FSM', 'MHL', 'NRU', 'TUV', 'MDV', 'BHR', 'MLT', 'MCO', 'SMR', 'VAT', 'AND']),
+  ...bonus(1.6, ['BEN', 'TOG', 'GAM', 'GNB', 'RWA', 'BDI', 'LES', 'SWZ', 'BLZ', 'BRU', 'LIE']),
+  ...bonus(1.5, ['EQG', 'SUR', 'GYN']),
 ]);
 
 /** 上乗せをかけたあとの方針の強さの上限 */

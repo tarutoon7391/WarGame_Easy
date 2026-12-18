@@ -973,13 +973,59 @@ export const PLACES: Record<string, [number, number]> = {
   oesp: [121.89, -33.86], // エスペランス
   ocdn: [133.68, -32.12], // セドゥナ
   odub: [148.6, -32.25], // ダボ
+  // ---- 全世界の国（2026年12月に足した46か国） ----
+  ucoo: [2.63, 6.5], // ポルトノボ（ベナン）
+  ulom: [1.22, 6.13], // ロメ（トーゴ）
+  uban: [-16.58, 13.45], // バンジュール（ガンビア）
+  ubis: [-15.6, 11.86], // ビサウ（ギニアビサウ）
+  ubat: [9.77, 1.86], // バタ（赤道ギニア）
+  ukig: [30.06, -1.95], // キガリ（ルワンダ）
+  ubuj: [29.36, -3.38], // ブジュンブラ（ブルンジ）
+  umas: [27.48, -29.31], // マセル（レソト）
+  umba: [31.13, -26.31], // ムババーネ（エスワティニ）
+  umor: [43.26, -11.7], // モロニ（コモロ）
+  upra: [-23.51, 14.93], // プライア（カーボベルデ）
+  ustm: [6.73, 0.34], // サントメ（サントメ・プリンシペ）
+  uplu: [57.5, -20.16], // ポートルイス（モーリシャス）
+  uvic: [55.45, -4.62], // ビクトリア（セーシェル）
+  ubel: [-88.77, 17.25], // ベルモパン（ベリーズ）
+  unas: [-77.34, 25.05], // ナッソー（バハマ）
+  upos: [-61.52, 10.66], // ポートオブスペイン（トリニダード・トバゴ）
+  ubri: [-59.62, 13.1], // ブリッジタウン（バルバドス）
+  ugeo: [-61.75, 12.06], // セントジョージズ（グレナダ）
+  ukst: [-61.23, 13.16], // キングスタウン（セントビンセント・グレナディーン）
+  ucas: [-60.99, 14.01], // カストリーズ（セントルシア）
+  ubas: [-62.72, 17.3], // バセテール（セントクリストファー・ネイビス）
+  usjo: [-61.85, 17.12], // セントジョンズ（アンティグア・バーブーダ）
+  uros: [-61.39, 15.3], // ロゾー（ドミニカ国）
+  ubsb: [114.94, 4.89], // バンダルスリブガワン（ブルネイ）
+  udil: [125.57, -8.56], // ディリ（東ティモール）
+  usuv: [178.44, -18.14], // スバ（フィジー）
+  uhon: [159.97, -9.43], // ホニアラ（ソロモン諸島）
+  upvi: [168.32, -17.73], // ポートビラ（バヌアツ）
+  uapi: [-171.77, -13.83], // アピア（サモア）
+  unuk: [-175.2, -21.14], // ヌクアロファ（トンガ）
+  utar: [173, 1.33], // タラワ（キリバス）
+  ukor: [134.48, 7.34], // コロール（パラオ）
+  upal: [158.16, 6.92], // パリキール（ミクロネシア連邦）
+  umaj: [171.38, 7.09], // マジュロ（マーシャル諸島）
+  uyar: [166.92, -0.55], // ヤレン（ナウル）
+  ufun: [179.19, -8.52], // フナフティ（ツバル）
+  umal: [73.51, 4.18], // マレ（モルディブ）
+  uman: [50.59, 26.23], // マナーマ（バーレーン）
+  uval: [14.51, 35.9], // バレッタ（マルタ）
+  umco: [7.52, 43.78], // モナコ（本当は 7.42。ニースの印と重ならないよう少し東にずらす）
+  usmr: [12.45, 43.94], // サンマリノ（サンマリノ）
+  uvat: [12.22, 41.92], // バチカン（本当は 12.45。ローマの印と重ならないよう少し西にずらす）
+  uvad: [9.52, 47.14], // ファドゥーツ（リヒテンシュタイン）
+  uand: [1.52, 42.51], // アンドラ・ラ・ベリャ（アンドラ）
 };
 
 type Ring = [number, number][];
 
 /** 国境を切り出すための多角形（おおよそ） */
 export const AREAS: Record<string, Ring> = {
-  // 仏領ギアナ（Natural Earth ではフランスの一部になっている）。ゲームでは「ギアナ」に入れる
+  // 仏領ギアナ（Natural Earth ではフランスの一部になっている）。植民地を残さないため、ゲームではスリナムに入れる
   frGuiana: [[-54.8, 1.8], [-51.3, 1.8], [-51.3, 6.1], [-54.8, 6.1]],
   // クリミア（Natural Earth ではロシアの一部になっている）。ゲームでは国際的に認められた国境に合わせてウクライナに入れる
   crimea: [[32.3, 44.2], [36.62, 44.2], [36.62, 46.25], [32.3, 46.25]],
@@ -996,9 +1042,9 @@ export const TERRITORY: Record<string, Part[]> = {
   GER: each('Germany'),
   SOV: [{ name: 'Russia', minus: ['crimea'] }],
   ENG: each('United Kingdom'),
-  FRA: [{ name: 'France', minus: ['frGuiana'] }, ...each('New Caledonia', 'Monaco')],
+  FRA: [{ name: 'France', minus: ['frGuiana'] }, ...each('New Caledonia')],
   JAP: each('Japan'),
-  ITA: each('Italy', 'San Marino', 'Vatican'),
+  ITA: each('Italy'),
   USA: each('United States of America', 'Puerto Rico', 'Guam', 'N. Mariana Is.', 'U.S. Virgin Is.'),
   POL: each('Poland'),
   CZE: each('Czechia'),
@@ -1019,8 +1065,8 @@ export const TERRITORY: Record<string, Part[]> = {
   HOL: each('Netherlands'),
   BEL: each('Belgium'),
   LUX: each('Luxembourg'),
-  SWI: each('Switzerland', 'Liechtenstein'),
-  SPR: each('Spain', 'Andorra'),
+  SWI: each('Switzerland'),
+  SPR: each('Spain'),
   POR: each('Portugal'),
   IRE: each('Ireland'),
   EGY: each('Egypt'),
@@ -1056,7 +1102,7 @@ export const TERRITORY: Record<string, Part[]> = {
   URU: each('Uruguay'),
   ARG: each('Argentina'),
   CHL: each('Chile'),
-  SAF: each('South Africa', 'Lesotho', 'eSwatini'),
+  SAF: each('South Africa'),
   ZIM: each('Zimbabwe'),
   ZAM: each('Zambia'),
   TAN: each('Tanzania'),
@@ -1065,28 +1111,28 @@ export const TERRITORY: Record<string, Part[]> = {
   SUD: each('Sudan'),
   SOM: each('Somalia', 'Somaliland'),
   ERI: each('Eritrea'),
-  NIG: each('Nigeria', 'Benin'),
-  GHA: each('Ghana', 'Togo'),
+  NIG: each('Nigeria'),
+  GHA: each('Ghana'),
   SIE: each('Sierra Leone'),
   MOR: each('Morocco', 'W. Sahara'),
   ALG: each('Algeria'),
   TUN: each('Tunisia'),
   LBY: each('Libya'),
-  SEN: each('Senegal', 'Gambia'),
+  SEN: each('Senegal'),
   MLI: each('Mali'),
-  GUI: each('Guinea', 'Guinea-Bissau'),
+  GUI: each('Guinea'),
   IVO: each("Côte d'Ivoire"),
   NGR: each('Niger'),
   CHA: each('Chad'),
   CAM: each('Cameroon'),
   CAF: each('Central African Rep.'),
-  GAB: each('Gabon', 'Eq. Guinea'),
+  GAB: each('Gabon'),
   CGO: each('Congo'),
-  MAD: each('Madagascar', 'Comoros'),
-  CON: each('Dem. Rep. Congo', 'Rwanda', 'Burundi'),
+  MAD: each('Madagascar'),
+  CON: each('Dem. Rep. Congo'),
   ANG: each('Angola'),
   MOZ: each('Mozambique'),
-  GYN: [{ name: 'Guyana' }, { name: 'Suriname' }, { name: 'France', area: 'frGuiana' }],
+  GYN: each('Guyana'),
   CAN: each('Canada'),
   AST: each('Australia'),
   NZL: each('New Zealand'),
@@ -1096,7 +1142,7 @@ export const TERRITORY: Record<string, Part[]> = {
   BAN: each('Bangladesh'),
   SRI: each('Sri Lanka'),
   BUR: each('Myanmar'),
-  MAL: each('Malaysia', 'Brunei'),
+  MAL: each('Malaysia'),
   SIN: each('Singapore'),
   VIE: each('Vietnam'),
   LAO: each('Laos'),
@@ -1145,15 +1191,58 @@ export const TERRITORY: Record<string, Part[]> = {
   MRT: each('Mauritania'),
   BFA: each('Burkina Faso'),
   JAM: each('Jamaica'),
+  // ---- 2026年12月に足した国（隣の国に入れていた国・灰色だった島国・極小国） ----
+  BEN: each('Benin'), // ベナン
+  TOG: each('Togo'), // トーゴ
+  GAM: each('Gambia'), // ガンビア
+  GNB: each('Guinea-Bissau'), // ギニアビサウ
+  EQG: each('Eq. Guinea'), // 赤道ギニア
+  RWA: each('Rwanda'), // ルワンダ
+  BDI: each('Burundi'), // ブルンジ
+  LES: each('Lesotho'), // レソト
+  SWZ: each('eSwatini'), // エスワティニ
+  COM: each('Comoros'), // コモロ
+  CPV: each('Cabo Verde'), // カーボベルデ
+  STP: each('São Tomé and Principe'), // サントメ・プリンシペ
+  MUS: each('Mauritius'), // モーリシャス
+  SEY: each('Seychelles'), // セーシェル
+  SUR: [{ name: 'Suriname' }, { name: 'France', area: 'frGuiana' }], // スリナム
+  BLZ: each('Belize'), // ベリーズ
+  BAH: each('Bahamas'), // バハマ
+  TRI: each('Trinidad and Tobago'), // トリニダード・トバゴ
+  BRB: each('Barbados'), // バルバドス
+  GRN: each('Grenada'), // グレナダ
+  VCT: each('St. Vin. and Gren.'), // セントビンセント・グレナディーン
+  LCA: each('Saint Lucia'), // セントルシア
+  KNA: each('St. Kitts and Nevis'), // セントクリストファー・ネイビス
+  ATG: each('Antigua and Barb.'), // アンティグア・バーブーダ
+  DMA: each('Dominica'), // ドミニカ国
+  BRU: each('Brunei'), // ブルネイ
+  TLS: each('Timor-Leste'), // 東ティモール
+  FIJ: each('Fiji'), // フィジー
+  SOL: each('Solomon Is.'), // ソロモン諸島
+  VAN: each('Vanuatu'), // バヌアツ
+  SAM: each('Samoa'), // サモア
+  TON: each('Tonga'), // トンガ
+  KIR: each('Kiribati'), // キリバス
+  PLW: each('Palau'), // パラオ
+  FSM: each('Micronesia'), // ミクロネシア連邦
+  MHL: each('Marshall Is.'), // マーシャル諸島
+  NRU: each('Nauru'), // ナウル
+  TUV: [], // ツバル（地図データにないので、首都のまわりに小さな島を描く）
+  MDV: each('Maldives'), // モルディブ
+  BHR: each('Bahrain'), // バーレーン
+  MLT: each('Malta'), // マルタ
+  MCO: each('Monaco'), // モナコ
+  SMR: each('San Marino'), // サンマリノ
+  VAT: each('Vatican'), // バチカン
+  LIE: each('Liechtenstein'), // リヒテンシュタイン
+  AND: each('Andorra'), // アンドラ
 };
 
 /** どの国にも入らない陸地の名前（地図のツールチップ用）。無いものは英語名のまま */
 export const NEUTRAL_NAMES: Record<string, string> = {
-  Fiji: 'フィジー', Vanuatu: 'ニューヘブリディーズ', 'Falkland Is.': 'フォークランド諸島', 'Fr. Polynesia': '仏領ポリネシア',
-  Samoa: 'サモア', Tonga: 'トンガ', Kiribati: 'ギルバート諸島', 'Cabo Verde': 'カーボベルデ', Mauritius: 'モーリシャス',
-  Belize: 'ベリーズ', Bahamas: 'バハマ', 'Trinidad and Tobago': 'トリニダード・トバゴ', 'Timor-Leste': '東ティモール', 'Solomon Is.': 'ソロモン諸島',
-  Bahrain: 'バーレーン', Malta: 'マルタ', Palau: 'パラオ', Micronesia: 'ミクロネシア', 'Marshall Is.': 'マーシャル諸島', Aruba: 'アルバ', Curaçao: 'キュラソー',
-  Seychelles: 'セーシェル', Maldives: 'モルディブ', 'Siachen Glacier': 'シアチェン氷河', Antarctica: '南極',
+  'Falkland Is.': 'フォークランド諸島', 'Fr. Polynesia': '仏領ポリネシア', Aruba: 'アルバ', Curaçao: 'キュラソー', 'Siachen Glacier': 'シアチェン氷河', Antarctica: '南極',
 };
 
 export const SEA_LABELS: { text: string; at: [number, number] }[] = [
@@ -1280,6 +1369,52 @@ export const SEA_LINKS: [string, string, string][] = [
   ['sdq', 'sju', 'モナ海峡'],
   ['sju', 'mia', 'カリブ海'],
   ['kgn', 'geo', 'ガイアナ航路'],
+  // 2026年12月に足した島国
+  ['umor', 'qnam', 'モザンビーク海峡'],
+  ['umor', 'fdie', 'コモロ諸島'],
+  ['upra', 'dkr', 'カーボベルデ航路'],
+  ['ustm', 'flib', 'ギニア湾'],
+  ['ustm', 'ubat', 'ギニア湾'],
+  ['uplu', 'tnr', 'マスカレン諸島'],
+  ['uvic', 'fdie', 'セーシェル航路'],
+  ['uvic', 'mog', 'ソマリ海'],
+  ['unas', 'mia', 'バハマ海峡'],
+  ['unas', 'hav', '旧バハマ海峡'],
+  ['ubas', 'sju', 'アネガダ海峡'],
+  ['ubas', 'usjo', 'リーワード諸島'],
+  ['usjo', 'uros', 'グアドループ海峡'],
+  ['uros', 'ucas', 'マルティニーク海峡'],
+  ['ucas', 'ukst', 'セントビンセント海峡'],
+  ['ubri', 'ucas', 'バルバドス航路'],
+  ['ubri', 'ukst', 'バルバドス航路'],
+  ['ukst', 'ugeo', 'グレナディーン諸島'],
+  ['ugeo', 'upos', 'グレナダ海峡'],
+  ['upos', 'vciu', 'パリア湾'],
+  ['udil', 'drw', 'ティモール海'],
+  ['udil', 'dmak', 'バンダ海'],
+  ['ukor', 'udav', 'パラオ航路'],
+  ['ukor', 'gum', 'パラオ航路'],
+  ['upal', 'gum', 'カロリン諸島'],
+  ['upal', 'umaj', 'カロリン諸島'],
+  ['umaj', 'utar', 'ギルバート諸島'],
+  ['umaj', 'hon', 'マーシャル航路'],
+  ['utar', 'uyar', 'ナウル航路'],
+  ['uyar', 'uhon', 'ソロモン航路'],
+  ['uhon', 'pom', 'ソロモン海'],
+  ['uhon', 'upvi', 'サンタクルーズ諸島'],
+  ['upvi', 'nou', 'コーラル海'],
+  ['upvi', 'usuv', 'フィジー航路'],
+  ['usuv', 'unuk', 'トンガ海'],
+  ['usuv', 'ufun', 'ツバル航路'],
+  ['ufun', 'utar', 'エリス諸島'],
+  ['uapi', 'unuk', 'サモア航路'],
+  ['uapi', 'ufun', 'サモア航路'],
+  ['umal', 'col', 'ラッカディブ海'],
+  ['umal', 'ncoc', 'ラッカディブ海'],
+  ['uman', 'zhof', 'バーレーン湾'],
+  ['uman', 'doh', 'ペルシャ湾'],
+  ['uval', 'icat', 'マルタ海峡'],
+  ['uval', 'tri', 'シドラ湾'],
 ];
 
 /** 陸続きとして扱う狭い海峡・半島（州の形が接していなくても陸路にする）。[a, b, 名前] */
@@ -1294,6 +1429,9 @@ export const LAND_LINKS: [string, string, string][] = [
   ['dmak', 'dhol', 'セラム海'],
   ['echi', 'qbc', 'サグネ川からケベックへ'],
   ['emon', 'qbc', 'セントローレンス川'],
+  // 極小国（地図データでは形が小さすぎて、まわりと接していないことがある）
+  ['umco', 'fnic', 'モナコ'],
+  ['uvat', 'rom', 'ローマ'],
 ];
 
 /** 地図データでは陸地になっている運河・狭い海峡（海の道を探すときだけ海として扱う） */

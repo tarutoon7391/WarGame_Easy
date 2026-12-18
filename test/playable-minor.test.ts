@@ -106,7 +106,7 @@ test('人間が選んだ小国は人的資源が上乗せされる（弱い国�
   assert.ok(human.countries.LUX.manpowerPool - before >= human.countries.LUX.manpowerDaily * 9);
 });
 
-test('小国を選ぶ画面の地域分けは、56か国をちょうど1回ずつ含む', async () => {
+test('小国を選ぶ画面の地域分けは、すべての小国をちょうど1回ずつ含む', async () => {
   const { MINOR_REGIONS, MINOR_FLAVOR } = await import('../server/src/minorFlavor');
   const { loadGameData } = await import('../server/src/data');
   const minors = loadGameData().countries.filter((c) => c.minor).map((c) => c.id).sort();
@@ -116,7 +116,7 @@ test('小国を選ぶ画面の地域分けは、56か国をちょうど1回ず�
   assert.deepEqual(Object.keys(MINOR_FLAVOR).sort(), minors);
 });
 
-test('小国56か国すべてに国旗がある', async () => {
+test('すべての小国に国旗がある', async () => {
   const { MINOR_FLAGS } = await import('../client/src/components/flagsMinor');
   const { loadGameData } = await import('../server/src/data');
   const minors = loadGameData().countries.filter((c) => c.minor).map((c) => c.id).sort();

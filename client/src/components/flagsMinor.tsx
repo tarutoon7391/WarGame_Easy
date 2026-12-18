@@ -1101,5 +1101,394 @@ export const MINOR_FLAGS: Record<string, ReactNode> = {
       <polygon points="30,0 15,10 30,20" fill="#000000" />
       <path d="M0,0 L30,20 M30,0 L0,20" stroke="#fed100" strokeWidth="3" />
     </>
+  ),  // ---------- 2026年12月に足した国（国旗はいまの国旗を簡単にしたもの） ----------
+  BEN: (
+    <>
+      <rect width="30" height="20" fill="#fcd116" />
+      <rect y="10" width="30" height="10" fill="#e8112d" />
+      <rect width="12" height="20" fill="#008751" />
+    </>
+  ),
+  TOG: (
+    <>
+      <rect width="30" height="20" fill="#006a4e" />
+      <rect y="4" width="30" height="4" fill="#ffce00" />
+      <rect y="12" width="30" height="4" fill="#ffce00" />
+      <rect width="12" height="12" fill="#d21034" />
+      {star(6, 6, 3.6, '#ffffff')}
+    </>
+  ),
+  GAM: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <rect y="6.67" width="30" height="6.67" fill="#ffffff" />
+      <rect y="7.67" width="30" height="4.67" fill="#0c1c8c" />
+      <rect y="13.33" width="30" height="6.67" fill="#3a7728" />
+    </>
+  ),
+  GNB: (
+    <>
+      <rect width="30" height="10" fill="#fcd116" />
+      <rect y="10" width="30" height="10" fill="#009e49" />
+      <rect width="10" height="20" fill="#ce1126" />
+      {star(5, 10, 3, '#000000')}
+    </>
+  ),
+  EQG: (
+    <>
+      {hbands('#3e9a00', '#ffffff', '#e32118')}
+      <polygon points="0,0 7,10 0,20" fill="#0073ce" />
+      <rect x="13.5" y="7.2" width="3" height="5.6" fill="#a7a7a7" />
+    </>
+  ),
+  RWA: (
+    <>
+      <rect width="30" height="20" fill="#00a1de" />
+      <rect y="10" width="30" height="5" fill="#fad201" />
+      <rect y="15" width="30" height="5" fill="#20603d" />
+      <circle cx="24" cy="5" r="2.4" fill="#e5be01" />
+    </>
+  ),
+  BDI: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <polygon points="0,0 15,10 0,20" fill="#1eb53a" />
+      <polygon points="30,0 15,10 30,20" fill="#1eb53a" />
+      <path d="M0,0 L30,20 M30,0 L0,20" stroke="#ffffff" strokeWidth="2.4" />
+      <circle cx="15" cy="10" r="5" fill="#ffffff" />
+      {star(15, 8.2, 1.3, '#ce1126', 1, 6)}
+      {star(13.4, 11, 1.3, '#ce1126', 2, 6)}
+      {star(16.6, 11, 1.3, '#ce1126', 3, 6)}
+    </>
+  ),
+  LES: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect y="13.3" width="30" height="6.7" fill="#009543" />
+      <rect width="30" height="5.5" fill="#00209f" />
+      <path d="M12.5,12 L17.5,12 L16.4,10.2 L13.6,10.2 Z M14.4,10.2 L15,8.4 L15.6,10.2 Z" fill="#000000" />
+    </>
+  ),
+  SWZ: (
+    <>
+      <rect width="30" height="20" fill="#3e5eb9" />
+      <rect y="4" width="30" height="12" fill="#ffd900" />
+      <rect y="5" width="30" height="10" fill="#b10c0c" />
+      <ellipse cx="15" cy="10" rx="6" ry="3.2" fill="#ffffff" />
+      <path d="M15,6.8 A6,3.2 0 0 1 15,13.2 A6,3.2 0 0 1 9,10 Z" fill="#000000" />
+    </>
+  ),
+  COM: (
+    <>
+      <rect width="30" height="5" fill="#ffc61e" />
+      <rect y="5" width="30" height="5" fill="#ffffff" />
+      <rect y="10" width="30" height="5" fill="#ce1126" />
+      <rect y="15" width="30" height="5" fill="#3a75c4" />
+      <polygon points="0,0 13,10 0,20" fill="#3d8e33" />
+      {crescent(5, 10, 3, '#ffffff', 1)}
+    </>
+  ),
+  CPV: (
+    <>
+      <rect width="30" height="20" fill="#003893" />
+      <rect y="10" width="30" height="3.3" fill="#ffffff" />
+      <rect y="11.1" width="30" height="1.1" fill="#cf2027" />
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => star(11 + 4.2 * Math.cos((i / 10) * Math.PI * 2), 11.6 + 4.2 * Math.sin((i / 10) * Math.PI * 2), 0.9, '#f7d116', i))}
+    </>
+  ),
+  STP: (
+    <>
+      <rect width="30" height="20" fill="#12ad2b" />
+      <rect y="6" width="30" height="8" fill="#ffce00" />
+      <polygon points="0,0 9,10 0,20" fill="#d21034" />
+      {star(14, 10, 2.4, '#000000', 1)}
+      {star(21, 10, 2.4, '#000000', 2)}
+    </>
+  ),
+  MUS: (
+    <>
+      <rect width="30" height="5" fill="#ea2839" />
+      <rect y="5" width="30" height="5" fill="#1a206d" />
+      <rect y="10" width="30" height="5" fill="#ffd500" />
+      <rect y="15" width="30" height="5" fill="#00a551" />
+    </>
+  ),
+  SEY: (
+    <>
+      <rect width="30" height="20" fill="#007a3d" />
+      <polygon points="0,20 0,0 10,0" fill="#003f87" />
+      <polygon points="0,20 10,0 20,0" fill="#fcd856" />
+      <polygon points="0,20 20,0 30,0 30,6.7" fill="#d62828" />
+      <polygon points="0,20 30,6.7 30,13.3" fill="#ffffff" />
+    </>
+  ),
+  SUR: (
+    <>
+      <rect width="30" height="20" fill="#377e3f" />
+      <rect y="4" width="30" height="12" fill="#ffffff" />
+      <rect y="5" width="30" height="10" fill="#b40a2d" />
+      {star(15, 10.3, 3.6, '#ecc81d')}
+    </>
+  ),
+  BLZ: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <rect y="1.6" width="30" height="16.8" fill="#003f87" />
+      <circle cx="15" cy="10" r="5.2" fill="#ffffff" />
+      <circle cx="15" cy="10" r="4.6" fill="none" stroke="#3a7728" strokeWidth="0.8" />
+      <rect x="13.3" y="8.3" width="3.4" height="3.4" fill="#6b8ab8" />
+    </>
+  ),
+  BAH: (
+    <>
+      <rect width="30" height="20" fill="#00778b" />
+      <rect y="6.67" width="30" height="6.67" fill="#ffc72c" />
+      <polygon points="0,0 12,10 0,20" fill="#000000" />
+    </>
+  ),
+  TRI: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <path d="M2,0 L28,20" stroke="#ffffff" strokeWidth="7" />
+      <path d="M2,0 L28,20" stroke="#000000" strokeWidth="5" />
+    </>
+  ),
+  BRB: (
+    <>
+      {vbands('#00267f', '#ffc726', '#00267f')}
+      <path d="M15,5 L15,15 M12.2,7.2 Q12.4,10 15,10.4 Q17.6,10 17.8,7.2" stroke="#000000" strokeWidth="1" fill="none" />
+    </>
+  ),
+  GRN: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <rect x="2.5" y="2.5" width="25" height="15" fill="#007a5e" />
+      <polygon points="2.5,2.5 27.5,2.5 15,10" fill="#fcd116" />
+      <polygon points="2.5,17.5 27.5,17.5 15,10" fill="#fcd116" />
+      <circle cx="15" cy="10" r="2.6" fill="#ce1126" />
+      {star(15, 10, 1.6, '#fcd116')}
+    </>
+  ),
+  VCT: (
+    <>
+      {vbands('#002674', '#fcd022', '#009e60')}
+      <rect x="7.5" width="15" height="20" fill="#fcd022" />
+      <polygon points="12,7 14,10 12,13 10,10" fill="#009e60" />
+      <polygon points="18,7 20,10 18,13 16,10" fill="#009e60" />
+      <polygon points="15,11 17,14 15,17 13,14" fill="#009e60" />
+    </>
+  ),
+  LCA: (
+    <>
+      <rect width="30" height="20" fill="#65cfff" />
+      <polygon points="15,3 21,17 9,17" fill="#ffffff" />
+      <polygon points="15,4.5 20,17 10,17" fill="#000000" />
+      <polygon points="15,10 20,17 10,17" fill="#fcd116" />
+    </>
+  ),
+  KNA: (
+    <>
+      <rect width="30" height="20" fill="#009e49" />
+      <polygon points="30,0 30,20 0,20" fill="#ce1126" />
+      <path d="M0,20 L30,0" stroke="#fcd116" strokeWidth="8" />
+      <path d="M0,20 L30,0" stroke="#000000" strokeWidth="5" />
+      {star(10.5, 13, 1.8, '#ffffff', 1, 5, 0.4, -56)}
+      {star(19.5, 7, 1.8, '#ffffff', 2, 5, 0.4, -56)}
+    </>
+  ),
+  ATG: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <polygon points="0,0 15,20 30,0" fill="#000000" />
+      <polygon points="5.2,7 15,20 24.8,7" fill="#0072c6" />
+      <polygon points="9,12 15,20 21,12" fill="#ffffff" />
+      {star(15, 6.4, 3.6, '#fcd116', 1, 8, 0.5)}
+    </>
+  ),
+  DMA: (
+    <>
+      <rect width="30" height="20" fill="#006b3f" />
+      <rect x="12.3" width="5.4" height="20" fill="#fcd116" />
+      <rect y="7.3" width="30" height="5.4" fill="#fcd116" />
+      <rect x="13.2" width="1.8" height="20" fill="#000000" />
+      <rect x="15" width="1.8" height="20" fill="#ffffff" />
+      <rect y="8.2" width="30" height="1.8" fill="#000000" />
+      <rect y="10" width="30" height="1.8" fill="#ffffff" />
+      <circle cx="15" cy="10" r="4" fill="#d41c30" />
+      <circle cx="15" cy="10" r="1.6" fill="#006b3f" />
+    </>
+  ),
+  BRU: (
+    <>
+      <rect width="30" height="20" fill="#f7e017" />
+      <polygon points="0,4 30,10.5 30,15.5 0,9" fill="#ffffff" />
+      <polygon points="0,9 30,15.5 30,20.5 0,14" fill="#000000" />
+      <circle cx="15" cy="10.5" r="3.4" fill="#cf1126" />
+      {crescent(15, 11, 2.3, '#f7e017', -1)}
+    </>
+  ),
+  TLS: (
+    <>
+      <rect width="30" height="20" fill="#dc241f" />
+      <polygon points="0,0 15,10 0,20" fill="#ffc726" />
+      <polygon points="0,0 10,10 0,20" fill="#000000" />
+      {star(3.6, 10, 2.4, '#ffffff', 1, 5, 0.4, -110)}
+    </>
+  ),
+  FIJ: (
+    <>
+      <rect width="30" height="20" fill="#68bfe5" />
+      {unionJack}
+      <rect x="18.5" y="6" width="7" height="8" rx="1" fill="#ffffff" />
+      <rect x="18.5" y="6" width="7" height="2.2" fill="#ce1126" />
+      <path d="M22,8.2 V14 M18.5,11 H25.5" stroke="#ce1126" strokeWidth="0.8" />
+    </>
+  ),
+  SOL: (
+    <>
+      <rect width="30" height="20" fill="#0051ba" />
+      <polygon points="0,20 30,0 30,20" fill="#215b33" />
+      <path d="M0,20 L30,0" stroke="#fcd116" strokeWidth="1.8" />
+      {star(3.5, 3, 1.3, '#ffffff', 1)}
+      {star(8.5, 3, 1.3, '#ffffff', 2)}
+      {star(6, 5.5, 1.3, '#ffffff', 3)}
+      {star(3.5, 8, 1.3, '#ffffff', 4)}
+      {star(8.5, 8, 1.3, '#ffffff', 5)}
+    </>
+  ),
+  VAN: (
+    <>
+      <rect width="30" height="10" fill="#d21034" />
+      <rect y="10" width="30" height="10" fill="#009543" />
+      <path d="M0,0 L14,10 L0,20 M14,10 H30" stroke="#fdce12" strokeWidth="3.6" fill="none" />
+      <path d="M0,0 L14,10 L0,20 M14,10 H30" stroke="#000000" strokeWidth="2.2" fill="none" />
+      <polygon points="0,1.6 11.8,10 0,18.4" fill="#000000" />
+      <circle cx="4.5" cy="10" r="2.4" fill="none" stroke="#fdce12" strokeWidth="0.9" />
+    </>
+  ),
+  SAM: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <rect width="15" height="10" fill="#002b7f" />
+      {star(7.5, 2.6, 1.3, '#ffffff', 1)}
+      {star(4.6, 5.2, 1.3, '#ffffff', 2)}
+      {star(10.4, 4.6, 1.2, '#ffffff', 3)}
+      {star(7.5, 8.2, 1.4, '#ffffff', 4)}
+      {star(9.3, 6.3, 0.8, '#ffffff', 5)}
+    </>
+  ),
+  TON: (
+    <>
+      <rect width="30" height="20" fill="#c10000" />
+      <rect width="12" height="10" fill="#ffffff" />
+      <rect x="5" y="2" width="2" height="6" fill="#c10000" />
+      <rect x="3" y="4" width="6" height="2" fill="#c10000" />
+    </>
+  ),
+  KIR: (
+    <>
+      <rect width="30" height="10" fill="#ce1126" />
+      <rect y="10" width="30" height="10" fill="#003f87" />
+      <path d="M0,12 Q3.75,10.8 7.5,12 T15,12 T22.5,12 T30,12 M0,15 Q3.75,13.8 7.5,15 T15,15 T22.5,15 T30,15 M0,18 Q3.75,16.8 7.5,18 T15,18 T22.5,18 T30,18" stroke="#ffffff" strokeWidth="1.2" fill="none" />
+      <path d="M8,10 A7,7 0 0 1 22,10 Z" fill="#fcd116" />
+      <path d="M11,4.6 L19,4.6 L16.5,3.4 Z" fill="#fcd116" />
+    </>
+  ),
+  PLW: (
+    <>
+      <rect width="30" height="20" fill="#4aadd6" />
+      <circle cx="13" cy="10" r="5.6" fill="#ffde00" />
+    </>
+  ),
+  FSM: (
+    <>
+      <rect width="30" height="20" fill="#75b2dd" />
+      {star(15, 4.5, 1.7, '#ffffff', 1)}
+      {star(9.5, 10, 1.7, '#ffffff', 2)}
+      {star(20.5, 10, 1.7, '#ffffff', 3)}
+      {star(15, 15.5, 1.7, '#ffffff', 4)}
+    </>
+  ),
+  MHL: (
+    <>
+      <rect width="30" height="20" fill="#003893" />
+      <polygon points="0,20 30,3 30,7.5" fill="#dd7500" />
+      <polygon points="0,20 30,7.5 30,12" fill="#ffffff" />
+      {star(6.5, 6, 3.6, '#ffffff', 1, 12, 0.45)}
+    </>
+  ),
+  NRU: (
+    <>
+      <rect width="30" height="20" fill="#002b7f" />
+      <rect y="9.2" width="30" height="1.6" fill="#ffc61e" />
+      {star(8, 14.8, 2.6, '#ffffff', 1, 12, 0.5)}
+    </>
+  ),
+  TUV: (
+    <>
+      <rect width="30" height="20" fill="#5b97b1" />
+      {unionJack}
+      {star(18, 14, 1.1, '#ffd100', 1)}
+      {star(21, 11, 1.1, '#ffd100', 2)}
+      {star(24, 15, 1.1, '#ffd100', 3)}
+      {star(26.5, 8, 1.1, '#ffd100', 4)}
+      {star(22.5, 4.5, 1.1, '#ffd100', 5)}
+      {star(27, 12.5, 1.1, '#ffd100', 6)}
+    </>
+  ),
+  MDV: (
+    <>
+      <rect width="30" height="20" fill="#d21034" />
+      <rect x="5" y="4.5" width="20" height="11" fill="#007e3a" />
+      {crescent(15.5, 10, 3.4, '#ffffff', 1)}
+    </>
+  ),
+  BHR: (
+    <>
+      <rect width="30" height="20" fill="#ce1126" />
+      <polygon points="0,0 9,0 12,2 9,4 12,6 9,8 12,10 9,12 12,14 9,16 12,18 9,20 0,20" fill="#ffffff" />
+    </>
+  ),
+  MLT: (
+    <>
+      <rect width="30" height="20" fill="#cf142b" />
+      <rect width="15" height="20" fill="#ffffff" />
+      <rect x="2.4" y="3" width="4" height="1.4" fill="#a7a7a7" />
+      <rect x="3.7" y="1.7" width="1.4" height="4" fill="#a7a7a7" />
+    </>
+  ),
+  MCO: (
+    <>
+      <rect width="30" height="10" fill="#ce1126" />
+      <rect y="10" width="30" height="10" fill="#ffffff" />
+    </>
+  ),
+  SMR: (
+    <>
+      <rect width="30" height="10" fill="#ffffff" />
+      <rect y="10" width="30" height="10" fill="#5eb6e4" />
+      <path d="M12.5,12 V8.5 L13.4,7.6 L14.3,8.5 V12 M15.6,12 V8 L16.5,7 L17.4,8 V12" fill="#f1bf31" />
+    </>
+  ),
+  VAT: (
+    <>
+      <rect width="30" height="20" fill="#ffffff" />
+      <rect width="15" height="20" fill="#ffe000" />
+      <path d="M20,13 L24,7 M24,13 L20,7" stroke="#b8a35a" strokeWidth="1.2" />
+      <path d="M20.4,6 L23.6,6 L22,3.4 Z" fill="#b8a35a" />
+    </>
+  ),
+  LIE: (
+    <>
+      <rect width="30" height="10" fill="#002b7f" />
+      <rect y="10" width="30" height="10" fill="#ce1126" />
+      <path d="M5,6.5 L5,4.2 L6.5,5.2 L8,3.2 L9.5,5.2 L11,4.2 L11,6.5 Z" fill="#ffd83d" />
+    </>
+  ),
+  AND: (
+    <>
+      {vbands('#10069f', '#fedd00', '#d50032')}
+      <path d="M13,7 H17 V11 Q15,13.2 13,11 Z" fill="#c7b37f" stroke="#7a5c1e" strokeWidth="0.4" />
+    </>
   ),
 };

@@ -9,6 +9,7 @@ import type { CountryId, State } from './types';
 export const NO_CAPTURE_BONUS: ReadonlySet<CountryId> = new Set<CountryId>([
   'GER', 'SOV', 'ENG', 'FRA', 'ITA', 'POL', 'CZE', 'AUS', 'HUN', 'ROM', 'BUL', 'GRE', 'ALB', 'LIT', 'LAT', 'EST', 'FIN', 'SWE', 'NOR', 'DEN',
   'HOL', 'BEL', 'LUX', 'SWI', 'SPR', 'POR', 'IRE', 'ICE', 'UKR', 'BLR', 'MOL', 'SVK', 'SER', 'CRO', 'SLO', 'BOS', 'MNT', 'MKD', 'KOS',
+  'MLT', 'MCO', 'SMR', 'VAT', 'LIE', 'AND',
 ]);
 
 export const CAPTURE_BONUS = {

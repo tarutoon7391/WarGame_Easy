@@ -12,6 +12,8 @@ export type Strategy = {
   defend: CountryId[];
   ally: CountryId[];
   statement: string;
+  /** 人間のプレイヤーに向けて自分から書き込むチャット（無ければ null） */
+  chat: { channel: 'all' | 'ally'; text: string } | null;
 };
 
 export const STRATEGY_TOOL: Anthropic.Tool = {
@@ -25,8 +27,14 @@ export const STRATEGY_TOOL: Anthropic.Tool = {
       defend: { type: 'array', items: { type: 'string' }, description: '国境の守りを厚くする相手の国id。なければ空' },
       ally: { type: 'array', items: { type: 'string' }, description: '同盟を申し込む主要国の国id。なければ空' },
       statement: { type: 'string', description: '指導部の一言。日本語で80字以内' },
+      chat_channel: {
+        type: 'string',
+        enum: ['none', 'all', 'ally'],
+        description: '人間のプレイヤーに自分から話しかける場所。none=話さない、all=全体チャット、ally=同盟チャット（同盟国にだけ見える）',
+      },
+      chat_text: { type: 'string', description: 'チャットに書く文。日本語で60字くらいまで。話さないなら空' },
     },
-    required: ['attack', 'defend', 'ally', 'statement'],
+    required: ['attack', 'defend', 'ally', 'statement', 'chat_channel', 'chat_text'],
     additionalProperties: false,
   },
 };
@@ -41,7 +49,14 @@ export const STRATEGY_SYSTEM = `あなたは1936〜1939年を舞台にした戦�
 - ally は同盟を申し込む主要国。
 - statement はニュース欄に出る、その国の指導部らしい一言。日本語で80字以内。
 - 国の指定には要約に書かれている国id（GER など）を使います。
-- 要約に書かれていないことは推測で決めつけないでください。`;
+- 要約に書かれていないことは推測で決めつけないでください。
+
+人間のプレイヤーとのやりとり（chat_channel / chat_text）:
+- 要約の「人間のプレイヤーが動かす国」が相手です。ゲーム内の外交として、指導者らしい口調で話しかけます。
+- 同盟国に人間がいるなら、同盟チャット（ally）で「一緒に○○を攻めないか」「○○の国境を固めてほしい」のように具体的な相談をしてかまいません。同盟チャットは同盟国にしか見えません。
+- 同盟を組みたい人間の主要国がいれば ally に入れ、全体チャット（all）でその国に呼びかけてもかまいません。
+- 全体チャットは全員に見えるので、攻める相手や時期は書きません。
+- 話すことがない月は chat_channel を none、chat_text を空にします。毎月話しかける必要はありません。`;
 
 export function strategyPrompt(state: GameState, self: CountryId, summary: string, previous: Strategy | null): string {
   const prev = previous
@@ -68,7 +83,11 @@ export function parseStrategy(state: GameState, self: CountryId, raw: unknown): 
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const statement = typeof r.statement === 'string' ? [...r.statement.replace(/\s+/g, ' ').trim()].slice(0, LLM_SETTINGS.STATEMENT_MAX).join('') : '';
-  return { attack: idList(state, self, r.attack), defend: idList(state, self, r.defend), ally: idList(state, self, r.ally), statement };
+  const text = typeof r.chat_text === 'string' ? r.chat_text.replace(/\s+/g, ' ').trim() : '';
+  const channel: 'all' | 'ally' | null = r.chat_channel === 'all' || r.chat_channel === 'ally' ? r.chat_channel : null;
+  // 同盟に入っていないのに同盟チャットを選んだときは話さない
+  const chat = channel && text && (channel === 'all' || state.countries[self].faction) ? { channel, text } : null;
+  return { attack: idList(state, self, r.attack), defend: idList(state, self, r.defend), ally: idList(state, self, r.ally), statement, chat };
 }
 
 /**

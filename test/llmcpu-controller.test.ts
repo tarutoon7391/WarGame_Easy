@@ -142,3 +142,76 @@ test('API が失敗し続けてもゲームは進み、テンプレのまま動�
   assert.ok(room.state.day >= 120);
   assert.notEqual(room.state.countries.GER.policySource, 'llm');
 });
+
+/** テスト用：GER と人間の ENG を同じ同盟にする */
+function allyGerEng(state: import('../shared/types').GameState): void {
+  state.factions.push({ id: 'f-test', name: 'テスト同盟', members: ['GER', 'ENG'] });
+  state.countries.GER.faction = 'f-test';
+  state.countries.ENG.faction = 'f-test';
+}
+
+test('人間への一言：参謀の返事に入っていれば、追加の呼び出しなしで載せる（同盟チャットは人間の同盟国がいるときだけ）', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: ['ENG'], statement: '', chat_channel: 'ally', chat_text: '一緒にポーランドを攻めないか' });
+  const { room, chats } = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  room.start(false);
+  await flush();
+  // 同盟に人間がいないので、同盟チャットには書かない
+  assert.equal(chats.length, 0);
+  assert.equal(sent.length, 1);
+
+  const sent2: Sent[] = [];
+  fakeApi(sent2, { attack: [], defend: [], ally: [], statement: '', chat_channel: 'ally', chat_text: '一緒にポーランドを攻めないか' });
+  const b = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  allyGerEng(b.room.state);
+  b.room.start(false);
+  await flush();
+  assert.equal(sent2.length, 1, 'チャットのための呼び出しは増えない');
+  assert.deepEqual(b.chats, [{ id: 'GER', channel: 'ally', text: '一緒にポーランドを攻めないか' }]);
+  // 要約に人間のプレイヤーの国が入っている
+  assert.match(sent2[0].user, /人間のプレイヤーが動かす国: .*\(ENG\)/);
+});
+
+test('人間への一言：部屋全体で1分に1回まで', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '', chat_channel: 'all', chat_text: 'ごきげんよう' });
+  const { room, chats } = setup({ LLM_CPU_COUNTRIES: 'GER,SOV,ITA' });
+  room.start(false);
+  await flush();
+  assert.equal(sent.length, 3);
+  assert.equal(chats.length, 1);
+});
+
+test('宣戦したら、人間の同盟国に同盟チャットで開戦日と相手を知らせる（API が使えなくても決まった文で）', async () => {
+  setLlmTransportForTest(async () => {
+    throw new Error('boom');
+  });
+  const { room, cpu, chats } = setup({ LLM_CPU_COUNTRIES: 'GER' });
+  allyGerEng(room.state);
+  room.state.declarations.push({ from: 'GER', to: 'POL', daysLeft: 20, total: 20 });
+  cpu.afterStaff([{ kind: 'declarationReceived', country: 'POL', from: 'GER' }]);
+  await flush();
+  await flush();
+  const notice = chats.find((c) => c.channel === 'ally');
+  assert.ok(notice, '同盟チャットに知らせていない');
+  assert.equal(notice.id, 'GER');
+  assert.match(notice.text, /1936年1月21日にポーランドへ攻め込む/);
+});
+
+test('挨拶：人間が同盟に加わったら同盟チャットで挨拶、全体への挨拶には1か国だけ返す', async () => {
+  const sent: Sent[] = [];
+  fakeApi(sent, { attack: [], defend: [], ally: [], statement: '' }, 'よく来てくれた、同志よ。');
+  const { room, cpu, chats, tick } = setup({ LLM_CPU_COUNTRIES: 'GER,SOV' });
+  room.start(false);
+  await flush();
+  cpu.afterStaff([]);
+  allyGerEng(room.state);
+  cpu.afterStaff([]);
+  await flush();
+  assert.deepEqual(chats, [{ id: 'GER', channel: 'ally', text: 'よく来てくれた、同志よ。' }]);
+  tick(61_000);
+  const hello: ChatMessage = { id: 2, channel: 'all', from: 'p1', name: 'たろう', countryId: 'ENG', text: 'みなさんよろしく！', at: 0, day: 0 };
+  cpu.onHumanChat(hello);
+  await flush();
+  assert.equal(chats.filter((c) => c.channel === 'all').length, 1);
+});

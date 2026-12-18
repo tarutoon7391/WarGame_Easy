@@ -23,6 +23,14 @@ export function neighborsOf(state: GameState, self: CountryId): CountryId[] {
     .sort();
 }
 
+/** 人間のプレイヤーが動かしている国（自国と降伏済みは除く） */
+export function humanCountries(state: GameState, self: CountryId): CountryId[] {
+  return Object.values(state.countries)
+    .filter((c) => c.id !== self && c.controller === 'human' && !c.capitulated)
+    .map((c) => c.id)
+    .sort();
+}
+
 export function visibleSummary(state: GameState, self: CountryId): string {
   const me = state.countries[self];
   const name = (id: CountryId) => `${state.countries[id].name}(${id})`;
@@ -33,6 +41,8 @@ export function visibleSummary(state: GameState, self: CountryId): string {
   lines.push(`日付: ${dayToIso(state.day)}（終戦 1939-12-31）`);
   lines.push(`自国 ${name(self)}: 民需工場${f.civ} 軍需工場${f.mil} 歩兵${d.inf}個師団 戦車${d.tank}個師団 勝利点${victoryPointsOf(state, self)}`);
   lines.push(`自国の同盟国: ${list(alliesOf(state, self))}`);
+  // どの国を人間が動かしているかはロビーで公開されている
+  lines.push(`人間のプレイヤーが動かす国: ${list(humanCountries(state, self))}`);
   lines.push(`自国が戦争中の相手: ${list(enemiesOf(state, self))}`);
 
   const near = neighborsOf(state, self);
@@ -44,7 +54,7 @@ export function visibleSummary(state: GameState, self: CountryId): string {
     const allies = alliesOf(state, id);
     const wars = enemiesOf(state, id);
     lines.push(
-      `- ${name(id)}${c.major ? '［主要国］' : '［小国］'}: 歩兵${nd.inf} 戦車${nd.tank}` +
+      `- ${name(id)}${c.major ? '［主要国］' : '［小国］'}${c.controller === 'human' ? '［人間］' : ''}: 歩兵${nd.inf} 戦車${nd.tank}` +
         (allies.length ? ` 同盟:${allies.join(',')}` : '') +
         (wars.length ? ` 戦争中:${wars.join(',')}` : ''),
     );

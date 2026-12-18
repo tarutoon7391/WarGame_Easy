@@ -126,9 +126,9 @@ test('要約：国境を接していない国の戦力は入れない', () => {
   assert.ok(near.length > 0);
   const text = visibleSummary(state, 'GER');
   assert.match(text, /自国 ドイツ|自国 .*\(GER\)/);
-  // ドイツと国境を接していない主要国（日本・アメリカ）の名前は出ない
+  // ドイツと国境を接していない主要国（日本・アメリカ）の戦力は出ない（人間が動かす国としての名前だけは出てよい）
   for (const far of ['JAP', 'USA'] as const) {
-    if (!near.includes(far)) assert.ok(!text.includes(`(${far})`), `${far} が要約に入っている`);
+    if (!near.includes(far)) assert.ok(!new RegExp(`\\(${far}\\)［`).test(text), `${far} の戦力が要約に入っている`);
   }
   assert.ok(text.length < 3000);
 });

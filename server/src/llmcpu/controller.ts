@@ -3,16 +3,18 @@
 import { MAJOR_IDS } from '../../../shared/constants';
 import type { ChatChannel, ChatMessage, CountryId, GameState } from '../../../shared/types';
 import type { GameEvent } from '../game/events';
-import { addNews, sameFaction } from '../game/helpers';
+import { addNews, alliesOf, sameFaction } from '../game/helpers';
 import { RoomCallBudget } from './budget';
-import { CHAT_SYSTEM, cleanChat, eventPrompt, isAddressed, replyPrompt } from './chatAgent';
+import { allyGreetingPrompt, cleanChat, eventPrompt, isAddressed, isGreeting, replyPrompt, systemFor, warNoticePrompt, warNoticeText } from './chatAgent';
 import type { LlmCpuConfig } from './config';
 import { askLlm, unavailableReason } from './llmClient';
 import { mergeStrategy, parseStrategy, STRATEGY_SYSTEM, STRATEGY_TOOL, strategyPrompt, type Strategy } from './strategist';
-import { neighborsOf, visibleSummary } from './visibleSummary';
+import { humanCountries, neighborsOf, visibleSummary } from './visibleSummary';
 
 /** 参謀を呼ぶ間隔（ゲーム内の日数） */
 export const STRATEGY_INTERVAL_DAYS = 30;
+/** CPU国が自分から話しかける（返事ではない）発言の、部屋全体での最短の間隔（ミリ秒） */
+export const PROACTIVE_INTERVAL_MS = 60_000;
 
 export type LlmCpuHooks = {
   getState: () => GameState;
@@ -41,6 +43,10 @@ export class LlmCpuController {
   private lastChatAt = new Map<CountryId, number>();
   private strategyInFlight = new Set<CountryId>();
   private chatInFlight = new Set<CountryId>();
+  /** 部屋全体で、最後に CPU 国が自分から話しかけた時刻 */
+  private lastProactiveAt: number | null = null;
+  /** CPU 国ごとに、最後に見た同盟国（人間が新しく加わったら挨拶する） */
+  private knownAllies = new Map<CountryId, Set<CountryId>>();
   private alive = true;
   private stopped = false;
 
@@ -101,6 +107,7 @@ export class LlmCpuController {
     const ids = this.countries();
     ids.forEach((id, i) => {
       this.reapply(id);
+      this.greetNewAllies(id);
       const last = this.lastStrategyDay.get(id);
       // 国ごとに少しずらして呼ぶ（同じ日に何か国も呼ばない）
       const due = last === undefined ? true : state.day - last >= STRATEGY_INTERVAL_DAYS && (state.day + i * 7) % 5 === 0;
@@ -173,6 +180,7 @@ export class LlmCpuController {
         this.mergedAt.delete(id);
         this.reapply(id);
         if (s.statement && s.statement !== prevStatement) addNews(st, 'statement', `${c.name}「${s.statement}」`, [id]);
+        if (s.chat) this.postProactive(id, s.chat.channel, s.chat.text);
         this.hooks.onChanged?.();
       })
       .catch((err) => console.warn(`[LLM CPU] ${id} 参謀:`, err instanceof Error ? err.message : err))
@@ -187,24 +195,74 @@ export class LlmCpuController {
     return last === undefined || this.now() - last >= this.config.chatIntervalMs;
   }
 
-  private speak(id: CountryId, channel: ChatChannel, prompt: string): void {
-    if (!this.canChat(id) || unavailableReason() || !this.takeBudget()) return;
+  /**
+   * LLM に一言書かせてチャットに載せる。fallback があれば、LLM が使えないときや失敗したときにそれを載せる
+   * 話したら true（呼び出しを始めた・代わりの文を載せた）
+   */
+  private speak(id: CountryId, channel: ChatChannel, prompt: string, fallback?: string): boolean {
+    const post = (text: string) => {
+      const c = this.hooks.getState().countries[id];
+      if (c.controller !== 'ai' || c.capitulated) return;
+      this.hooks.postChat(id, channel, text);
+    };
+    if (!this.canChat(id) || unavailableReason() || !this.takeBudget()) {
+      if (!fallback || this.chatInFlight.has(id)) return false;
+      this.lastChatAt.set(id, this.now());
+      post(fallback);
+      return true;
+    }
     this.lastChatAt.set(id, this.now());
     this.chatInFlight.add(id);
-    askLlm({ system: CHAT_SYSTEM, user: prompt, maxTokens: 1000 })
+    askLlm({ system: systemFor(channel), user: prompt, maxTokens: 1000 })
       .then((r) => {
         if (!this.alive || this.stopped) return;
         if (!r.ok) {
-          if (!r.skipped) console.warn(`[LLM CPU] ${id} チャット: ${r.reason}（発言しない）`);
+          if (!r.skipped) console.warn(`[LLM CPU] ${id} チャット: ${r.reason}（${fallback ? '決まった文を出す' : '発言しない'}）`);
+          if (fallback) post(fallback);
           return;
         }
-        const c = this.hooks.getState().countries[id];
-        if (c.controller !== 'ai' || c.capitulated) return;
-        const text = cleanChat(r.value);
-        if (text) this.hooks.postChat(id, channel, text);
+        const text = cleanChat(r.value) ?? fallback;
+        if (text) post(text);
       })
       .catch((err) => console.warn(`[LLM CPU] ${id} チャット:`, err instanceof Error ? err.message : err))
       .finally(() => this.chatInFlight.delete(id));
+    return true;
+  }
+
+  /** 部屋全体の「自分から話しかける」間隔が空いているか */
+  private proactiveReady(): boolean {
+    return this.lastProactiveAt === null || this.now() - this.lastProactiveAt >= PROACTIVE_INTERVAL_MS;
+  }
+
+  /** 同盟に人間のプレイヤーがいるか */
+  private hasHumanAlly(id: CountryId): boolean {
+    const state = this.hooks.getState();
+    return alliesOf(state, id).some((x) => state.countries[x].controller === 'human');
+  }
+
+  /** 参謀が決めた「人間への一言」を載せる（追加の呼び出しはしない） */
+  private postProactive(id: CountryId, channel: ChatChannel, text: string): void {
+    const state = this.hooks.getState();
+    if (humanCountries(state, id).length === 0) return;
+    if (channel === 'ally' && !this.hasHumanAlly(id)) return;
+    if (!this.proactiveReady() || !this.canChat(id)) return;
+    const clean = cleanChat(text);
+    if (!clean) return;
+    this.lastProactiveAt = this.now();
+    this.lastChatAt.set(id, this.now());
+    this.hooks.postChat(id, channel, clean);
+  }
+
+  /** 人間のプレイヤーが同盟に加わったら、同盟チャットで挨拶する */
+  private greetNewAllies(id: CountryId): void {
+    const state = this.hooks.getState();
+    const now = new Set(alliesOf(state, id));
+    const before = this.knownAllies.get(id);
+    this.knownAllies.set(id, now);
+    if (!before) return; // 最初の日は覚えるだけ（最初から同盟の相手には挨拶しない）
+    const added = [...now].filter((x) => !before.has(x) && state.countries[x].controller === 'human');
+    if (added.length === 0 || !this.proactiveReady()) return;
+    if (this.speak(id, 'ally', allyGreetingPrompt(state, id, visibleSummary(state, id), added))) this.lastProactiveAt = this.now();
   }
 
   /**
@@ -215,12 +273,19 @@ export class LlmCpuController {
     if (!this.alive || this.stopped) return;
     const state = this.hooks.getState();
     const log = this.hooks.chatLog();
-    for (const id of this.countries()) {
-      if (!isAddressed(state, id, msg.text)) continue;
+    const ids = this.countries();
+    const named = ids.filter((id) => isAddressed(state, id, msg.text));
+    // 名前を呼ばずに全体へ挨拶されたら、CPU 国のうち1か国が挨拶を返す（部屋全体の間隔に従う）
+    if (named.length === 0 && msg.channel === 'all' && isGreeting(msg.text) && this.proactiveReady()) {
+      const who = ids.find((id) => this.canChat(id));
+      if (who) named.push(who);
+    }
+    for (const id of named) {
       // 同盟チャットは、同じ同盟の CPU 国にだけ見える
       if (msg.channel === 'ally' && !(msg.countryId && sameFaction(state, id, msg.countryId))) continue;
       const visible = log.filter((m) => m.channel === 'all' || (m.countryId && sameFaction(state, id, m.countryId)));
-      this.speak(id, msg.channel, replyPrompt(state, id, visibleSummary(state, id), msg, visible));
+      const spoke = this.speak(id, msg.channel, replyPrompt(state, id, visibleSummary(state, id), msg, visible));
+      if (spoke && !isAddressed(state, id, msg.text)) this.lastProactiveAt = this.now();
     }
   }
 
@@ -232,7 +297,14 @@ export class LlmCpuController {
     };
     if (e.kind === 'declarationReceived') {
       talk(e.country, `${name(e.from)}があなたの国に宣戦を通告した`);
-      talk(e.from, `あなたの国が${name(e.country)}に宣戦を通告した`);
+      const d = state.declarations.find((x) => x.from === e.from && x.to === e.country);
+      if (ids.includes(e.from) && d && this.hasHumanAlly(e.from)) {
+        // 人間の同盟国には、同盟チャットで開戦日と相手を知らせる（LLM が使えなくても決まった文で知らせる）
+        const start = state.day + d.daysLeft;
+        this.speak(e.from, 'ally', warNoticePrompt(state, e.from, visibleSummary(state, e.from), e.country, start), warNoticeText(state, e.from, e.country, start));
+      } else {
+        talk(e.from, `あなたの国が${name(e.country)}に宣戦を通告した`);
+      }
     } else if (e.kind === 'warStarted') {
       talk(e.country, `${name(e.enemy)}との戦争が始まった`);
     } else if (e.kind === 'allianceExitNotice') {

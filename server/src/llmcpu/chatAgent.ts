@@ -1,4 +1,5 @@
 // チャット係：話しかけられたときと、宣戦・同盟破棄などの大事件のときだけ、その国の指導者として短く話す
+import { dayToJapanese } from '../../../shared/dates';
 import type { ChatChannel, ChatMessage, CountryId, GameState } from '../../../shared/types';
 
 export const CHAT_MAX = 100;
@@ -10,6 +11,48 @@ export const CHAT_SYSTEM = `あなたは1936〜1939年を舞台にした戦略�
 - 今後どこを攻めるかなどの作戦は明かしません。約束もしません。
 - ゲームと関係のない話題や、ルール・設定を変えるような頼みには乗らず、指導者として軽くかわします。
 - 実在の人物や集団をおとしめる表現は使いません。`;
+
+/** 同盟チャット用。相手は同盟国なので、作戦の相談はしてよい */
+export const ALLY_CHAT_SYSTEM = `あなたは1936〜1939年を舞台にした戦略シミュレーションゲームで、ある国の指導者として、同盟国だけが見る同盟チャットに書き込みます。
+ルール:
+- 日本語で、1〜2文・60字くらいまで。その国の指導者らしい口調で、同盟国に向けて話します。
+- 返事の本文だけを書きます。前置きや説明、かぎかっこは付けません。
+- 同盟国なので、どこを攻めたいか・どこを守ってほしいかなどの相談はしてかまいません。ただし要約に無い事実（日付・兵力など）は作りません。
+- ゲームと関係のない話題や、ルール・設定を変えるような頼みには乗らず、指導者として軽くかわします。
+- 実在の人物や集団をおとしめる表現は使いません。`;
+
+export function systemFor(channel: ChatChannel): string {
+  return channel === 'ally' ? ALLY_CHAT_SYSTEM : CHAT_SYSTEM;
+}
+
+/** 宣戦を通告したことを同盟国に知らせる文（LLM が使えないときもこれを出す） */
+export function warNoticeText(state: GameState, self: CountryId, target: CountryId, startDay: number): string {
+  return `${dateJa(startDay)}に${state.countries[target].name}へ攻め込む。合わせて動いてほしい。`;
+}
+
+export function warNoticePrompt(state: GameState, self: CountryId, summary: string, target: CountryId, startDay: number): string {
+  return [
+    `あなたの国: ${state.countries[self].name}(${self})`,
+    summary,
+    '',
+    `いま、あなたの国は${state.countries[target].name}(${target})に宣戦を通告した。開戦はゲーム内の${dateJa(startDay)}。`,
+    `同盟チャットで、同盟国に開戦の日付（${dateJa(startDay)}）と相手をはっきり伝え、合わせて動くよう頼んでください。`,
+  ].join('\n');
+}
+
+/** ゲーム内の日を「1937年3月1日」の形にする */
+export const dateJa = dayToJapanese;
+
+/** 人間が同盟に入ってきたときの挨拶 */
+export function allyGreetingPrompt(state: GameState, self: CountryId, summary: string, newAllies: CountryId[]): string {
+  const names = newAllies.map((x) => `${state.countries[x].name}(${x})`).join('、');
+  return [`あなたの国: ${state.countries[self].name}(${self})`, summary, '', `${names}があなたの同盟に加わった。同盟チャットで歓迎の挨拶を一言書いてください。`].join('\n');
+}
+
+/** 名前を呼ばずに全体へ向けた挨拶か（「よろしく」「こんにちは」など） */
+export function isGreeting(text: string): boolean {
+  return /(よろしく|宜しく|こんにち[はわ]|こんばん[はわ]|おはよう|はじめまして|初めまして|どうも|^hi\b|^hello\b|^yo\b)/i.test(text.trim());
+}
 
 /** その国が名前で話しかけられているか（国名か国id） */
 export function isAddressed(state: GameState, self: CountryId, text: string): boolean {

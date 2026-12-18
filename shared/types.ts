@@ -30,9 +30,10 @@ export type State = {
 
 /**
  * 隣接（線）。sea=true は海上ルート。length は海上ルートの長さ倍率（省略時1）。
- * dist は陸路の長さ（州の中心どうしの距離・地図の単位）。読み込むときに計算して入れる
+ * dist は陸路の長さ（州の中心どうしの距離・地図の単位）。読み込むときに計算して入れる。
+ * auto=true は、海に面した州どうしを近さで自動でつないだ海上ルート（地図には州を選んだときだけ線を出す）
  */
-export type Edge = { a: string; b: string; sea: boolean; length?: number; name?: string; dist?: number };
+export type Edge = { a: string; b: string; sea: boolean; length?: number; name?: string; dist?: number; auto?: boolean };
 
 /**
  * 人間もAIも、この形の命令をサーバーのキューに入れるだけ。

@@ -53,3 +53,20 @@ test('世界地図: 太平洋をまたぐ航路は地図の端からはみ出し
   assert.ok(seam.length > 0, 'つなぎ目をまたぐ航路がない');
   for (const p of seam) for (const q of p) assert.ok(q[0] > -geo.width / 2 && q[0] < geo.width * 1.5);
 });
+
+test('世界地図: 向かい合った港どうしは、自動の海上ルートで渡れる', () => {
+  const has = (a: string, b: string) => map.edges.some((e) => e.sea && ((e.a === a && e.b === b) || (e.a === b && e.b === a)));
+  // 台北–福州、コロンボ–マドラス、ダブリン–リヴァプール、カリアリ–チュニス、ストックホルム–ヘルシンキ
+  for (const [a, b] of [['tai', 'cfoo'], ['col', 'imad'], ['dub', 'eliv'], ['icag', 'tun'], ['sto', 'hel']] as const) {
+    assert.ok(has(a, b), `${a}–${b} を船で渡れない`);
+  }
+  assert.ok(map.edges.filter((e) => e.auto).length > 300, '自動の海上ルートが少なすぎる');
+  for (const e of map.edges.filter((x) => x.auto)) assert.ok(e.sea, `${e.a}|${e.b} は海上ルートのはず`);
+});
+
+test('世界地図: 内陸の国には海上ルートがない', () => {
+  // ラオス・エチオピア・スイス・チェコ・ハンガリー・オーストリア・ボリビア・パラグアイ・アフガニスタン・モンゴル
+  for (const id of ['fvte', 'add', 'gon', 'hrr', 'bern', 'prg', 'bud', 'vie', 'lpb', 'asu', 'kbl', 'mon']) {
+    assert.ok(!map.edges.some((e) => e.sea && (e.a === id || e.b === id)), `${id} に海上ルートがある`);
+  }
+});

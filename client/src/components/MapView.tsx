@@ -337,7 +337,7 @@ const BorderLayer = memo(function BorderLayer({ states, wars }: { states: States
   );
 });
 
-/** 海上ルートと、直接は接していない州をつなぐ陸路 */
+/** 海上ルートと、直接は接していない州をつなぐ陸路（自動でつないだ近くの海上ルートは、州を選んだときだけ出す） */
 const LinkLayer = memo(function LinkLayer({ edges, states, wars }: { edges: Edge[]; states: States; wars: Set<string> }) {
   return (
     <>
@@ -345,6 +345,7 @@ const LinkLayer = memo(function LinkLayer({ edges, states, wars }: { edges: Edge
         const key = `${e.a}|${e.b}`;
         const war = wars.has(`${states[e.a].owner}|${states[e.b].owner}`);
         if (e.sea) {
+          if (e.auto) return null;
           const pts = lineOf(e.a, e.b);
           const tip = `海上ルート${e.name ? `「${e.name}」` : ''}：${states[e.a].name} ⇔ ${states[e.b].name}（移動に時間がかかり、攻撃力が半分）`;
           return wrapShifts(pts).map((dx) => (

@@ -9,6 +9,7 @@ import { advance, quietState, spawn } from './helpers';
 
 test('宣戦布告は準備日数のあとに開戦する', () => {
   const state = quietState();
+  state.day = BALANCE.OPENING_PEACE_DAYS; // 開始1か月の宣戦禁止が明けた日から
   advance(state, 1, [{ type: 'declareWar', countryId: 'GER', targetCountryId: 'FRA' }]);
   assert.equal(state.declarations.length, 1);
   assert.equal(atWar(state, 'GER', 'FRA'), false);
@@ -131,6 +132,7 @@ test('解除の通告中は、同盟国の領土を通れる。期限が来る�
 
 test('解除と宣戦を同じ日に通告すると、同盟が切れる日に開戦する', () => {
   const state = quietState();
+  state.day = BALANCE.OPENING_PEACE_DAYS; // 開始1か月の宣戦禁止が明けた日から
   const ctx = newContext();
   formAlliance(state, ctx, 'GER', 'ITA');
   advance(state, 1, [

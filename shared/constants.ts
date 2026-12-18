@@ -208,6 +208,11 @@ export const BALANCE = {
   OFFENSIVE_MIN_ORG_RATIO: 0.7,
   /** 攻勢で自動攻撃するのは、攻撃力×地形補正が相手の防御見積もりのこの倍以上のとき */
   OFFENSIVE_MIN_POWER_RATIO: 0.9,
+  /**
+   * 試合開始からこの日数（ゲーム内の日付）がたつまでは、どの国も宣戦できず、AIどうしの同盟も組めない。
+   * 31日 = 1936年1月1日〜1月31日。2月1日から解禁
+   */
+  OPENING_PEACE_DAYS: 31,
   /** 宣戦布告から開戦までの日数（国家方針で短縮できる） */
   WAR_PREP_DAYS: 20,
   /** 小国への宣戦布告から開戦までの日数 */
@@ -303,8 +308,8 @@ export const LLM_SETTINGS = {
 
 /** 複数人ルーム */
 export const MATCH_SETTINGS = {
-  /** 1ルームの最大人数（1国1人。主要国の数） */
-  MAX_PLAYERS: 8,
+  /** 1ルームの最大人数（1国1人。小国も選べるので主要国の数より多くてよい） */
+  MAX_PLAYERS: 12,
   /** 招待コードの長さ・使う文字（0/O・1/I など見間違えやすい文字は使わない） */
   CODE_LENGTH: 5,
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',

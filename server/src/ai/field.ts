@@ -10,6 +10,7 @@ import { distancesFrom } from '../game/graph';
 import { atWar, enemiesOf, factoryTotals, isFriendly, maxOrg, sameFaction } from '../game/helpers';
 import { neighbors } from '../game/graph';
 import { aiWantsPeace, canProposePeace, truceLeft } from '../game/peace';
+import { openingAllianceBlock, openingPeaceLeft } from '../game/opening';
 import { wouldFightFriend } from './mockLlm';
 import { personalityOf } from './routes';
 
@@ -187,7 +188,9 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx
   const p = c.policy;
   const myDivs = divsOf(idx, id).length;
 
-  for (const t of p.warTargets) {
+  // 試合開始から1か月は宣戦も、AIどうしの同盟の申し込みもしない（命令の側でも断るが、待ち時間を無駄にしないよう先に外す）
+  const opening = openingPeaceLeft(state) > 0;
+  for (const t of opening ? [] : p.warTargets) {
     if (atWar(state, id, t) || sameFaction(state, id, t) || state.countries[t].capitulated) continue;
     if (state.declarations.some((d) => d.from === id && d.to === t)) continue;
     if (truceLeft(state, id, t) > 0) continue;
@@ -202,7 +205,7 @@ function planDiplomacy(state: GameState, id: CountryId, memory: FieldMemory, idx
     if (sameFaction(state, id, t)) continue;
     if (state.proposals.some((x) => (x.from === id && x.to === t) || (x.from === t && x.to === id))) continue;
     if (state.day - (memory.proposedAt[t] ?? -999) < 60) continue;
-    if (canAlly(state, id, t)) continue;
+    if (canAlly(state, id, t) || openingAllianceBlock(state, id, t)) continue;
     memory.proposedAt[t] = state.day;
     cmds.push({ type: 'proposeAlliance', countryId: id, targetCountryId: t });
   }

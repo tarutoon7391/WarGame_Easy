@@ -116,7 +116,18 @@ export type MotifName =
   | 'vicuna'
   | 'cornucopia'
   | 'pineapple'
-  | 'globeBand';
+  | 'globeBand'
+  // 2026年12月に足した46か国の分
+  | 'keys'
+  | 'maltese'
+  | 'trident'
+  | 'frigate'
+  | 'tusk'
+  | 'parrot'
+  | 'basotho'
+  | 'umbrella'
+  | 'dodo'
+  | 'towers';
 
 /** 図柄を描く。c が主の色、d が二番目の色 */
 export function motif(name: MotifName, c: string, d: string): ReactNode {
@@ -718,6 +729,114 @@ export function motif(name: MotifName, c: string, d: string): ReactNode {
           <circle cx="11.2" cy="13.6" r=".6" fill={d} />
           <circle cx="14.6" cy="8" r=".7" fill={d} />
           <circle cx="8.4" cy="7.8" r=".6" fill={d} />
+        </>
+      );
+    // ---------- 2026年12月に足した46か国の分 ----------
+    case 'keys': {
+      // 交差した二本の鍵（バチカン）。c が右上、d が左上へ向く
+      const key = (col: string) => (
+        <>
+          <circle cx="5" cy="12" r="2.6" fill="none" stroke={col} strokeWidth="1.5" />
+          <path d="M7.6 12h13" stroke={col} strokeWidth="1.5" />
+          <path d="M17 12.6h3.6v3.6h-1.2v-1.6h-1.2v1.6H17z" fill={col} />
+        </>
+      );
+      return (
+        <>
+          <g transform="rotate(-45 12 12)">{key(c)}</g>
+          <g transform="translate(24 0) scale(-1 1) rotate(-45 12 12)">{key(d)}</g>
+        </>
+      );
+    }
+    case 'maltese':
+      // 八つの先のマルタ十字
+      return (
+        <>
+          {[0, 90, 180, 270].map((r) => (
+            <polygon key={r} points="12,11 8.2,2.6 12,5.4 15.8,2.6" fill={c} transform={`rotate(${r} 12 12)`} />
+          ))}
+        </>
+      );
+    case 'trident':
+      // 柄の折れた三叉の矛（バルバドス）
+      return (
+        <>
+          <path d="M6.4 4.6c0 4.4 2.2 6.6 5.6 6.6s5.6-2.2 5.6-6.6M12 3.6v12.4M12 17.8v3.4" stroke={c} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M12 1.4l-1.7 2.8h3.4zM6.4 2.4 4.9 5h3zM17.6 2.4 16.1 5h3z" fill={c} />
+          <path d="M10.2 16.4l3.6 1.2" stroke={d} strokeWidth="1" />
+        </>
+      );
+    case 'frigate':
+      // 波から昇る太陽と、その上を飛ぶグンカンドリ（キリバス）
+      return (
+        <>
+          {Array.from({ length: 7 }, (_, i) => (
+            <path key={i} d="M12 18V9.4" stroke={d} strokeWidth="1" transform={`rotate(${-75 + i * 25} 12 18)`} />
+          ))}
+          <path d="M6.6 18a5.4 5.4 0 0 1 10.8 0z" fill={d} />
+          <path d="M2 21q2.5-1.4 5 0t5 0 5 0 5 0" stroke={d} strokeWidth="1.1" fill="none" />
+          <path d="M1.6 8.6C5 6.4 8.4 6.6 11 9l1-1.2 1 1.2c2.6-2.4 6-2.6 9.4-.4-3.4.2-6.4 1.4-8.4 3.4l-.8 2.6-.8-1.4-1.4.4.6-1.8C8 10.2 5 8.8 1.6 8.6z" fill={c} />
+        </>
+      );
+    case 'tusk':
+      // 丸く巻いたイノシシの牙と、交差したナメレの葉（バヌアツ）
+      return (
+        <>
+          <path d="M15.6 4.8A7.8 7.8 0 1 0 19.6 12" stroke={c} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+          <path d="M8.6 16.4 15.4 7.6M15.4 16.4 8.6 7.6" stroke={d} strokeWidth="1.1" />
+          <path d="M10 14.6l-1.6-.6M11.2 13l-1.8-.4M12.6 11.2l-1.8-.6M14 9.4l-1.8-.4M14 14.6l1.6-.6M12.8 13l1.8-.4M11.4 11.2l1.8-.6M10 9.4l1.8-.4" stroke={d} strokeWidth=".8" strokeLinecap="round" />
+        </>
+      );
+    case 'parrot':
+      // 枝にとまるオウム（ドミニカ国のシセロウ）
+      return (
+        <>
+          <path d="M10.4 5.2c2.6-1.4 5.4 0 5.8 2.6.4 2.4-.4 4.4-1.6 6.2l-1.8 3.4 1 4.4-2-1.8-1.6 2-.2-4.6c-1.2-2.6-1.8-5.6-.8-8.6z" fill={c} />
+          <path d="M15.8 6.4c1.9-.3 3 1 2.6 2.8-.5-.9-1.1-1.1-1.9-.9z" fill={d} />
+          <circle cx="13.8" cy="6.8" r=".75" fill={d} />
+          <path d="M11 9.2c-.6 2.6 0 5 1.6 7" stroke={d} strokeWidth="1" fill="none" />
+          <path d="M5.4 17.6h12.6" stroke={d} strokeWidth="1.3" strokeLinecap="round" />
+        </>
+      );
+    case 'basotho':
+      // バソトの麦わら帽子（レソト）
+      return (
+        <>
+          <path d="M12 4.2 3.6 16.6c2.4 1.7 5.4 2.4 8.4 2.4s6-.7 8.4-2.4z" fill={c} />
+          <circle cx="12" cy="3.6" r="1.5" fill={c} />
+          <path d="M6.4 13c3.6 1.5 7.6 1.5 11.2 0M8.8 9c2.1.8 4.3.8 6.4 0" stroke={d} strokeWidth="1.1" fill="none" />
+        </>
+      );
+    case 'umbrella':
+      // 王の日傘と三日月（ブルネイ）
+      return (
+        <>
+          <path d="M4.4 9.4C5 5.2 8.2 2.8 12 2.8s7 2.4 7.6 6.6z" fill={c} />
+          <path d="M4.4 9.4l1.3 1.4 1.3-1.4 1.3 1.4 1.3-1.4 1.3 1.4 1.3-1.4 1.3 1.4 1.3-1.4 1.3 1.4 1.3-1.4 1.3 1.4 1.2-1.4" stroke={c} strokeWidth=".8" fill="none" />
+          <path d="M12 9.4v9.4M12 .8v2" stroke={c} strokeWidth="1.3" />
+          <path d="M5.8 15.4A6.2 6.2 0 0 0 18.2 15.4A6.2 2.6 0 0 1 5.8 15.4z" fill={d} />
+        </>
+      );
+    case 'dodo':
+      // ドードー（モーリシャス）
+      return (
+        <>
+          <path d="M5.6 13.6c0-3.4 2.6-5.4 5.4-5.4 1-2.4 2.6-4 4.6-4 1.8 0 3 1.2 3 2.8 0 1.4-1 2.2-1.6 3.2 1 1.2 1.6 2.8 1.6 4.4 0 3.2-2.6 5.4-6.4 5.4-3.6 0-6.6-2-6.6-6.4z" fill={c} />
+          <path d="M18.4 5.4c1.9-.3 3.6.5 3.8 2.2.1.9-.5 1.7-1.3 1.7-.4-1-1.2-1.7-2.5-1.9z" fill={d} />
+          <circle cx="16.4" cy="6" r=".75" fill={d} />
+          <path d="M5.8 12.6 3 10.6l1 2.4-1.6.6 2.8.8" stroke={c} strokeWidth="1" fill="none" />
+          <path d="M9.4 12.8c1.6 1.6 3.4 2 5 1.4" stroke={d} strokeWidth="1" fill="none" />
+          <path d="M10.4 19.8v2M13.8 19.8v2M9.2 21.8h2.4M12.6 21.8h2.4" stroke={c} strokeWidth="1.1" strokeLinecap="round" />
+        </>
+      );
+    case 'towers':
+      // 三つの峰に立つ三つの塔と羽根（サンマリノ）
+      return (
+        <>
+          <path d="M1.6 21.6 6 15.4l2.6 2.2 3.4-5.4 3.4 5.4 2.6-2.2 4.4 6.2z" fill={d} />
+          <path d="M10.25 13.6V6.2h.7v-1h.7v1h.7v-1h.7v1h.7V13.6zM4.8 17V10h.6V9h.6v1h.6V9h.6v1h.6v7zM16.2 17V10h.6V9h.6v1h.6V9h.6v1h.6v7z" fill={c} />
+          <path d="M12 5.2V2.4M6.3 9V6.6M17.7 9V6.6" stroke={c} strokeWidth=".8" />
+          <path d="M12 2.4c.9.3 1.3 1 1.1 1.8M6.3 6.6c.8.3 1.1 1 .9 1.6M17.7 6.6c.8.3 1.1 1 .9 1.6" stroke={c} strokeWidth=".7" fill="none" />
         </>
       );
   }

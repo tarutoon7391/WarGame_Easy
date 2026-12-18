@@ -402,30 +402,29 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
             </button>
           </div>
           {toolsBtn}
-          {!tab && !busy && (
-            <div className="pk-note blue bl">
-              <i className="pk-pin" />
-              <div className="pk-note-h">戦線</div>
-              {warWith.length === 0 && <div className="muted">戦争はしていません</div>}
-              {warWith.map((t) => {
-                const oc = view.countries[t];
-                const n = divs.filter((d) => d.front === t).length;
-                return (
-                  <button key={t} className="pk-line" onClick={() => setPop({ kind: 'front', target: t })}>
-                    <Flag id={t} color={oc.color} name={oc.name} size="sm" />
-                    <span>{oc.name}</span>
-                    <b>{n}</b>
-                    <span className="muted">師団</span>
-                  </button>
-                );
-              })}
-              <button className="pk-line" onClick={() => openTab('mil')}>
-                <span>未割当</span>
-                <b>{unassigned}</b>
-                <span className="muted">師団 ›</span>
-              </button>
-            </div>
-          )}
+          {/* 左下の戦線の付せんは、軍を開いたときや命令の途中でも出したままにする */}
+          <div className="pk-note blue bl">
+            <i className="pk-pin" />
+            <div className="pk-note-h">戦線</div>
+            {warWith.length === 0 && <div className="muted">戦争はしていません</div>}
+            {warWith.map((t) => {
+              const oc = view.countries[t];
+              const n = divs.filter((d) => d.front === t).length;
+              return (
+                <button key={t} className="pk-line" onClick={() => setPop({ kind: 'front', target: t })}>
+                  <Flag id={t} color={oc.color} name={oc.name} size="sm" />
+                  <span>{oc.name}</span>
+                  <b>{n}</b>
+                  <span className="muted">師団</span>
+                </button>
+              );
+            })}
+            <button className="pk-line" onClick={() => openTab('mil')}>
+              <span>未割当</span>
+              <b>{unassigned}</b>
+              <span className="muted">師団 ›</span>
+            </button>
+          </div>
           {!tab && !busy && (
             <div className={`pk-note pink br ${m ? 'sel' : ''}`}>
               <i className="pk-pin" />

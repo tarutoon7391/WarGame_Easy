@@ -166,6 +166,8 @@ export type Policy = {
   allianceProposals: CountryId[];
   allianceResponses: { from: CountryId; accept: boolean }[];
   statement: string;
+  /** 国境の守りを厚くする相手（LLM CPU国の参謀だけが入れる。無いときは今まで通り） */
+  guardTargets?: CountryId[];
 };
 
 export type PolicySource = 'default' | 'mock' | 'llm';

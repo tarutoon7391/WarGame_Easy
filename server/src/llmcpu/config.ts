@@ -13,6 +13,10 @@ export type LlmCpuConfig = {
   count: number;
   /** 国の指定（空なら AI が動かす主要国の先頭から count か国） */
   countries: CountryId[];
+  /** LLM_CPU_COUNTRIES=all のとき true：AI が動かす主要国を全部 LLM CPU にする */
+  allMajors: boolean;
+  /** チャット係が同じ国で続けて話すまでの最短の間隔（ミリ秒） */
+  chatIntervalMs: number;
   /** 1部屋あたりの API 呼び出しの上限（超えたらその部屋はテンプレに戻す） */
   roomCallLimit: number;
   /** 1回の呼び出しのタイムアウト（ミリ秒） */
@@ -23,7 +27,8 @@ export const LLM_CPU_DEFAULTS = {
   MODEL: 'claude-haiku-5-5',
   COUNT: 2,
   MAX_COUNT: 8,
-  ROOM_CALL_LIMIT: 200,
+  ROOM_CALL_LIMIT: 300,
+  CHAT_INTERVAL_SEC: 180,
   TIMEOUT_MS: 10_000,
   /** 続けてこの回数失敗したら、しばらく呼ぶのをやめる */
   FAIL_STREAK: 3,
@@ -45,7 +50,9 @@ function intEnv(v: string | undefined, def: number, min: number, max: number): n
 export function readLlmCpuConfig(env: NodeJS.ProcessEnv = process.env): LlmCpuConfig {
   const switchOn = truthy(env.LLM_CPU_ENABLED);
   const hasKey = !!(env.ANTHROPIC_API_KEY ?? '').trim();
-  const countries = (env.LLM_CPU_COUNTRIES ?? '')
+  const rawCountries = (env.LLM_CPU_COUNTRIES ?? '').trim();
+  const allMajors = rawCountries.toLowerCase() === 'all';
+  const countries = (allMajors ? '' : rawCountries)
     .split(',')
     .map((s) => s.trim().toUpperCase())
     .filter((s): s is CountryId => (MAJOR_IDS as string[]).includes(s));
@@ -53,12 +60,15 @@ export function readLlmCpuConfig(env: NodeJS.ProcessEnv = process.env): LlmCpuCo
     model: (env.LLM_MODEL ?? '').trim() || LLM_CPU_DEFAULTS.MODEL,
     count: intEnv(env.LLM_CPU_COUNT, LLM_CPU_DEFAULTS.COUNT, 1, LLM_CPU_DEFAULTS.MAX_COUNT),
     countries: [...new Set(countries)].slice(0, LLM_CPU_DEFAULTS.MAX_COUNT),
+    allMajors,
+    chatIntervalMs: intEnv(env.LLM_CPU_CHAT_INTERVAL_SEC, LLM_CPU_DEFAULTS.CHAT_INTERVAL_SEC, 10, 3600) * 1000,
     roomCallLimit: intEnv(env.LLM_CPU_ROOM_CALL_LIMIT, LLM_CPU_DEFAULTS.ROOM_CALL_LIMIT, 0, 10_000),
     timeoutMs: LLM_CPU_DEFAULTS.TIMEOUT_MS,
   };
   if (!switchOn) return { ...base, enabled: false, reason: 'LLM_CPU_ENABLED がオフ' };
   if (!hasKey) return { ...base, enabled: false, reason: 'ANTHROPIC_API_KEY がない' };
-  return { ...base, enabled: true, reason: `モデル ${base.model}・最大${base.count}か国・1部屋${base.roomCallLimit}回まで` };
+  const who = base.allMajors ? 'AIの主要国すべて' : base.countries.length ? base.countries.join(',') : `AIの主要国の先頭${base.count}か国`;
+  return { ...base, enabled: true, reason: `モデル ${base.model}・${who}・1部屋${base.roomCallLimit}回まで` };
 }
 
 /** 起動時に1行だけ出すログ */

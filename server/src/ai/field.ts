@@ -277,6 +277,14 @@ function planMilitary(state: GameState, id: CountryId, idx: AiIndex, cmds: Comma
       addFront(other.id, 0.5, true);
     }
   }
+  // LLM CPU国の参謀が「守る相手」に挙げた国境は厚くする（テンプレの国は guardTargets が無いので何も変わらない）
+  if (!minor) {
+    for (const t of c.policy.guardTargets ?? []) {
+      const f = fronts.get(t);
+      if (f) f.weight *= 1.5;
+      else addFront(t, 1, true);
+    }
+  }
 
   // ---- 首都の守備隊：首都を取られたら降伏なので、首都に近い師団から残す ----
   const tense = enemies.length > 0 || state.declarations.some((d) => d.to === id || d.from === id);

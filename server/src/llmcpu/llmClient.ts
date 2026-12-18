@@ -188,3 +188,23 @@ export async function testConnection(): Promise<{ ok: boolean; reason: string }>
     return { ok: false, reason: classify(err, model).reason };
   }
 }
+
+/** 画面右上の「作戦部」バッジ用（/healthz の llm。今までの形に合わせる。キーは入れない） */
+export function badgeStats() {
+  const s = llmCpuStats;
+  return {
+    mode: config?.enabled ? ('llm' as const) : ('mock' as const),
+    model: config?.enabled ? config.model : null,
+    effort: config?.enabled ? 'low' : null,
+    keyCheck: s.stopped ? ('error' as const) : s.lastOkAt ? ('ok' as const) : ('unchecked' as const),
+    keyMessage: s.stopped ?? '',
+    calls: s.calls,
+    ok: s.ok,
+    failed: s.failed,
+    lastOkAt: s.lastOkAt,
+    lastError: s.lastError,
+    lastErrorAt: null,
+    disabled: s.stopped,
+    warnings: [] as string[],
+  };
+}

@@ -1,6 +1,7 @@
 // 宣戦布告・同盟・降伏
 import { BALANCE } from '../../../shared/constants';
 import type { CountryId, GameState } from '../../../shared/types';
+import { splitTerritory } from './contribution';
 import type { TickContext } from './events';
 import { neighbors } from './graph';
 import { spawnDivision } from './state';
@@ -15,7 +16,6 @@ import {
   isFriendly,
   newId,
   sameFaction,
-  victoryPointsOf,
 } from './helpers';
 
 export function warPrepDays(state: GameState, from: CountryId, to: CountryId): number {
@@ -555,23 +555,13 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   if (c.capitulated) return;
   const enemies = enemiesOf(state, loser).filter((e) => !state.countries[e].capitulated);
 
-  // 主導国 = 降伏国の中核州を一番多く占領している敵（主要国を優先。同数なら勝利点が多い国）
-  let leader: CountryId | null = null;
-  let best = -1;
-  for (const e of enemies) {
-    const held = Object.values(state.states).filter((s) => s.core === loser && s.owner === e).length;
-    const score = (state.countries[e].major ? 1e6 : 0) + held * 1000 + victoryPointsOf(state, e);
-    if (score > best) {
-      best = score;
-      leader = e;
-    }
-  }
+  // 残りの領土は戦争貢献度（取った元の領土・首都を落としたか）で分ける（contribution.ts）。
+  // 以前は主要国を優先した「主導国」1か国がまとめて取っていたので、小国が首都を落としても大国のものになっていた
+  const split = splitTerritory(state, loser, enemies);
+  for (const [id, owner] of split.owners) state.states[id].owner = owner;
+  const takers = split.shares.map(([e]) => e);
+  const leader: CountryId | null = takers[0] ?? null;
 
-  if (leader) {
-    for (const s of Object.values(state.states)) {
-      if (s.owner === loser) s.owner = leader;
-    }
-  }
   for (const d of Object.values(state.divisions)) {
     if (d.owner === loser) delete state.divisions[d.id];
   }
@@ -604,12 +594,18 @@ export function capitulate(state: GameState, ctx: TickContext, loser: CountryId)
   c.constructionQueue = [];
   c.currentFocus = null;
 
+  const names = takers.map((e) => countryName(state, e));
+  const shareText = split.shares.map(([e, r]) => `${countryName(state, e)} ${Math.round(r * 100)}%`).join('・');
   const text = !leader
     ? `${c.name}が降伏した。`
-    : c.major
-      ? `${c.name}が降伏した。残りの領土は${countryName(state, leader)}のものになった。`
-      : `${c.name}が降伏し、${countryName(state, leader)}に併合された。工場と人的資源は${countryName(state, leader)}のものになる。`;
-  addNews(state, 'capitulation', text, leader ? [loser, leader] : [loser]);
+    : takers.length > 1
+      ? c.major
+        ? `${c.name}が降伏した。残りの領土は戦争貢献度（${shareText}）に応じて${names.join('と')}で分けた。`
+        : `${c.name}が降伏し、戦争貢献度（${shareText}）に応じて${names.join('と')}に分けて併合された。`
+      : c.major
+        ? `${c.name}が降伏した。残りの領土は${names[0]}のものになった。`
+        : `${c.name}が降伏し、${names[0]}に併合された。工場と人的資源は${names[0]}のものになる。`;
+  addNews(state, 'capitulation', text, [loser, ...takers]);
   ctx.events.push({ kind: 'capitulated', country: loser });
   relocateStranded(state);
 }

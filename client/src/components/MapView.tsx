@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { DIVISION_STATS, TERRAIN_NAME } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView, PlayerInfo } from '../../../shared/types';
 import geoJson from '../generated/geo.json';
-import { atWar, isFriendly } from '../lib/game';
+import { atWar, isFriendly, isHidden } from '../lib/game';
 import { useLineDraw } from '../lib/lineDraw';
 import { usePlayers } from '../lib/players';
 
@@ -367,12 +367,14 @@ const LinkLayer = memo(function LinkLayer({ edges, states, wars }: { edges: Edge
   );
 });
 
+type CapitalRel = 'mine' | 'ally' | 'enemy' | 'other';
+
 type CityProps = {
   id: string;
   name: string;
   capital: boolean;
-  /** 自国の首都（赤い星で出す） */
-  myCapital: boolean;
+  /** 首都の星の色分け：自国＝青、同盟国＝黄、戦争中の相手＝赤、それ以外＝緑（州の持ち主で決める） */
+  capitalRel: CapitalRel;
   color: string;
   /** どこまで引いても印を出すか（1＝近いときだけ … 3＝いつも）。CSS の .lod-N と組で使う */
   dotLevel: number;
@@ -468,7 +470,7 @@ const CityMark = memo(function CityMark(p: CityProps) {
       <circle r={r} fill={p.color} className="city-dot" />
       {p.base && !p.capital && <rect x={-2.2} y={-2.2} width={4.4} height={4.4} className="base-mark" />}
       {p.capital && (
-        <text className={`capital-mark ${p.myCapital ? 'mine' : ''}`} y={-r - 3}>
+        <text className={`capital-mark ${p.capitalRel}`} y={-r - 3}>
           ★
         </text>
       )}
@@ -1274,6 +1276,18 @@ export function MapView({
     }
     return set;
   }, [view.wars]);
+  // 赤い前線にする戦争：自国か同盟国が関わっている戦争だけ（ほかの国どうしの戦争は、ふつうの国境で出す）
+  const sideKey = view.countries[me]?.faction ?? '';
+  const frontWars = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of view.wars) {
+      if (!isFriendly(view, me, w.a) && !isFriendly(view, me, w.b)) continue;
+      set.add(`${w.a}|${w.b}`);
+      set.add(`${w.b}|${w.a}`);
+    }
+    return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.wars, me, sideKey, view.factions]);
   const [colorMode, setColorMode] = useState<ColorMode>(loadColorMode);
   const allianceMode = colorMode === 'alliance' && view.alliances;
   const toggleColorMode = () => {
@@ -1436,7 +1450,7 @@ export function MapView({
     return (
       `${s.name}（${owner.name}${note}）\n` +
       `地形 ${TERRAIN_NAME[s.terrain]}　勝利点 ${s.victoryPoints}\n` +
-      `工場 民${s.civFactories}/軍${s.milFactories}（枠${s.factorySlots}）` +
+      (isHidden(view, s.owner) ? `工場 ？（枠${s.factorySlots}）` : `工場 民${s.civFactories}/軍${s.milFactories}（枠${s.factorySlots}）`) +
       (baseSet.has(id) ? '\n補給の拠点' : '') +
       (stack ? '\n' + [...stack.entries()].map(([c, ds]) => `${view.countries[c].name} ${divSummary(ds)}`).join('\n') : '') +
       (attackers.has(id)
@@ -1481,11 +1495,11 @@ export function MapView({
           <g className="territories">
             <TerritoryLayer states={mapStates} countries={countries} paint={paint} />
           </g>
-          <BorderLayer states={mapStates} wars={wars} />
+          <BorderLayer states={mapStates} wars={frontWars} />
           <SeaLabelLayer />
           <CountryLabelLayer labels={labels} countries={countries} ui={ui} />
           <g className="links">
-            <LinkLayer edges={edges} states={mapStates} wars={wars} />
+            <LinkLayer edges={edges} states={mapStates} wars={frontWars} />
           </g>
         </g>
         <use ref={baseCopyRef} x={W} className="world-copy" />
@@ -1719,7 +1733,7 @@ export function MapView({
                 id={s.id}
                 name={s.name}
                 capital={s.isCapital}
-                myCapital={s.isCapital && s.id === countries[me].capital}
+                capitalRel={s.owner === me ? 'mine' : isFriendly(view, me, s.owner) ? 'ally' : wars.has(`${me}|${s.owner}`) ? 'enemy' : 'other'}
                 color={countries[s.owner].color}
                 dotLevel={important || battle || relatedHere || vp >= 8 ? 3 : vp >= 2 || badges ? 2 : 1}
                 labelLevel={important || vp >= 8 ? 2 : vp >= 3 ? 1 : 0}
@@ -1952,7 +1966,9 @@ export function MapView({
           <i className="lg occ" />
           占領地
         </span>
-        <span>★首都</span>
+        <span>
+          首都 <b className="cap-lg mine">★</b>自国 <b className="cap-lg ally">★</b>同盟 <b className="cap-lg enemy">★</b>敵 <b className="cap-lg other">★</b>ほか
+        </span>
         <span>
           <i className="lg unit-inf" />
           歩兵

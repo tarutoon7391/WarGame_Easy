@@ -182,8 +182,8 @@ export const LLM_SETTINGS = {
 
 /** 複数人ルーム */
 export const MATCH_SETTINGS = {
-  /** 1ルームの最大人数（1国1人。主要国の数） */
-  MAX_PLAYERS: 8,
+  /** 1ルームの最大人数（1国1人。小国も選べるので主要国の数より多くてよい） */
+  MAX_PLAYERS: 12,
   /** 招待コードの長さ・使う文字（0/O・1/I など見間違えやすい文字は使わない） */
   CODE_LENGTH: 5,
   CODE_CHARS: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',

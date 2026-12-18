@@ -7,11 +7,12 @@ import { createInitialState } from '../server/src/game/state';
 const sum = (s: ReturnType<typeof createInitialState>, c: string, k: 'civFactories' | 'milFactories' | 'factorySlots' | 'manpower') =>
   Object.values(s.states).filter((x) => x.owner === c).reduce((a, x) => a + x[k], 0);
 
-test('本番ではまだどの案も効いていない', () => {
-  assert.deepEqual(ACTIVE_BOOSTS, []);
+test('本番で効く案は日本の攻撃と防御・イタリアの工場と人的資源と防御・中華民国の工場', () => {
+  assert.deepEqual(ACTIVE_BOOSTS, ['J3', 'I1', 'I3', 'C1']);
 });
 
 test('案を当てると本土の工場・枠・人的資源・補正が増える', () => {
+  process.env.WG_BOOST = '';
   const s = createInitialState({ roomId: 't', humanCountries: [], seed: 1 });
   const before = { civ: sum(s, 'ITA', 'civFactories'), mil: sum(s, 'ITA', 'milFactories'), slots: sum(s, 'ITA', 'factorySlots'), mp: sum(s, 'ITA', 'manpower') };
   const def = s.countries.ITA.modifiers.defense;
@@ -24,4 +25,5 @@ test('案を当てると本土の工場・枠・人的資源・補正が増え�
   // ほかの国は変わらない
   const g = createInitialState({ roomId: 't', humanCountries: [], seed: 1 });
   assert.equal(sum(s, 'GER', 'civFactories'), sum(g, 'GER', 'civFactories'));
+  delete process.env.WG_BOOST;
 });

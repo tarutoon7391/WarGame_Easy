@@ -1,5 +1,5 @@
 // 弱い主要国（日本・イタリア・中華民国）の強化案。ゲーム開始時の数字だけを変える（師団の種類は別の作業）。
-// ACTIVE_BOOSTS に入れた案だけが本番で効く。いまは試作なので空（何も変わらない）。
+// ACTIVE_BOOSTS に入れた案だけが本番で効く（2026年12月18日、トーンさんが J3・I1・I3・C1 を選んだ）。
 // 試すときは環境変数 WG_BOOST=J1,I2 のように並べると、その案だけを使う（サーバー側だけ）
 import type { CountryId, Modifiers, State } from './types';
 
@@ -35,13 +35,14 @@ export const BOOSTS: Record<BoostId, Boost> = {
   C3: { country: 'CHI', label: '中華民国：生産+25%・攻撃+10%', mods: { production: 0.25, attack: 0.1 } },
 };
 
-/** 本番で効かせる案（トーンさんが選んだものを入れる） */
-export const ACTIVE_BOOSTS: BoostId[] = [];
+/** 本番で効かせる案（トーンさんが選んだもの） */
+export const ACTIVE_BOOSTS: BoostId[] = ['J3', 'I1', 'I3', 'C1'];
 
 /** 今回の試合で使う案（環境変数 WG_BOOST があればそちら） */
 export function activeBoosts(): BoostId[] {
   const env = typeof process !== 'undefined' ? process.env?.WG_BOOST : undefined;
   if (env === undefined) return ACTIVE_BOOSTS;
+  // WG_BOOST= （空）なら案なし＝前の数字で試せる
   return env
     .split(',')
     .map((x) => x.trim())

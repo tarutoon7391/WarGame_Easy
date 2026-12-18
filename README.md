@@ -118,7 +118,7 @@ npm run geo        # 世界地図を作り直す（scripts/geo/places.ts を変�
 | `LLM_CPU_ENABLED` | LLM CPU国（試作）のスイッチ。`1` でオン。既定はオフで、オフのときは今まで通りテンプレ（ルールベース）で動く |
 | `LLM_CPU_COUNTRIES` | LLM CPU にする国。`GER,SOV` のように並べるか、`all` で AI が動かす主要国すべて。省略時は AI の主要国の先頭から `LLM_CPU_COUNT` か国 |
 | `LLM_CPU_COUNT` | `LLM_CPU_COUNTRIES` を省略したときの国の数（既定 2、最大 8） |
-| `LLM_CPU_ROOM_CALL_LIMIT` | 1部屋あたりの API 呼び出しの上限（既定 300）。超えたらその部屋はテンプレに戻る |
+| `LLM_CPU_ROOM_CALL_LIMIT` | 1部屋あたりの API 呼び出しの上限（既定 300）。超えたらその部屋はテンプレに戻る。`none` で上限なし |
 | `LLM_CPU_CHAT_INTERVAL_SEC` | チャット係が同じ国で続けて話すまでの最短の秒数（既定 180） |
 | `LLM_MODEL` | 使うモデル。省略時 `claude-haiku-5-5` |
 | `PORT` | 待ち受けポート（既定 3000、Railway は自動で入る） |

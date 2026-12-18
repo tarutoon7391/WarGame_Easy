@@ -32,6 +32,10 @@ test('設定：既定はオフ。スイッチとキーの両方があるとき�
   assert.equal(on.count, 2);
   assert.equal(readLlmCpuConfig({ ...ON, LLM_CPU_COUNT: '20' }).count, 8);
   assert.equal(readLlmCpuConfig({ ...ON, LLM_MODEL: 'claude-sonnet-5-5' }).model, 'claude-sonnet-5-5');
+  // none で部屋の上限なし
+  const unlimited = readLlmCpuConfig({ ...ON, LLM_CPU_ROOM_CALL_LIMIT: 'none' });
+  assert.equal(unlimited.roomCallLimit, Infinity);
+  assert.match(startupLine(unlimited), /1部屋の上限なし/);
   // 起動ログにキーの値は出ない
   assert.ok(!startupLine(on).includes('dummy-for-test'));
 });
@@ -112,6 +116,8 @@ test('部屋ごとの上限：使い切ったら false、知らせるのは1回�
   assert.equal(b.exhausted, true);
   assert.equal(b.shouldAnnounceExhausted(), true);
   assert.equal(b.shouldAnnounceExhausted(), false);
+  const free = new RoomCallBudget(Infinity);
+  for (let i = 0; i < 1000; i++) assert.equal(free.take(), true);
 });
 
 test('要約：国境を接していない国の戦力は入れない', () => {

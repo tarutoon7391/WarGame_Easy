@@ -17,7 +17,7 @@ export type LlmCpuConfig = {
   allMajors: boolean;
   /** チャット係が同じ国で続けて話すまでの最短の間隔（ミリ秒） */
   chatIntervalMs: number;
-  /** 1部屋あたりの API 呼び出しの上限（超えたらその部屋はテンプレに戻す） */
+  /** 1部屋あたりの API 呼び出しの上限（超えたらその部屋はテンプレに戻す）。Infinity なら上限なし */
   roomCallLimit: number;
   /** 1回の呼び出しのタイムアウト（ミリ秒） */
   timeoutMs: number;
@@ -62,13 +62,16 @@ export function readLlmCpuConfig(env: NodeJS.ProcessEnv = process.env): LlmCpuCo
     countries: [...new Set(countries)].slice(0, LLM_CPU_DEFAULTS.MAX_COUNT),
     allMajors,
     chatIntervalMs: intEnv(env.LLM_CPU_CHAT_INTERVAL_SEC, LLM_CPU_DEFAULTS.CHAT_INTERVAL_SEC, 10, 3600) * 1000,
-    roomCallLimit: intEnv(env.LLM_CPU_ROOM_CALL_LIMIT, LLM_CPU_DEFAULTS.ROOM_CALL_LIMIT, 0, 10_000),
+    // none（または unlimited）で上限なし。試しに遊ぶとき用
+    roomCallLimit: ['none', 'unlimited'].includes((env.LLM_CPU_ROOM_CALL_LIMIT ?? '').trim().toLowerCase())
+      ? Infinity
+      : intEnv(env.LLM_CPU_ROOM_CALL_LIMIT, LLM_CPU_DEFAULTS.ROOM_CALL_LIMIT, 0, 10_000),
     timeoutMs: LLM_CPU_DEFAULTS.TIMEOUT_MS,
   };
   if (!switchOn) return { ...base, enabled: false, reason: 'LLM_CPU_ENABLED がオフ' };
   if (!hasKey) return { ...base, enabled: false, reason: 'ANTHROPIC_API_KEY がない' };
   const who = base.allMajors ? 'AIの主要国すべて' : base.countries.length ? base.countries.join(',') : `AIの主要国の先頭${base.count}か国`;
-  return { ...base, enabled: true, reason: `モデル ${base.model}・${who}・1部屋${base.roomCallLimit}回まで` };
+  return { ...base, enabled: true, reason: `モデル ${base.model}・${who}・${Number.isFinite(base.roomCallLimit) ? `1部屋${base.roomCallLimit}回まで` : '1部屋の上限なし'}` };
 }
 
 /** 起動時に1行だけ出すログ */

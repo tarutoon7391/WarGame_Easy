@@ -6,15 +6,15 @@ export type CountryId = string;
 export type Terrain = 'plain' | 'mountain' | 'river';
 /** 基本の兵科（地図の形・数え方はこの2つにまとめる） */
 export type DivisionKind = 'infantry' | 'tank';
-/** 主要国だけが作れる独自の師団（国家方針で解禁。中身は shared/constants.ts の DIVISION_STATS） */
+/** 主要国だけが作れる独自の師団（最初から作れる。中身は shared/constants.ts の DIVISION_STATS） */
 export type SpecialDivisionType =
-  | 'panzerGrenadier'
-  | 'guardsRifle'
-  | 'commando'
-  | 'fortress'
+  | 'paratrooper'
+  | 'heavyTank'
+  | 'bomber'
+  | 'legion'
   | 'alpini'
-  | 'ginrin'
-  | 'massArmor'
+  | 'navalBrigade'
+  | 'marine'
   | 'guerrilla';
 export type DivisionType = DivisionKind | SpecialDivisionType;
 export type BuildItem = DivisionType | 'civFactory' | 'milFactory';

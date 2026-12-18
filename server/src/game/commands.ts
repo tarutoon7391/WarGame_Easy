@@ -378,7 +378,7 @@ function applyBuild(state: GameState, cmd: Extract<Command, { type: 'build' }>):
   const country = state.countries[cmd.countryId];
   if (cmd.item !== 'civFactory' && cmd.item !== 'milFactory') {
     if (!Object.hasOwn(DIVISION_STATS, cmd.item)) return 'その師団はありません';
-    if (!canBuildDivision(country, cmd.item)) return 'その師団はまだ作れません';
+    if (!canBuildDivision(country, cmd.item)) return 'その師団はこの国では作れません';
     if (country.productionQueue.length >= BALANCE.MAX_QUEUE) return '生産キューがいっぱいです';
     country.productionQueue.push({
       id: newId(state, 'p'),

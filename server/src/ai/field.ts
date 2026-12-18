@@ -113,7 +113,7 @@ function planProduction(state: GameState, id: CountryId, idx: AiIndex, cmds: Com
   const total = divs.length + c.productionQueue.length;
   let kind: 'infantry' | 'tank' = tanks / Math.max(1, total) < tankShare ? 'tank' : 'infantry';
   if (kind === 'infantry' && c.manpowerPool < DIVISION_STATS.infantry.manpower && tankShare > 0) kind = 'tank';
-  // 独自の師団が作れるなら、同じ兵科のうち SPECIAL_AI_SHARE ほどを独自の師団にする
+  // 同じ兵科のうち SPECIAL_AI_SHARE ほどを独自の師団にする（人的資源が足りるとき）
   let item: DivisionType = kind;
   const sp = specialDivisionOf(id);
   if (sp && divisionKind(sp) === kind && canBuildDivision(c, sp) && c.manpowerPool >= DIVISION_STATS[sp].manpower) {

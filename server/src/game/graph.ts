@@ -1,5 +1,5 @@
 // 州の隣接グラフと経路探索
-import { BALANCE, DIVISION_STATS } from '../../../shared/constants';
+import { legDaysOf } from '../../../shared/constants';
 import type { DivisionType, Edge, GameState } from '../../../shared/types';
 
 export type Neighbor = { id: string; edge: Edge };
@@ -28,14 +28,10 @@ export function findEdge(state: GameState, a: string, b: string): Edge | undefin
   return neighbors(state, a).find((n) => n.id === b)?.edge;
 }
 
-/** 1区間の移動日数。陸は距離÷速さ、海上ルートは基準日数×倍率×長さ */
+/** 1区間の移動日数。陸は距離÷速さ、海上ルートは基準日数×倍率×長さ（空を飛ぶ師団・海上機動旅団は短い） */
 export function legDays(type: DivisionType, edge: Edge): number {
-  const stats = DIVISION_STATS[type];
-  if (edge.sea) return stats.moveDays * BALANCE.SEA_MOVE_MULT * (edge.length ?? 1);
-  return Math.max(BALANCE.MIN_LEG_DAYS, (edge.dist ?? DEFAULT_LAND_DIST) / stats.speed);
+  return legDaysOf(type, edge);
 }
-/** dist が入っていない陸路（テストで手作りした地図など）の長さ */
-const DEFAULT_LAND_DIST = 80;
 
 /** 小さい順に取り出す入れ物（二分ヒープ）。州が数百あっても道探しが遅くならないようにする */
 class MinHeap {

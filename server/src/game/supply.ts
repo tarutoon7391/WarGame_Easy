@@ -1,7 +1,7 @@
 // 補給。師団は「補給の拠点」と味方の州（自国・同盟国）でつながっていないと補給が切れる。
 // 拠点＝首都と、本国から離れた土地（植民地・飛び地）ごとの中心の州。海上ルートも補給を通す（港があれば海から届く）。
 // 敵に後ろの州を取られて切り離される＝包囲。補給が切れた師団は回復できず、弱り、やがて消える
-import { BALANCE } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS } from '../../../shared/constants';
 import type { CountryId, GameState } from '../../../shared/types';
 import { neighbors } from './graph';
 import { addNews } from './helpers';
@@ -87,7 +87,8 @@ export function updateSupply(state: GameState): void {
   const stillCut = new Set<CountryId>();
   for (const d of Object.values(state.divisions)) {
     // 沖にいる師団は船の上（別の決まりで消耗する）
-    if (d.afloat || supplied.has(d.stateId)) {
+    // 遊撃隊（独自の師団）は補給が切れても弱らない
+    if (d.afloat || supplied.has(d.stateId) || DIVISION_STATS[d.type].noSupply) {
       d.unsupplied = 0;
       continue;
     }

@@ -11,9 +11,12 @@ import { isStarving } from './supply';
 export function attackPower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
   const stats = DIVISION_STATS[d.type];
-  let p = stats.attack * (d.strength / 100) * (1 + c.modifiers.attack);
-  // 独自の師団（コマンドなど）は海越しの攻撃がさらに強い
-  if (d.attackBySea) p *= Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + c.modifiers.seaAttack + (stats.seaAttack ?? 0)));
+  // 独自の師団（遊撃隊）は自国の元の領土を取り返しに行くと強い
+  const target = d.attacking ? state.states[d.attacking] : undefined;
+  const core = stats.coreAttack && target?.core === d.owner ? stats.coreAttack : 0;
+  let p = stats.attack * (d.strength / 100) * (1 + c.modifiers.attack + core);
+  // 独自の師団（海兵隊など）は海越しの攻撃がさらに強い。空を飛ぶ師団は海越しでも不利にならない
+  if (d.attackBySea && !stats.flying) p *= Math.min(1, BALANCE.SEA_ATTACK_FACTOR * (1 + c.modifiers.seaAttack + (stats.seaAttack ?? 0)));
   if (isStarving(d)) p *= BALANCE.UNSUPPLIED_POWER;
   return p;
 }
@@ -21,20 +24,33 @@ export function attackPower(state: GameState, d: Division): number {
 export function defensePower(state: GameState, d: Division): number {
   const c = state.countries[d.owner];
   const stats = DIVISION_STATS[d.type];
-  // 独自の師団（遊撃隊）は自国の元の領土で守ると防御が上がる
-  const core = stats.coreDefense && state.states[d.stateId]?.core === d.owner ? stats.coreDefense : 0;
-  let p = stats.defense * (d.strength / 100) * (1 + c.modifiers.defense + core);
+  // 独自の師団（アルピーニ）は山の州で守ると防御が上がる
+  const mountain = stats.mountainDefense && state.states[d.stateId]?.terrain === 'mountain' ? stats.mountainDefense : 0;
+  let p = stats.defense * (d.strength / 100) * (1 + c.modifiers.defense + mountain);
   if (d.org <= 0) p *= BALANCE.ORGLESS_DEFENSE_FACTOR;
   if (isStarving(d)) p *= BALANCE.UNSUPPLIED_POWER;
   return p;
 }
 
-/** 戦闘を1日ぶん進める。戦闘した師団のIDを返す */
-/** 攻めるときの地形補正（独自の師団のアルピーニは山でも不利にならない） */
+/** 攻めるときの地形補正（空を飛ぶ師団は地形を気にしない。アルピーニは山でも不利にならない） */
 export function terrainFactor(d: Division, terrain: Terrain): number {
-  const m = DIVISION_STATS[d.type].mountainAttack;
+  const stats = DIVISION_STATS[d.type];
+  if (stats.flying) return 1;
+  const m = stats.mountainAttack;
   return terrain === 'mountain' && m !== undefined ? m : TERRAIN_FACTOR[terrain];
 }
+
+/** 州を取れる師団か（爆撃機隊は取れない） */
+export function canCapture(d: Division): boolean {
+  return !DIVISION_STATS[d.type].noCapture;
+}
+
+/** 受けるダメージの倍率（重戦車は半分） */
+function damageTaken(d: Division): number {
+  return DIVISION_STATS[d.type].damageTaken ?? 1;
+}
+
+/** 戦闘を1日ぶん進める。戦闘した師団のIDを返す */
 
 export function processCombat(state: GameState, ctx: TickContext): Set<string> {
   const inCombat = new Set<string>();
@@ -64,12 +80,14 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
     const defenders = Object.values(state.divisions).filter(
       (x) => x.stateId === stateId && !x.afloat && attackers.some((a) => atWar(state, a.owner, x.owner)),
     );
-    const main = mainAttacker(attackers);
-
     if (defenders.length === 0) {
-      if (atWar(state, main, target.owner)) {
+      // 守る敵がいない：州を取れる師団がいれば取る。爆撃機隊だけなら叩く相手がいないので引き返す
+      const takers = attackers.filter(canCapture);
+      const main = takers.length ? mainAttacker(takers) : null;
+      if (main && atWar(state, main, target.owner)) {
         captureState(state, ctx, stateId, main);
-        for (const a of attackers) moveIn(a, stateId);
+        for (const a of takers) moveIn(a, stateId);
+        for (const a of attackers) if (!canCapture(a)) callOff(state, a);
       } else {
         for (const a of attackers) callOff(state, a);
       }
@@ -88,13 +106,15 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
       attackers.length;
 
     for (const d of defenders) {
-      d.org = Math.max(0, d.org - dmgToDef);
-      d.strength -= dmgToDef * BALANCE.STRENGTH_DAMAGE_FACTOR;
+      const dmg = dmgToDef * damageTaken(d);
+      d.org = Math.max(0, d.org - dmg);
+      d.strength -= dmg * BALANCE.STRENGTH_DAMAGE_FACTOR;
       inCombat.add(d.id);
     }
     for (const d of attackers) {
-      d.org = Math.max(0, d.org - dmgToAtk);
-      d.strength -= dmgToAtk * BALANCE.STRENGTH_DAMAGE_FACTOR;
+      const dmg = dmgToAtk * damageTaken(d);
+      d.org = Math.max(0, d.org - dmg);
+      d.strength -= dmg * BALANCE.STRENGTH_DAMAGE_FACTOR;
       inCombat.add(d.id);
     }
     // strength がなくなった師団は全滅
@@ -109,9 +129,14 @@ export function processCombat(state: GameState, ctx: TickContext): Set<string> {
     // ---- 防御側が全員組織力0（または全滅）なら退却・占領 ----
     if (liveDef.every((d) => d.org <= 0) && stillAttacking.length > 0) {
       for (const d of liveDef) retreat(state, d, byTarget);
-      const newMain = mainAttacker(stillAttacking);
-      if (atWar(state, newMain, state.states[stateId].owner)) captureState(state, ctx, stateId, newMain);
-      for (const a of stillAttacking) moveIn(a, stateId);
+      // 州を取れるのは地上の師団だけ。爆撃機隊は敵を追い出したら引き返す（州は空いたまま）
+      const takers = stillAttacking.filter(canCapture);
+      if (takers.length) {
+        const newMain = mainAttacker(takers);
+        if (atWar(state, newMain, state.states[stateId].owner)) captureState(state, ctx, stateId, newMain);
+        for (const a of takers) moveIn(a, stateId);
+      }
+      for (const a of stillAttacking) if (!canCapture(a)) callOff(state, a);
       continue;
     }
 

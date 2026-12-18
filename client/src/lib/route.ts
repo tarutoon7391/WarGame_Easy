@@ -1,14 +1,12 @@
 // 兵の移動を助ける計算（画面用）：行き先までの道と日数・撤退先・戦線から戦線への引き抜き。
 // 正しい動きはサーバーが決める。ここではサーバーと同じ考え方で「だいたいこうなる」を先に見せる
-import { BALANCE, DIVISION_STATS } from '../../../shared/constants';
+import { BALANCE, DIVISION_STATS, legDaysOf } from '../../../shared/constants';
 import type { CountryId, Division, DivisionType, Edge, GameView } from '../../../shared/types';
 import { type Adjacency, atWar, isFriendly } from './game';
 
 /** 1区間の移動日数（サーバーの legDays と同じ） */
 export function legDays(type: DivisionType, edge: Edge): number {
-  const stats = DIVISION_STATS[type];
-  if (edge.sea) return stats.moveDays * BALANCE.SEA_MOVE_MULT * (edge.length ?? 1);
-  return Math.max(BALANCE.MIN_LEG_DAYS, (edge.dist ?? 80) / stats.speed);
+  return legDaysOf(type, edge);
 }
 
 export type RoutePlan = {
@@ -23,7 +21,13 @@ export type RoutePlan = {
 /** 師団の種類のうち、いちばん遅いもの（独自の師団もあるので速さで比べる） */
 export function slowestType(types: Iterable<DivisionType>): DivisionType {
   let slow: DivisionType = 'tank';
-  for (const t of types) if (DIVISION_STATS[t].speed < DIVISION_STATS[slow].speed) slow = t;
+  // 陸の速さで比べ、同じなら海の日数が長いほうを遅いとする（海上機動旅団・空を飛ぶ師団は海が速い）
+  const seaDays = (t: DivisionType) => legDaysOf(t, { sea: true });
+  for (const t of types) {
+    const a = DIVISION_STATS[t].speed;
+    const b = DIVISION_STATS[slow].speed;
+    if (a < b || (a === b && seaDays(t) > seaDays(slow))) slow = t;
+  }
   return slow;
 }
 

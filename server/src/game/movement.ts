@@ -63,11 +63,16 @@ function arrive(state: GameState, ctx: TickContext, d: Division): void {
   d.moveTo = null;
   d.moveDaysLeft = 0;
   d.path = [];
+  const stats = DIVISION_STATS[d.type];
   if (isDefended(state, destId, d.owner)) {
     d.attacking = destId;
-    d.attackBySea = edge.sea;
+    // 空を飛ぶ師団は海越しでも上陸戦にならない（出発地から飛んで攻める）
+    d.attackBySea = edge.sea && !stats.flying;
     // 海を渡っての上陸戦：決着がつくまで沖にいる（出発地の守りには加わらない）
-    if (edge.sea) d.afloat = true;
+    if (d.attackBySea) d.afloat = true;
+  } else if (stats.noCapture) {
+    // 爆撃機隊は州を取れない：叩く相手がいなければ、そのまま出発地にとどまる
+    d.goal = null;
   } else {
     captureState(state, ctx, destId, d.owner);
     d.stateId = destId;
@@ -131,7 +136,7 @@ export function resolveHeadOnClashes(state: GameState): void {
       d.moveDaysTotal = 0;
       d.path = [];
       d.attacking = target;
-      d.attackBySea = !!edge?.sea;
+      d.attackBySea = !!edge?.sea && !DIVISION_STATS[d.type].flying;
     }
     for (const { d } of halted) {
       // 出発した州へ押し戻され、そこで守る（州の割り当て・戦線はそのまま）

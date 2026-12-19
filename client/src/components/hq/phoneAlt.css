@@ -581,6 +581,13 @@
   width: 38px;
   font-size: 15px;
 }
+/* 紙の欄の中の数の入力欄も紙の色にする（黒地に黒い字で読めなかった） */
+.hq-ph.pk-desk .hq-drawer .dc-input,
+.hq-ph.pk-desk .hq-pop .dc-input {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(43, 36, 22, 0.45);
+  color: #2b2416;
+}
 .hq-ph.pk-desk .pv-more {
   top: auto;
   bottom: 8px;

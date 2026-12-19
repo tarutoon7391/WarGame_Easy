@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { BALANCE, MAJOR_IDS, END_DAY } from '../shared/constants';
 import { applyCommand } from '../server/src/game/commands';
 import { captureState, capitulate, checkCapitulations, formAlliance, startWar } from '../server/src/game/diplomacy';
+import { CONTRIBUTION, warContribution } from '../server/src/game/contribution';
 import { newContext } from '../server/src/game/events';
 import { atWar } from '../server/src/game/helpers';
 import { advance, quietState, spawn } from './helpers';
@@ -52,7 +53,7 @@ test('首都を取られると降伏し、州は占領国と主導国に分か�
   assert.ok(state.news.some((n) => n.kind === 'capitulation'));
 });
 
-test('占領している州は占領国のまま、残りは主導国へ', () => {
+test('占領している州は占領国のまま、残りは戦争貢献度の大きい国へ', () => {
   const state = quietState();
   state.countries.JAP.controller = 'ai';
   const ctx = newContext();
@@ -66,7 +67,67 @@ test('占領している州は占領国のまま、残りは主導国へ', () =>
   checkCapitulations(state, ctx);
   assert.equal(state.states.sai.owner, 'JAP');
   assert.equal(state.states.lyo.owner, 'GER');
-  assert.equal(state.states.bor.owner, 'GER', '残りの州は主導国（ドイツ）へ');
+  assert.equal(state.states.bor.owner, 'GER', '残りの州は貢献度が一番の国（パリを落としたドイツ）へ');
+});
+
+test('戦争貢献度：取っている元の領土（勝利点+1）と、首都を落とした国への上乗せ', () => {
+  const state = quietState();
+  const ctx = newContext();
+  startWar(state, ctx, 'GER', 'FRA');
+  startWar(state, ctx, 'BEL', 'FRA');
+  captureState(state, ctx, 'lor', 'GER');
+  captureState(state, ctx, 'par', 'BEL');
+  const core = Object.values(state.states).filter((s) => s.core === 'FRA').reduce((a, s) => a + s.victoryPoints + 1, 0);
+  const c = warContribution(state, 'FRA', ['GER', 'BEL']);
+  assert.equal(c.get('GER'), state.states.lor.victoryPoints + 1);
+  assert.equal(c.get('BEL'), state.states.par.victoryPoints + 1 + core * CONTRIBUTION.CAPITAL_SHARE);
+});
+
+test('小国が大国の首都を落とすと、残りの領土は戦争貢献度に応じて分かれる（一緒に戦った大国がまとめて取らない）', () => {
+  const state = quietState();
+  const ctx = newContext();
+  startWar(state, ctx, 'GER', 'FRA');
+  startWar(state, ctx, 'BEL', 'FRA');
+  for (const id of ['als', 'lor', 'fver']) captureState(state, ctx, id, 'GER');
+  for (const id of ['nor', 'fsed', 'par']) captureState(state, ctx, id, 'BEL');
+  checkCapitulations(state, ctx);
+  assert.ok(state.countries.FRA.capitulated);
+  const got = { GER: 0, BEL: 0 } as Record<string, number>;
+  for (const s of Object.values(state.states)) {
+    if (s.core !== 'FRA') continue;
+    assert.ok(s.owner === 'GER' || s.owner === 'BEL', `${s.id} が ${s.owner} に行った`);
+    got[s.owner] += s.victoryPoints + 1;
+  }
+  assert.ok(got.BEL > got.GER * 2, `ベルギー ${got.BEL} / ドイツ ${got.GER}`);
+  assert.ok(got.GER > 12, 'ドイツも取った州のほかに少しもらう');
+  // それぞれ自分の取った州のそばから取る
+  assert.equal(state.states.bor.owner, 'BEL');
+  assert.equal(state.states.fbes.owner, 'GER');
+  assert.ok(state.news.some((n) => n.kind === 'capitulation' && n.text.includes('戦争貢献度') && n.countries.includes('BEL')));
+});
+
+test('貢献度がごく小さい国は、取った州だけで残りの領土は分けてもらえない', () => {
+  const state = quietState();
+  const ctx = newContext();
+  startWar(state, ctx, 'GER', 'FRA');
+  startWar(state, ctx, 'ITA', 'FRA');
+  captureState(state, ctx, 'fnic', 'ITA');
+  captureState(state, ctx, 'par', 'GER');
+  checkCapitulations(state, ctx);
+  assert.equal(state.states.fnic.owner, 'ITA');
+  const ita = Object.values(state.states).filter((s) => s.core === 'FRA' && s.owner === 'ITA');
+  assert.deepEqual(ita.map((s) => s.id), ['fnic']);
+});
+
+test('降伏した国が占領していた、戦った側の国の中核州は元の国へ返る', () => {
+  const state = quietState();
+  const ctx = newContext();
+  startWar(state, ctx, 'GER', 'FRA');
+  startWar(state, ctx, 'BEL', 'FRA');
+  captureState(state, ctx, 'bgen', 'FRA');
+  captureState(state, ctx, 'par', 'GER');
+  checkCapitulations(state, ctx);
+  assert.equal(state.states.bgen.owner, 'BEL');
 });
 
 test('終了日には勝利点が一番多い国が勝つ', () => {

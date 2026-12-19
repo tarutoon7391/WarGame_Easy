@@ -4,6 +4,7 @@ import type { Country, CountryId, Division, GameState, Policy, State } from '../
 import { loadGameData, minorFocusScale } from '../data';
 import { rollRoutes } from '../ai/routes';
 import { computeSupplyBases } from './supply';
+import { applyBoosts } from '../../../shared/majorBoost';
 
 export function defaultPolicy(): Policy {
   return {
@@ -87,6 +88,9 @@ export function createInitialState(opts: {
       policyDay: -999,
     };
   }
+
+  // 弱い主要国の強化案（shared/majorBoost.ts。選んだ案だけ）
+  applyBoosts(states, (c) => countries[c]?.modifiers);
 
   const state: GameState = {
     roomId: opts.roomId,

@@ -53,3 +53,32 @@ test('世界地図: 太平洋をまたぐ航路は地図の端からはみ出し
   assert.ok(seam.length > 0, 'つなぎ目をまたぐ航路がない');
   for (const p of seam) for (const q of p) assert.ok(q[0] > -geo.width / 2 && q[0] < geo.width * 1.5);
 });
+
+test('世界地図: 向かい合った港どうしは、自動の海上ルートで渡れる', () => {
+  const has = (a: string, b: string) => map.edges.some((e) => e.sea && ((e.a === a && e.b === b) || (e.a === b && e.b === a)));
+  // 台北–福州、コロンボ–マドラス、ダブリン–リヴァプール、カリアリ–チュニス、ナポリ–パレルモ、ハバナ–メリダ
+  for (const [a, b] of [['tai', 'cfoo'], ['col', 'imad'], ['dub', 'eliv'], ['icag', 'tun'], ['nap', 'pal'], ['hav', 'mer']] as const) {
+    assert.ok(has(a, b), `${a}–${b} を船で渡れない`);
+  }
+  const autoCount = map.edges.filter((e) => e.auto).length;
+  assert.ok(autoCount > 150, '自動の海上ルートが少なすぎる');
+  assert.ok(autoCount < 400, '自動の海上ルートが多すぎる（港が多すぎて地図がごちゃごちゃになる）');
+  for (const e of map.edges.filter((x) => x.auto)) assert.ok(e.sea, `${e.a}|${e.b} は海上ルートのはず`);
+});
+
+test('世界地図: 自動の海上ルートは都市のすぐそばの港から出る（陸の上を長く横切らない）', () => {
+  for (const e of map.edges.filter((x) => x.auto)) {
+    const pts = geo.routes[`${e.a}|${e.b}`];
+    assert.ok(pts && pts.length >= 3, `${e.a}|${e.b} の通り道がない`);
+    const leg = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    assert.ok(leg(pts[0], pts[1]) <= 25, `${e.a}|${e.b} の出発の港が都市から遠い`);
+    assert.ok(leg(pts[pts.length - 2], pts[pts.length - 1]) <= 25, `${e.a}|${e.b} の到着の港が都市から遠い`);
+  }
+});
+
+test('世界地図: 内陸の国には海上ルートがない', () => {
+  // ラオス・エチオピア・スイス・チェコ・ハンガリー・オーストリア・ボリビア・パラグアイ・アフガニスタン・モンゴル
+  for (const id of ['fvte', 'add', 'gon', 'hrr', 'bern', 'prg', 'bud', 'vie', 'lpb', 'asu', 'kbl', 'mon']) {
+    assert.ok(!map.edges.some((e) => e.sea && (e.a === id || e.b === id)), `${id} に海上ルートがある`);
+  }
+});

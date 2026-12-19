@@ -19,6 +19,22 @@ const SIMPLIFY_WEIGHT = Number(process.env.GEO_SIMPLIFY ?? 0.002); // 経緯度�
 const MIN_SHARED_BORDER = 3;
 /** 海上ルートの長さ：通り道がこの長さ（SVG単位）ごとに移動日数の倍率+1 */
 const SEA_LENGTH_UNIT = 420;
+/** 自動の海上ルート：海の上で港から港までこの長さ（SVG単位）以内なら港どうしをつなぐ */
+const AUTO_SEA_MAX = Number(process.env.GEO_AUTO_SEA_MAX ?? 200);
+/** 自動の海上ルート：都市から一番近い外洋の海のマスまでがこの距離（SVG単位）以内の州だけを港とみなす（内陸の都市は港にしない） */
+const AUTO_PORT_REACH = Number(process.env.GEO_AUTO_PORT_REACH ?? 20);
+/** 自動の海上ルート：海の上の道のりが、州の中心どうしの直線のこの倍を超える大回りならつながない */
+const AUTO_SEA_DETOUR = Number(process.env.GEO_AUTO_SEA_DETOUR ?? 1.6);
+/** 自動の海上ルート：陸を歩いた道のりが直線のこの倍以内なら、わざわざ海の道は作らない */
+const AUTO_LAND_DETOUR = Number(process.env.GEO_AUTO_LAND_DETOUR ?? 1.8);
+/** 自動の海上ルート：港から港までこの長さ以内なら、本数に関係なく必ずつなぐ */
+const AUTO_SEA_NEAR = Number(process.env.GEO_AUTO_SEA_NEAR ?? 75);
+/** 自動の海上ルート：1つの州から近い順にこの本数まで選ぶ */
+const AUTO_SEA_PER_STATE = Number(process.env.GEO_AUTO_SEA_PER_STATE ?? 2);
+/** 自動の海上ルート：相手の州から見ても近い順にこの本数に入っていなければつながない（島に集まりすぎないように） */
+const AUTO_SEA_ACCEPT = Number(process.env.GEO_AUTO_SEA_ACCEPT ?? 4);
+/** 自動の海上ルート：線がほかの州の陸の上をこの長さ（SVG単位）より長く通るならつながない */
+const AUTO_LAND_CROSS = Number(process.env.GEO_AUTO_LAND_CROSS ?? 2);
 
 // ---------- 投影（ミラー図法） ----------
 const rad = Math.PI / 180;
@@ -126,7 +142,7 @@ for (const c of COUNTRIES) {
 
 // ---------- 州の形（島ごとに、都市に一番近い場所で分ける） ----------
 type MapState = { id: string; owner: string; x: number; y: number; [k: string]: unknown };
-type MapEdge = { a: string; b: string; sea: boolean; length?: number; name?: string };
+type MapEdge = { a: string; b: string; sea: boolean; length?: number; name?: string; auto?: boolean };
 const mapPath = path.join(root, 'server/data/map.json');
 const mapJson = JSON.parse(fs.readFileSync(mapPath, 'utf8')) as { states: MapState[]; edges: MapEdge[] };
 const center: Record<string, Pair> = {};
@@ -608,6 +624,233 @@ for (const e of seaEdges) {
   if (touchingSet.has(pk)) console.log(`  注意: ${pk} は陸でも接している（海上ルートと両方ある）`);
 }
 
+// ---------- 自動の海上ルート（港どうし。よほど不自然でなければ渡れる） ----------
+// 港のある州（都市が海のすぐそば）どうしを、港から港までの海の上の近さで自動でつなぐ。手で書いた SEA_LINKS に加えて足す。
+// 船は手書きの航路と同じく「都市 → 一番近い海（港）→ 海 → 相手の港 → 相手の都市」と進むので、陸の上を長く横切らない。
+// 歩いてもほぼ同じ道のり（同じ海岸沿いの隣どうしなど）はつながない。
+const autoLog: string[] = [];
+const autoPorts: string[] = [];
+{
+  const linked = new Set([...landEdges, ...seaEdges].map((e) => (e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`)));
+  // 州ごとの外枠（ほかの州の陸を通っていないかを調べるときの下ごしらえ）
+  const box = new Map<string, [number, number, number, number]>();
+  for (const s of mapJson.states) {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const poly of stateShape[s.id]) {
+      for (const [x, y] of poly[0]) {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+    }
+    box.set(s.id, [x0, y0, x1, y1]);
+  }
+  const onOtherLand = (p: Pair, self: string, self2 = self) => {
+    for (const q of [p, [p[0] - MAP_WIDTH, p[1]] as Pair, [p[0] + MAP_WIDTH, p[1]] as Pair]) {
+      for (const [id, [x0, y0, x1, y1]] of box) {
+        if (id === self || id === self2 || q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) continue;
+        if (stateShape[id].some((poly) => insidePolygon(q, poly))) return true;
+      }
+    }
+    return false;
+  };
+  // 港：都市から一番近い外洋の海のマスが AUTO_PORT_REACH 以内で、そこまでの道がほかの州の陸を通らない州
+  const portOf = new Map<string, number>();
+  const portStates = new Map<number, string[]>();
+  for (const s of mapJson.states) {
+    let cell: [number, number];
+    try {
+      cell = portCell(s.id);
+    } catch {
+      continue;
+    }
+    const pc: Pair = [(cell[0] + 0.5) * CELL, (cell[1] + 0.5) * CELL];
+    const reach = dist(center[s.id], pc);
+    if (reach > AUTO_PORT_REACH) continue;
+    const steps = Math.ceil(reach / 2);
+    let ok = true;
+    for (let k = 1; k < steps && ok; k++) {
+      const q: Pair = [center[s.id][0] + ((pc[0] - center[s.id][0]) * k) / steps, center[s.id][1] + ((pc[1] - center[s.id][1]) * k) / steps];
+      if (onOtherLand(q, s.id)) ok = false;
+    }
+    if (!ok) continue;
+    const j = idx(cell[0], cell[1]);
+    portOf.set(s.id, j);
+    const list = portStates.get(j);
+    if (list) list.push(s.id);
+    else portStates.set(j, [s.id]);
+    autoPorts.push(s.id);
+  }
+  // 陸路での道のり（州の中心どうしの距離の合計）
+  const wrapDist = (a: Pair, b: Pair) => {
+    const dx = Math.abs(a[0] - b[0]);
+    return Math.hypot(Math.min(dx, MAP_WIDTH - dx), a[1] - b[1]);
+  };
+  const landAdj = new Map<string, string[]>();
+  for (const e of landEdges) {
+    if (!landAdj.has(e.a)) landAdj.set(e.a, []);
+    if (!landAdj.has(e.b)) landAdj.set(e.b, []);
+    landAdj.get(e.a)!.push(e.b);
+    landAdj.get(e.b)!.push(e.a);
+  }
+  const landLimit = AUTO_SEA_MAX * AUTO_SEA_DETOUR * 2;
+  function landDistances(from: string): Map<string, number> {
+    const d = new Map<string, number>([[from, 0]]);
+    const done = new Set<string>();
+    const order: [string, number][] = [[from, 0]];
+    while (order.length) {
+      let bi = 0;
+      for (let i = 1; i < order.length; i++) if (order[i][1] < order[bi][1]) bi = i;
+      const [cur, cd] = order.splice(bi, 1)[0];
+      if (done.has(cur)) continue;
+      done.add(cur);
+      if (cd > landLimit) break;
+      for (const n of landAdj.get(cur) ?? []) {
+        const nd = cd + wrapDist(center[cur], center[n]);
+        if (nd < (d.get(n) ?? Infinity)) {
+          d.set(n, nd);
+          order.push([n, nd]);
+        }
+      }
+    }
+    return d;
+  }
+  /** 都市 → 港 → 海 → 相手の港 → 相手の都市 の折れ線（つなぎ目をまたぐときは横につなげる） */
+  function routePoints(a: string, b: string, path: [number, number][]): Pair[] {
+    const cells = path.map(([x, y]) => [x, y] as [number, number]);
+    let offset = 0;
+    for (let k = 1; k < cells.length; k++) {
+      const prev = cells[k - 1][0] - offset;
+      const cx = cells[k][0];
+      if (cx - prev > cols / 2) offset -= cols;
+      else if (prev - cx > cols / 2) offset += cols;
+      cells[k] = [cx + offset, cells[k][1]];
+    }
+    const start: Pair = [center[a][0], center[a][1]];
+    const first = cells[0];
+    while ((first[0] + 0.5) * CELL - start[0] > MAP_WIDTH / 2) start[0] += MAP_WIDTH;
+    while (start[0] - (first[0] + 0.5) * CELL > MAP_WIDTH / 2) start[0] -= MAP_WIDTH;
+    const pts: Pair[] = [start, ...straighten(cells).map(([cx, cy]) => [(cx + 0.5) * CELL, (cy + 0.5) * CELL] as Pair)];
+    const last = pts[pts.length - 1];
+    const end: Pair = [center[b][0], center[b][1]];
+    while (end[0] - last[0] > MAP_WIDTH / 2) end[0] -= MAP_WIDTH;
+    while (last[0] - end[0] > MAP_WIDTH / 2) end[0] += MAP_WIDTH;
+    pts.push(end);
+    return pts;
+  }
+  /** 折れ線のうち、a と b 以外の州の陸の上を通る長さ */
+  function overOtherLand(pts: Pair[], a: string, b: string): number {
+    let total = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const len = dist(pts[k - 1], pts[k]);
+      const steps = Math.ceil(len / 2);
+      for (let t = 0; t < steps; t++) {
+        const q: Pair = [pts[k - 1][0] + ((pts[k][0] - pts[k - 1][0]) * (t + 0.5)) / steps, pts[k - 1][1] + ((pts[k][1] - pts[k - 1][1]) * (t + 0.5)) / steps];
+        if (onOtherLand(q, a, b)) total += len / steps;
+      }
+    }
+    return total;
+  }
+  const maxCells = AUTO_SEA_MAX / CELL;
+  const n = cols * rows;
+  const g = new Float64Array(n);
+  const parent = new Int32Array(n);
+  const closed = new Uint8Array(n);
+  const ids = [...portOf.keys()].sort();
+  const candidates: { a: string; b: string; seaLen: number; pts: Pair[] }[] = [];
+  for (const a of ids) {
+    g.fill(Infinity);
+    parent.fill(-1);
+    closed.fill(0);
+    const heap = new Heap();
+    const src = portOf.get(a)!;
+    g[src] = 0;
+    heap.push(src, 0);
+    const reach = new Map<string, number>(); // 相手の州 → その港の海のマス
+    while (heap.size) {
+      const i = heap.pop();
+      if (closed[i]) continue;
+      closed[i] = 1;
+      if (g[i] > maxCells) break;
+      for (const b of portStates.get(i) ?? []) if (b !== a && !reach.has(b)) reach.set(b, i);
+      const cx = i % cols;
+      const cy = (i - cx) / cols;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const ny = cy + dy;
+          if (ny < 0 || ny >= rows) continue;
+          const j = idx(cx + dx, ny);
+          if (!sea[j] || closed[j]) continue;
+          if (dx && dy && (!sea[idx(cx + dx, cy)] || !sea[idx(cx, ny)])) continue;
+          const cost = dx && dy ? Math.SQRT2 : 1;
+          if (g[i] + cost < g[j]) {
+            g[j] = g[i] + cost;
+            parent[j] = i;
+            heap.push(j, g[j]);
+          }
+        }
+      }
+    }
+    let land: Map<string, number> | null = null;
+    for (const [b, goal] of reach) {
+      if (b < a) continue; // a < b の向きだけ（海の上の近さはどちらから数えても同じ）
+      const pk = `${a}|${b}`;
+      if (linked.has(pk)) continue;
+      const seaLen = g[goal] * CELL;
+      const straight = wrapDist(center[a], center[b]);
+      // 岬をぐるっと回るような大回りの航路はつながない
+      if (seaLen > straight * AUTO_SEA_DETOUR + 2 * CELL) continue;
+      // 歩いても大して遠くないならつながない（同じ海岸の隣どうしなど）
+      land ??= landDistances(a);
+      if ((land.get(b) ?? Infinity) <= straight * AUTO_LAND_DETOUR) continue;
+      // 通り道：a の港 → 海 → b の港
+      const cells: [number, number][] = [];
+      for (let i = goal; i !== -1; i = parent[i]) {
+        const cx = i % cols;
+        cells.unshift([cx, (i - cx) / cols]);
+      }
+      const pts = routePoints(a, b, cells);
+      // ほかの州の陸の上を通る線（細い海峡を抜けるなど）は、地図で見ると陸を船が通っているようなのでつながない
+      if (overOtherLand(pts, a, b) > AUTO_LAND_CROSS) continue;
+      candidates.push({ a, b, seaLen, pts });
+    }
+  }
+  // 州ごとに近い順に並べ、自分の近い AUTO_SEA_PER_STATE 本に入り、相手から見ても近い AUTO_SEA_ACCEPT 本に入るものをつなぐ。
+  // 島などに航路が集まりすぎて、海の向こうの遠い国とまで「接している」扱いになるのを防ぐため。
+  // どの港も、一番近い相手とは必ずつなぐ。
+  const rank = new Map<string, Map<(typeof candidates)[number], number>>();
+  for (const c of candidates) {
+    for (const id of [c.a, c.b]) {
+      if (!rank.has(id)) rank.set(id, new Map());
+      rank.get(id)!.set(c, 0);
+    }
+  }
+  for (const m of rank.values()) {
+    const list = [...m.keys()].sort((x, y) => x.seaLen - y.seaLen || (x.a + x.b < y.a + y.b ? -1 : 1));
+    list.forEach((c, i) => m.set(c, i));
+  }
+  const keep = (c: (typeof candidates)[number]) => {
+    const ra = rank.get(c.a)!.get(c)!;
+    const rb = rank.get(c.b)!.get(c)!;
+    if (ra === 0 || rb === 0 || c.seaLen <= AUTO_SEA_NEAR) return true;
+    return (ra < AUTO_SEA_PER_STATE && rb < AUTO_SEA_ACCEPT) || (rb < AUTO_SEA_PER_STATE && ra < AUTO_SEA_ACCEPT);
+  };
+  for (const { a, b, pts } of candidates.filter(keep)) {
+    const pk = `${a}|${b}`;
+    let len = 0;
+    for (let k = 1; k < pts.length; k++) len += dist(pts[k - 1], pts[k]);
+    const length = Math.max(1, Math.min(8, Math.round(len / SEA_LENGTH_UNIT)));
+    routes[pk] = pts.map(round2);
+    seaEdges.push({ a, b, sea: true, ...(length > 1 ? { length } : {}), auto: true });
+    autoLog.push(`${a}-${b}`);
+  }
+}
+
 // ---------- 州ごとの、国名の文字を置くための情報（都市のある島だけ） ----------
 function shapeStats(mp: MultiPolygon) {
   let a = 0;
@@ -688,6 +931,8 @@ const kb = (fs.statSync(outPath).size / 1024).toFixed(0);
 console.log(`geo.json: ${MAP_WIDTH}×${height}  州${Object.keys(out.states).length}  中立${neutral.length}  境界${borders.length}  陸路${landEdges.length}  海路${seaEdges.length}  ${kb}KB`);
 console.log(`接していない陸路: ${passes.join(' ') || 'なし'}`);
 console.log(`海上ルートの長さ: ${lengthLog.join(' ')}`);
+console.log(`自動の海上ルートの港 ${autoPorts.length}州`);
+console.log(`自動の海上ルート ${autoLog.length}本: ${autoLog.join(' ')}`);
 
 // ---------- 小道具 ----------
 function r1(v: number): number {

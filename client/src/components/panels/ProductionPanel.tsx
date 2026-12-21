@@ -26,7 +26,7 @@ function SpecialBuild({ me, onBuild }: { me: GameView['countries'][string]; onBu
     <div className="special-build">
       <button className="btn" onClick={() => onBuild(sp)} title={st.note}>
         <span>
-          <Icon name={st.kind} decorative /> ＋{st.name}
+          <Icon name="special" decorative /> ＋{st.name}
         </span>
         <small>
           {st.cost}・{formatManpower(st.manpower)}人

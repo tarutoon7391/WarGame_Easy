@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Command, CountryId, GameView, StaticData } from '../../../../shared/types';
-import { divisionKind } from '../../../../shared/constants';
+import { unitCounts } from '../../../../shared/constants';
 import { atWar, buildAdjacency, divisionsOf, frontTargets, isFriendly, orgRatio, ownBorderCountries, seaAttackPct } from '../../lib/game';
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
@@ -20,8 +20,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
   const sameMode = (a: AmountMode | null, b: AmountMode) => !!a && a.kind === b.kind && ('target' in a ? a.target : '') === ('target' in b ? b.target : '');
   const toggleAmount = (m: AmountMode) => setAmount(sameMode(amount, m) ? null : m);
   const divs = divisionsOf(view, me);
-  const inf = divs.filter((d) => divisionKind(d.type) === 'infantry').length;
-  const tank = divs.length - inf;
+  const counts = unitCounts(divs);
   const avgStr = divs.length ? divs.reduce((a, d) => a + d.strength, 0) / divs.length : 0;
   const avgOrg = divs.length ? divs.reduce((a, d) => a + orgRatio(d), 0) / divs.length : 0;
   const unassigned = divs.filter((d) => !d.front && !d.garrison);
@@ -38,7 +37,7 @@ export function MilitaryPanel({ view, staticData, me, onCommand }: Props) {
       <div className="kv-grid">
         <span>師団</span>
         <b>
-          <UnitCount infantry={inf} tank={tank} />
+          <UnitCount {...counts} />
         </b>
         <span>平均戦力</span>
         <b>{Math.round(avgStr)}％</b>

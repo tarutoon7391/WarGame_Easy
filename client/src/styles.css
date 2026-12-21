@@ -928,6 +928,13 @@ select {
   color: #f2cf8a;
 }
 /* 独自の師団：金の枠で目立たせる。名前が長いので少し詰める */
+/* 独自の師団の名前の前に、地図と同じ三角を付ける */
+.div-type.special::before {
+  content: '▲';
+  font-size: 8px;
+  margin-right: 1px;
+  vertical-align: 1px;
+}
 .div-type.special {
   box-shadow: inset 0 0 0 1px #d9a441;
   font-size: 10px;
@@ -4270,8 +4277,13 @@ body {
 .unit-mark .badge-text {
   font-size: 11px;
 }
-.unit-mark.tank .badge-rect {
+.unit-mark.tank .badge-rect,
+.unit-mark.sp .badge-rect {
   stroke-linejoin: round;
+}
+/* 独自の師団の三角は数字を少し小さく */
+.unit-mark.sp .badge-text {
+  font-size: 10px;
 }
 .lg.unit-inf {
   width: 11px;
@@ -4286,6 +4298,13 @@ body {
   transform: rotate(45deg);
   background: #8a96a3;
   border: 1px solid #0c0f13;
+}
+.lg.unit-sp {
+  width: 12px;
+  height: 11px;
+  background: #8a96a3;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  border: none;
 }
 
 /* ---- チャット ---- */

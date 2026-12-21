@@ -127,6 +127,29 @@ export function divisionKind(type: DivisionType): DivisionKind {
   return DIVISION_STATS[type].kind;
 }
 
+/** 独自の師団か（地図では三角の印で出す） */
+export function isSpecialDivision(type: DivisionType): boolean {
+  return Object.hasOwn(SPECIAL_DIVISIONS, type);
+}
+
+/** 地図の印の形：歩兵は丸、戦車はひし形、独自の師団は三角 */
+export type UnitShape = 'inf' | 'tank' | 'sp';
+export function unitShapeOf(type: DivisionType): UnitShape {
+  return isSpecialDivision(type) ? 'sp' : divisionKind(type) === 'infantry' ? 'inf' : 'tank';
+}
+
+/** 師団の数を、歩兵・戦車・独自の師団に分けて数える（一覧の表示用） */
+export function unitCounts(ds: { type: DivisionType }[]): { infantry: number; tank: number; special: number } {
+  const c = { infantry: 0, tank: 0, special: 0 };
+  for (const d of ds) {
+    const s = unitShapeOf(d.type);
+    if (s === 'sp') c.special++;
+    else if (s === 'inf') c.infantry++;
+    else c.tank++;
+  }
+  return c;
+}
+
 /** その国の独自の師団（なければ null） */
 export function specialDivisionOf(countryId: CountryId): SpecialDivisionType | null {
   for (const [t, s] of Object.entries(SPECIAL_DIVISIONS)) if (s.country === countryId) return t as SpecialDivisionType;

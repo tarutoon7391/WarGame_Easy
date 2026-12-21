@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DIVISION_STATS, DIVISION_TYPES, TERRAIN_NAME, divisionKind } from '../../../../shared/constants';
+import { DIVISION_STATS, DIVISION_TYPES, TERRAIN_NAME, divisionKind, unitCounts } from '../../../../shared/constants';
 import type { Command, CountryId, Division, GameView, StaticData } from '../../../../shared/types';
 import { buildAdjacency, divisionsIn, divisionStatus, frontTargets, offshoreDivisions, orgRatio, ownBorderCountries, stateFactoryText, stateSeen } from '../../lib/game';
 import { DivCount } from '../DivCount';
@@ -206,7 +206,7 @@ export function StatePanel({ view, staticData, me, selectedState, selectedDivs, 
           {others.map(({ c, ds }) => (
             <div key={c} className="other-row">
               <Chip view={view} id={c} />
-              <UnitCount infantry={ds.filter((d) => divisionKind(d.type) === 'infantry').length} tank={ds.filter((d) => divisionKind(d.type) === 'tank').length} />
+              <UnitCount {...unitCounts(ds)} />
               <span className="muted small">
                 戦力{Math.round(ds.reduce((a, d) => a + d.strength, 0) / ds.length)}％
               </span>

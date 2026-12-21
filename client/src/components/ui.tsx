@@ -21,12 +21,17 @@ export function Chip({ view, id }: { view: GameView; id: CountryId }) {
   );
 }
 
-/** 「歩兵3・戦車1」をアイコンで出す */
-export function UnitCount({ infantry, tank }: { infantry: number; tank: number }) {
+/** 「歩兵3・戦車1・独自2」をアイコンで出す（独自の師団は0なら出さない） */
+export function UnitCount({ infantry, tank, special = 0 }: { infantry: number; tank: number; special?: number }) {
   return (
     <span className="unit-count">
       <Icon name="infantry" /> {infantry}
       <Icon name="tank" /> {tank}
+      {special > 0 && (
+        <>
+          <Icon name="special" /> {special}
+        </>
+      )}
     </span>
   );
 }

@@ -20,7 +20,7 @@ import {
   truceLeft,
   warGroups,
 } from '../../lib/game';
-import { BALANCE, DIVISION_STATS, canBuildDivision, divisionKind, specialDivisionOf } from '../../../../shared/constants';
+import { BALANCE, DIVISION_STATS, canBuildDivision, specialDivisionOf, unitCounts } from '../../../../shared/constants';
 import { type AmountMode, ArmyAmount, offensiveAttackers } from '../ArmyAmount';
 import { PlayerTag } from '../PlayerTag';
 import { FactionRow, WarRow } from '../WarList';
@@ -37,7 +37,7 @@ type Base = { view: GameView; me: CountryId; onCommand: (cmd: Command) => void }
 export function PhoneMilitary({ view, me, onCommand, staticData }: Base & { staticData: StaticData }) {
   const adjacency = useMemo(() => buildAdjacency(staticData.edges), [staticData.edges]);
   const divs = divisionsOf(view, me);
-  const inf = divs.filter((d) => divisionKind(d.type) === 'infantry').length;
+  const counts = unitCounts(divs);
   const unassigned = divs.filter((d) => !d.front && !d.garrison);
   const rallying = divs.filter((d) => d.rallyFrom).length;
   const mine = view.countries[me];
@@ -51,7 +51,7 @@ export function PhoneMilitary({ view, me, onCommand, staticData }: Base & { stat
   return (
     <>
       <div className="ph-summary">
-        <UnitCount infantry={inf} tank={divs.length - inf} />
+        <UnitCount {...counts} />
         <span className={unassigned.length ? 'ph-accent' : 'muted'}>未割り当て {unassigned.length}</span>
         <span className="muted">海越しの攻撃 {seaAttackPct(mine.modifiers.seaAttack)}％</span>
       </div>
@@ -168,7 +168,7 @@ export function PhoneProduction({ view, me, onCommand }: Base) {
         </button>
         {special && (
           <button className="ph-btn wide" onClick={() => build(special)} aria-label={`${DIVISION_STATS[special].name}を作る：${DIVISION_STATS[special].note}`}>
-            <Icon name={divisionKind(special)} decorative /> ＋{DIVISION_STATS[special].short}
+            <Icon name="special" decorative /> ＋{DIVISION_STATS[special].short}
           </button>
         )}
       </div>

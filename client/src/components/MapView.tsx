@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { DIVISION_STATS, TERRAIN_NAME, divisionKind } from '../../../shared/constants';
+import { DIVISION_STATS, TERRAIN_NAME, unitShapeOf, type UnitShape } from '../../../shared/constants';
 import type { CountryId, Division, Edge, GameView, PlayerInfo } from '../../../shared/types';
 import geoJson from '../generated/geo.json';
 import { atWar, isFriendly, isHidden } from '../lib/game';
@@ -397,22 +397,34 @@ type CityProps = {
   tip: string;
 };
 
-/** 師団の印の大きさ（半径）：歩兵は丸、戦車はひし形 */
-function unitHalf(kind: 'inf' | 'tank', n: string): number {
-  return kind === 'inf' ? Math.max(8, 3.5 + n.length * 3.6) : Math.max(10, 5.5 + n.length * 3.6);
+/** 師団の印の大きさ（横幅の半分）：歩兵は丸、戦車はひし形、独自の師団は三角 */
+function unitHalf(kind: UnitShape, n: string): number {
+  if (kind === 'inf') return Math.max(8, 3.5 + n.length * 3.6);
+  if (kind === 'tank') return Math.max(10, 5.5 + n.length * 3.6);
+  // 三角は下のほうが広いので、数字が下に収まるよう大きめにする
+  return Math.max(11, 7 + n.length * 3.6);
+}
+
+/** 三角（上向き）の形。数字は下の広いところに入れる */
+function trianglePath(half: number): string {
+  const top = -half * 1.05;
+  const bottom = half * 0.8;
+  return `M0,${top}L${half},${bottom}L${-half},${bottom}Z`;
 }
 
 /** 師団の印ひとつ（中心が原点）。州の印と、移動中の師団の印で同じ形を使う */
-function UnitMark({ kind, n, color, textColor, mine }: { kind: 'inf' | 'tank'; n: string; color: string; textColor: string; mine: boolean }) {
+function UnitMark({ kind, n, color, textColor, mine }: { kind: UnitShape; n: string; color: string; textColor: string; mine: boolean }) {
   const half = unitHalf(kind, n);
   return (
     <>
       {kind === 'inf' ? (
         <circle r={half} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
-      ) : (
+      ) : kind === 'tank' ? (
         <path d={`M0,${-half}L${half},0L0,${half}L${-half},0Z`} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
+      ) : (
+        <path d={trianglePath(half)} fill={color} className={`badge-rect ${mine ? 'mine' : ''}`} />
       )}
-      <text y={4} className="badge-text" fill={textColor}>
+      <text y={kind === 'sp' ? 6 : 4} className="badge-text" fill={textColor}>
         {n}
       </text>
     </>
@@ -424,16 +436,30 @@ function heads(heading: number, ext: number, color: string, mine: boolean) {
   return <path transform={`rotate(${heading})`} d={`M${ext + 1},-6 l9,6 l-9,6z`} fill={color} className={`moving-tip ${mine ? 'mine' : ''}`} />;
 }
 
-/** 札の文字列（色|文字色|歩兵|戦車|自国|遠い を ; でつないだもの）を、印の並びにする */
+/** 札の文字列（色|文字色|歩兵|戦車|独自|自国|遠い を ; でつないだもの）を、印の並びにする */
 function parseBadges(badges: string) {
-  const out: { kind: 'inf' | 'tank'; n: string; color: string; textColor: string; mine: boolean; far: boolean }[] = [];
+  const out: { kind: UnitShape; n: string; color: string; textColor: string; mine: boolean; far: boolean }[] = [];
   if (!badges) return out;
   for (const b of badges.split(';')) {
-    const [color, textColor, infS, tankS, mine, far] = b.split('|');
+    const [color, textColor, infS, tankS, spS, mine, far] = b.split('|');
     if (infS !== '0') out.push({ kind: 'inf', n: infS, color, textColor, mine: !!mine, far: !!far });
     if (tankS !== '0') out.push({ kind: 'tank', n: tankS, color, textColor, mine: !!mine, far: !!far });
+    if (spS !== '0') out.push({ kind: 'sp', n: spS, color, textColor, mine: !!mine, far: !!far });
   }
   return out;
+}
+
+/** 師団の並びを、歩兵・戦車・独自の数にする */
+function shapeCounts(ds: Division[]): { inf: number; tank: number; sp: number } {
+  const c = { inf: 0, tank: 0, sp: 0 };
+  for (const d of ds) c[unitShapeOf(d.type)]++;
+  return c;
+}
+
+/** 州の札ひとつ分の文字列 */
+function badgeOf(color: string, textColor: string, ds: Division[], mine: boolean, far: boolean): string {
+  const n = shapeCounts(ds);
+  return `${color}|${textColor}|${n.inf}|${n.tank}|${n.sp}|${mine ? 'm' : ''}|${far ? 'f' : ''}`;
 }
 
 /** 戦いの印の幅の半分 */
@@ -519,11 +545,12 @@ const CityMark = memo(function CityMark(p: CityProps) {
         })()
       ) : p.badges &&
         p.badges.split(';').map((b, i) => {
-          // 師団の印：歩兵は丸、戦車はひし形（中に数）。同じ国に両方いれば並べる
-          const [color, textColor, infS, tankS, mine, far] = b.split('|');
-          const marks: { kind: 'inf' | 'tank'; n: string }[] = [];
+          // 師団の印：歩兵は丸、戦車はひし形、独自の師団は三角（中に数）。同じ国に何種類かいれば並べる
+          const [color, textColor, infS, tankS, spS, mine, far] = b.split('|');
+          const marks: { kind: UnitShape; n: string }[] = [];
           if (infS !== '0') marks.push({ kind: 'inf', n: infS });
           if (tankS !== '0') marks.push({ kind: 'tank', n: tankS });
+          if (spS !== '0') marks.push({ kind: 'sp', n: spS });
           return (
             <g key={i} className={far ? 'far-hide' : undefined}>
               {marks.map((m) => {
@@ -1363,19 +1390,22 @@ export function MapView({
 
   // 移動中の矢印（出発州→行き先州、国ごと）
   const arrows = useMemo(() => {
-    const m = new Map<string, { from: string; to: string; owner: CountryId; count: number; inf: number; progress: number; hostile: boolean }>();
+    const m = new Map<string, { from: string; to: string; owner: CountryId; count: number; inf: number; sp: number; progress: number; hostile: boolean }>();
     for (const d of Object.values(view.divisions)) {
       if (!d.moveTo || d.attacking) continue;
       const key = `${d.stateId}>${d.moveTo}>${d.owner}`;
       const hostile = !isFriendly(view, d.owner, states[d.moveTo].owner);
       const prog = d.moveDaysTotal > 0 ? Math.max(0, Math.min(1, 1 - d.moveDaysLeft / d.moveDaysTotal)) : 0;
-      const inf = divisionKind(d.type) === 'infantry' ? 1 : 0;
+      const shape = unitShapeOf(d.type);
+      const inf = shape === 'inf' ? 1 : 0;
+      const sp = shape === 'sp' ? 1 : 0;
       const a = m.get(key);
       if (a) {
         a.count++;
         a.inf += inf;
+        a.sp += sp;
         a.progress = Math.max(a.progress, prog);
-      } else m.set(key, { from: d.stateId, to: d.moveTo, owner: d.owner, count: 1, inf, progress: prog, hostile });
+      } else m.set(key, { from: d.stateId, to: d.moveTo, owner: d.owner, count: 1, inf, sp, progress: prog, hostile });
     }
     return [...m.values()];
   }, [view, states]);
@@ -1702,8 +1732,7 @@ export function MapView({
                 .map(([c, ds]) => {
                   const rel = related(c);
                   if (rel) relatedHere = true;
-                  const inf = ds.filter((d) => divisionKind(d.type) === 'infantry').length;
-                  return `${countries[c].color}|${countries[c].textColor}|${inf}|${ds.length - inf}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
+                  return badgeOf(countries[c].color, countries[c].textColor, ds, c === me, !rel);
                 })
                 .join(';');
             }
@@ -1717,8 +1746,7 @@ export function MapView({
                 .map(([c, ds]) => {
                   const rel = related(c);
                   if (rel) relatedHere = true;
-                  const inf = ds.filter((d) => divisionKind(d.type) === 'infantry').length;
-                  return `${countries[c].color}|${countries[c].textColor}|${inf}|${ds.length - inf}|${c === me ? 'm' : ''}|${rel ? '' : 'f'}`;
+                  return badgeOf(countries[c].color, countries[c].textColor, ds, c === me, !rel);
                 })
                 .join(';');
               fightAtkLeft = isFriendly(view, me, list[0][0]);
@@ -1751,16 +1779,18 @@ export function MapView({
           })}
         </g>
 
-        {/* 移動中の師団：州にいる師団と同じ丸（歩兵）・ひし形（戦車）の印を、矢印の上の今いるあたりに出す。
+        {/* 移動中の師団：州にいる師団と同じ丸（歩兵）・ひし形（戦車）・三角（独自の師団）の印を、矢印の上の今いるあたりに出す。
             自国の印は押すと、行き先を変える・戻す */}
         <g className="moving-marks">
           {arrows.map((a) => {
             const c = countries[a.owner];
             const pts = line(a.from, a.to);
             const mine = a.owner === me;
-            const marks: { kind: 'inf' | 'tank'; n: string }[] = [];
+            const marks: { kind: UnitShape; n: string }[] = [];
+            const tank = a.count - a.inf - a.sp;
             if (a.inf > 0) marks.push({ kind: 'inf', n: String(a.inf) });
-            if (a.count - a.inf > 0) marks.push({ kind: 'tank', n: String(a.count - a.inf) });
+            if (tank > 0) marks.push({ kind: 'tank', n: String(tank) });
+            if (a.sp > 0) marks.push({ kind: 'sp', n: String(a.sp) });
             const halves = marks.map((m) => unitHalf(m.kind, m.n));
             const total = halves.reduce((t, h) => t + h * 2, 0) + (marks.length - 1) * 1.5;
             // 出発・行き先の州の点に重ならない範囲で、進んだぶんだけ前へ（短い区間ではまんなか）
@@ -1978,6 +2008,10 @@ export function MapView({
           戦車
         </span>
         <span>
+          <i className="lg unit-sp" />
+          独自の師団
+        </span>
+        <span>
           <i className="lg cut" />
           補給切れ
         </span>
@@ -1987,7 +2021,6 @@ export function MapView({
 }
 
 function divSummary(ds: Division[]): string {
-  const inf = ds.filter((d) => divisionKind(d.type) === 'infantry').length;
-  const tank = ds.length - inf;
-  return `${DIVISION_STATS.infantry.name}${inf}${tank ? `・${DIVISION_STATS.tank.name}${tank}` : ''}`;
+  const n = shapeCounts(ds);
+  return `${DIVISION_STATS.infantry.name}${n.inf}${n.tank ? `・${DIVISION_STATS.tank.name}${n.tank}` : ''}${n.sp ? `・独自${n.sp}` : ''}`;
 }

@@ -6,6 +6,7 @@ export type IconName =
   | 'vp'
   | 'infantry'
   | 'tank'
+  | 'special'
   | 'state'
   | 'military'
   | 'production'
@@ -21,6 +22,7 @@ const LABEL: Record<IconName, string> = {
   vp: '勝利点',
   infantry: '歩兵',
   tank: '戦車',
+  special: '独自の師団',
   state: '州',
   military: '軍',
   production: '生産',
@@ -83,6 +85,8 @@ const ART: Record<IconName, React.ReactNode> = {
       <ellipse cx="20" cy="20" rx="10" ry="5.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
     </>
   ),
+  // 独自の師団：地図の印と同じ三角
+  special: <polygon points="20,6 35,32 5,32" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />,
   state: (
     <>
       <polygon points="8,10 22,5 34,13 31,29 17,35 6,25" fill="#2f4f7a" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />

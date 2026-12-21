@@ -9,6 +9,8 @@ import {
   canBuildDivision,
   divisionKind,
   specialDivisionOf,
+  unitCounts,
+  unitShapeOf,
 } from '../shared/constants';
 import type { SpecialDivisionType } from '../shared/types';
 import { attackPower, defensePower, terrainFactor } from '../server/src/game/combat';
@@ -238,4 +240,15 @@ test('specialDivisionOf と canBuildDivision', () => {
   assert.ok(canBuildDivision({ id: 'POL' }, 'infantry'));
   assert.ok(canBuildDivision({ id: 'JAP' }, 'navalBrigade'));
   assert.ok(!canBuildDivision({ id: 'USA' }, 'navalBrigade'));
+});
+
+test('地図の印：独自の師団は三角（sp）、歩兵・戦車はそのまま。数も分けて数える', () => {
+  assert.equal(unitShapeOf('infantry'), 'inf');
+  assert.equal(unitShapeOf('tank'), 'tank');
+  for (const t of Object.keys(SPECIAL_DIVISIONS) as SpecialDivisionType[]) assert.equal(unitShapeOf(t), 'sp');
+  assert.deepEqual(unitCounts([{ type: 'infantry' }, { type: 'tank' }, { type: 'marine' }, { type: 'heavyTank' }, { type: 'infantry' }]), {
+    infantry: 2,
+    tank: 1,
+    special: 2,
+  });
 });

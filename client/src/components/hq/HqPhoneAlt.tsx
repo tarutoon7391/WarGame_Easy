@@ -41,7 +41,7 @@ const STRIP_ORDER = ['move', 'assign', 'guard', 'gather', 'line', 'box', 'retrea
  * すっきり版：押した戦線の操作を、左下の付せんのすぐ横の帯に出す。
  * 割り当てていない師団から数を決めて割り当て、攻勢を入れ切りする。閉じるのは、同じ戦線をもう一度押すか、地図を押す。細かい操作（ライン・解除・ほかの戦線へ移す・攻勢の数）は「ほか」で開く
  */
-function FrontStrip({ p, target, setPop }: { p: HqProps; target: CountryId; setPop: (pop: Pop | null) => void }) {
+export function FrontStrip({ p, target, setPop }: { p: HqProps; target: CountryId; setPop: (pop: Pop | null) => void }) {
   const { view, me, onCommand, pushToast } = p;
   const orders = useOrders(p, setPop);
   const oc = view.countries[target];

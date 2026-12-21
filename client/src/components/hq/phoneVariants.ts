@@ -1,4 +1,4 @@
-// スマホ画面の形：?pv=N（1〜18、101・104・118）で切り替える。無指定なら 118（作戦卓）、0 なら前の画面
+// スマホ画面の形：?pv=N（1〜18、101・104・118・218）で切り替える。無指定なら 118（作戦卓）、0 なら前の画面
 // 選んでもらったら、その1つだけを残して、この切り替えの仕組みは消す
 
 /** 上のバー：full＝今のまま / slim＝看板なしで細く / chips＝バーをなくして地図の角に小さく / merge＝下のバーにまとめる / rail＝アイコン中心で極細 */
@@ -27,7 +27,7 @@ export type PhoneVariant = {
   /** 軍・生産などを開いたときのパネル：compact＝細くする / mini＝細く短くして地図の上に浮かせる / sheet＝画面の下に横長で出す */
   drawer?: 'compact' | 'mini' | 'sheet';
   /** 一から考え直した案（HqPhoneAlt で、まったく別の画面として出す） */
-  alt?: 'ring' | 'dock' | 'desk';
+  alt?: 'ring' | 'dock' | 'desk' | 'desk2';
 };
 
 export const PHONE_VARIANTS: PhoneVariant[] = [
@@ -54,6 +54,8 @@ export const PHONE_VARIANTS: PhoneVariant[] = [
   { n: 101, name: '指のまわりに丸メニュー', aim: '地図だけを出しておき、州を押すと指のまわりに命令が丸く並ぶ', top: 'chips', tabs: 'float', fronts: 'toggle', cmd: 'wrap', alt: 'ring' },
   { n: 104, name: '下に浮かぶドック', aim: '下に浮かぶドックで画面を切り替え、命令はその上の1本の帯に出す', top: 'chips', tabs: 'bottom', fronts: 'toggle', cmd: 'row', alt: 'dock' },
   { n: 118, name: '作戦卓', aim: '紙の地図に付箋とハンコで命令する、作戦会議の見た目', top: 'chips', tabs: 'float', fronts: 'panel', cmd: 'panel', alt: 'desk' },
+  // 作戦卓の操作を見直した形：上は細い帯、命令と戦線の操作は下の1本の帯、押す所は44px以上
+  { n: 218, name: '作戦卓・すっきり', aim: '作戦卓の見た目のまま、上を細い帯に、命令と戦線の操作を下の帯1本にまとめる', top: 'chips', tabs: 'float', fronts: 'panel', cmd: 'panel', alt: 'desk2' },
 ];
 
 /** 何も選んでいない端末で出す形（18 作戦卓） */
@@ -80,6 +82,7 @@ export function readPhoneVariant(): PhoneVariant {
 // ゲーム内のメニューから画面の形を切り替える（ホーム画面に追加したアプリでも、その端末にだけ残る）
 export const PHONE_PICKS: { n: number; label: string }[] = [
   { n: 118, label: '作戦卓（標準）' },
+  { n: 218, label: 'すっきり（新）' },
   { n: 0, label: '前の画面' },
   { n: 101, label: '丸メニュー' },
   { n: 104, label: 'ドック' },

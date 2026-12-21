@@ -1,11 +1,11 @@
-// スマホ画面の新しい案（試作）。?pv=101 指のまわりに丸メニュー / ?pv=104 下に浮かぶドック / ?pv=118 作戦卓
+// スマホ画面の新しい案（試作）。?pv=101 指のまわりに丸メニュー / ?pv=104 下に浮かぶドック / ?pv=118 作戦卓 / ?pv=218 作戦卓・すっきり
 // 命令の中身（何が押せるか）はコマンドバーと同じ useCmdModel を使い、見せ方だけを変える
 import '@fontsource/yuji-syuku/400.css';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { dayToJapanese } from '../../../../shared/dates';
 import type { CountryId } from '../../../../shared/types';
 import { useChat } from '../../lib/chat';
-import { divisionsOf } from '../../lib/game';
+import { atWar, divisionsOf, orgRatio } from '../../lib/game';
 import { useLineDraw } from '../../lib/lineDraw';
 import { ChatBody, useUnread } from '../ChatPanel';
 import { dipInbox } from '../DipExtras';
@@ -14,7 +14,7 @@ import { Flag } from '../Flag';
 import { Icon, type IconName } from '../Icon';
 import { MapView } from '../MapView';
 import { PhoneDiplomacy, PhoneFocus, PhoneMilitary, PhoneProduction } from '../phone/PhonePanels';
-import { CmdBar, type CmdAct, FrontBar, type HqProps, MenuButton, NewsLine, type Pop, PopPanel, Stats, useCmdModel } from './parts';
+import { CmdBar, type CmdAct, FrontBar, type HqProps, MenuButton, NewsLine, type Pop, PopPanel, Stats, useCmdModel, useOrders } from './parts';
 import './fonts';
 import './hq.css';
 import './nations.css';
@@ -22,7 +22,7 @@ import './phoneVariants.css';
 import './phoneAlt.css';
 import { natClass, natStyle } from './nations';
 
-export type AltKind = 'ring' | 'dock' | 'desk';
+export type AltKind = 'ring' | 'dock' | 'desk' | 'desk2';
 type PhoneTab = 'mil' | 'prod' | 'focus' | 'dip' | 'chat';
 const TABS: { id: PhoneTab; label: string; icon: IconName }[] = [
   { id: 'mil', label: '軍', icon: 'military' },
@@ -34,6 +34,94 @@ const CHAT_TAB = { id: 'chat' as const, label: '会話', icon: 'chat' as IconNam
 /** 丸メニューで、押したあとも開いたままにする命令（もう一度押して確かめるもの） */
 const RING_KEEP = new Set(['war', 'peace']);
 
+/** すっきり版で、命令の帯に先に並べる順（押せるものを前に。残りは「ほか」にしまう） */
+const STRIP_ORDER = ['move', 'assign', 'guard', 'gather', 'line', 'box', 'retreat'];
+
+/**
+ * すっきり版：押した戦線の操作を、左下の付せんのすぐ横の帯に出す。
+ * 割り当てていない師団から数を決めて割り当て、攻勢を入れ切りする。閉じるのは、同じ戦線をもう一度押すか、地図を押す。細かい操作（ライン・解除・ほかの戦線へ移す・攻勢の数）は「ほか」で開く
+ */
+function FrontStrip({ p, target, setPop }: { p: HqProps; target: CountryId; setPop: (pop: Pop | null) => void }) {
+  const { view, me, onCommand, pushToast } = p;
+  const orders = useOrders(p, setPop);
+  const oc = view.countries[target];
+  const mine = view.countries[me];
+  const divs = divisionsOf(view, me);
+  const free = divs.filter((d) => !d.front && !d.garrison);
+  const assigned = divs.filter((d) => d.front === target);
+  const war = atWar(view, me, target);
+  const decl = view.declarations.find((d) => (d.from === me && d.to === target) || (d.from === target && d.to === me));
+  const on = mine.offensives.includes(target);
+  const touch = orders.touching.has(target);
+  // 最初は、首都にいない師団の数（首都を空にしない。いなければ全部）
+  const [n, setN] = useState(() => {
+    const away = free.filter((d) => d.stateId !== mine.capital).length;
+    return away > 0 ? away : free.length;
+  });
+  const count = Math.min(n, free.length);
+  /** 首都にいない元気な師団から先に選ぶ */
+  const pick = () =>
+    [...free]
+      .sort((a, b) => Number(a.stateId === mine.capital) - Number(b.stateId === mine.capital) || orgRatio(b) - orgRatio(a) || b.strength - a.strength || (a.id < b.id ? -1 : 1))
+      .slice(0, count)
+      .map((d) => d.id);
+  const toggleAttack = () => {
+    if (on) {
+      onCommand({ type: 'setOffensive', countryId: me, targetCountryId: target, on: false });
+      pushToast(`${oc.name}への攻勢をやめました`, 'info');
+    } else {
+      onCommand({ type: 'setOffensive', countryId: me, targetCountryId: target, on: true, attackerIds: assigned.map((d) => d.id) });
+      pushToast(`${assigned.length}師団で${oc.name}へ攻勢`, 'info');
+    }
+  };
+  return (
+    <div className="pk-strip blue">
+      <span className="pk-strip-name">
+        <Flag id={target} color={oc.color} name={oc.name} size="sm" />
+        <span className="pk-strip-two">
+          <b>{oc.name}</b>
+          <span className={war ? 'pk-red' : 'muted'}>
+            {war ? '戦争中' : decl ? `開戦まで${decl.daysLeft}日` : '平時'}・{assigned.length}師団
+          </span>
+        </span>
+      </span>
+      <span className="pk-num">
+        <button className="pk-step" disabled={count <= 0} onClick={() => setN(count - 1)} aria-label="割り当てる数を1つ減らす">
+          −
+        </button>
+        <b aria-live="polite">{count}</b>
+        <span className="muted">/{free.length}</span>
+        <button className="pk-step" disabled={count >= free.length} onClick={() => setN(count + 1)} aria-label="割り当てる数を1つ増やす">
+          ＋
+        </button>
+        <button className="pk-step wide" disabled={free.length === 0} onClick={() => setN(free.length)}>
+          全部
+        </button>
+      </span>
+      <button
+        className="pk-stamp red"
+        disabled={!touch || count === 0}
+        onClick={() => orders.doAction('assign', target, pick())}
+        title={touch ? `割り当てていない師団から${count}師団を、${oc.name}の国境へ割り当てる` : `${oc.name}とは自国も同盟国も接していないので割り当てられません`}
+      >
+        割当
+      </button>
+      <button
+        className={`pk-stamp ${on ? 'alert' : ''}`}
+        aria-pressed={on}
+        disabled={!on && (!touch || assigned.length === 0)}
+        onClick={toggleAttack}
+        title={on ? '攻勢をやめる' : assigned.length === 0 ? '先に師団を割り当ててください' : '割り当てた師団で、自動で攻め込ませる（数は「ほか」で変えられます）'}
+      >
+        {on ? '攻勢中' : '攻勢'}
+      </button>
+      <button className="pk-stamp" onClick={() => setPop({ kind: 'front', target })} title="ラインを引く・解除・ほかの戦線へ移す・攻勢に使う数">
+        ほか
+      </button>
+    </div>
+  );
+}
+
 export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
   const { view, me, staticData, onCommand } = p;
   const [tab, setTab] = useState<PhoneTab | null>(null);
@@ -41,6 +129,9 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
   const [boxReq, setBoxReq] = useState(0);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [frontsOpen, setFrontsOpen] = useState(false);
+  // すっきり版：帯に出している戦線と、帯の上に開いている段（ほかの命令・数を変える）
+  const [frontSel, setFrontSel] = useState<CountryId | null>(null);
+  const [up, setUp] = useState<'more' | 'count' | null>(null);
   const c = view.countries[me];
   const speeds = staticData.speedOptions;
   const nextSpeed = speeds[(speeds.indexOf(view.speed) + 1) % speeds.length];
@@ -71,6 +162,9 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
   // 州を選んだら戦線の一覧は閉じる（同じ場所に出るので）
   useEffect(() => {
     if (p.selectedState) setFrontsOpen(false);
+    // すっきり版：州を選び直したら、帯は州の命令に戻す
+    if (p.selectedState) setFrontSel(null);
+    setUp(null);
   }, [p.selectedState]);
 
   // ---------- 丸メニュー：最後に触った場所に出す ----------
@@ -172,7 +266,7 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
     'hq-ph',
     'pv',
     'pk',
-    `pk-${kind}`,
+    kind === 'desk2' ? 'pk-desk pk-desk2' : `pk-${kind}`,
     'pv-calm',
     'pv-tools-more',
     toolsOpen ? 'tools-open' : '',
@@ -197,6 +291,7 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
       onBackgroundClick={() => {
         if (pop?.kind === 'news') setPopRaw(null);
         setFrontsOpen(false);
+        setFrontSel(null);
         p.onBackgroundClick();
       }}
       onBoxSelect={p.onBoxSelect}
@@ -360,10 +455,157 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
     );
   }
 
-  // ================= 18 作戦卓（紙の地図と付箋） =================
-  const [yy, rest] = dayToJapanese(view.day).split('年');
+  const [yy, rest2] = dayToJapanese(view.day).split('年');
   const showa = Number(yy) - 1925;
   const era = showa >= 1 ? `昭和${showa}年` : `${yy}年`;
+
+  // ================= 18b 作戦卓・すっきり（上は細い帯、命令と戦線の操作は下の帯1本） =================
+  if (kind === 'desk2') {
+    // 左下の付せん：戦争中・攻勢中・割り当てのある戦線だけ（戦争中を先に）
+    const frontIds: CountryId[] = [...new Set([...warWith, ...c.offensives, ...divs.flatMap((d) => (d.front ? [d.front] : []))])].filter((t) => !!view.countries[t]);
+    const frontRows = frontIds.length > 4 ? frontIds.slice(0, 3) : frontIds;
+    const stamp = (a: CmdAct, after?: () => void) => (
+      <button
+        key={a.key}
+        className={`pk-stamp ${a.primary || a.danger ? 'red' : ''} ${a.alert ? 'alert' : ''} ${a.toggled ? 'on' : ''}`}
+        onClick={() => {
+          a.on();
+          after?.();
+        }}
+        disabled={a.disabled}
+        title={a.title}
+      >
+        {a.label}
+      </button>
+    );
+    // 州の命令：ほかの国の州はそのまま全部（多くて4つ）。自国・味方の州は押せるものから3つ、残りは「ほか」
+    const foreign = !!m && m.shown.some((a) => a.key.startsWith('c-') || a.key.startsWith('war') || a.key.startsWith('peace'));
+    const acts: CmdAct[] = !m
+      ? []
+      : foreign
+        ? // 割当は、押した国の戦線の帯に切り替える（数をその場で決める）
+          m.shown.map((a) => (a.key === 'c-assign' ? { ...a, on: () => setFrontSel(m.s.owner) } : a))
+        : [...m.shown].sort((a, b) => Number(!!b.alert) - Number(!!a.alert) || Number(!!a.disabled) - Number(!!b.disabled) || STRIP_ORDER.indexOf(a.key) - STRIP_ORDER.indexOf(b.key));
+    const main = foreign ? acts : acts.slice(0, 3);
+    const rest = foreign ? [] : acts.slice(3);
+    const showFront = frontSel && view.countries[frontSel] ? frontSel : null;
+    const pickFront = (t: CountryId) => {
+      setPopRaw(null);
+      setUp(null);
+      setTab(null);
+      setFrontSel(frontSel === t ? null : t);
+    };
+    return (
+      <div className={rootCls} style={natStyle(me)}>
+        <div className="hq-pbody">
+          <div className="hq-mapbox">
+            {map}
+            <div className="pk-paper" aria-hidden="true" />
+            <div className="pk-topbar">
+              <div className="pk-tape tl">
+                {flag}
+                <span className="pk-tape-date">
+                  {era} {rest2}
+                </span>
+                {pausedTag}
+                <button className={`pk-stamp ${view.paused ? 'red' : ''}`} onClick={() => p.onPause(!view.paused)}>
+                  {view.paused ? '進める' : '止める'}
+                </button>
+                <button className="pk-stamp" onClick={() => p.onSpeed(nextSpeed)} aria-label={`速度を切り替える（今は1日${view.speed}秒）`}>
+                  1日{view.speed}秒
+                </button>
+                <Stats view={view} me={me} short />
+              </div>
+              <div className="pk-tape tr">
+                {tabs
+                  .filter((t) => t.id !== 'mil')
+                  .map((t) => (
+                    <button key={t.id} className={`pk-word ${tab === t.id ? 'on' : ''}`} onClick={() => openTab(tab === t.id ? null : t.id)} aria-pressed={tab === t.id}>
+                      {t.label}
+                      {dot(t.id) && tab !== t.id && <span className="pk-reddot" />}
+                    </button>
+                  ))}
+                <button className="pk-word" onClick={p.onMenu}>
+                  目次
+                </button>
+              </div>
+            </div>
+            {toolsBtn}
+            {/* 左下の戦線の付せんは、いつも出したままにする。押すと、すぐ横の帯にその戦線の操作が出る */}
+            <div className="pk-note blue bl">
+              <i className="pk-pin" />
+              <div className="pk-note-h">戦線</div>
+              {frontIds.length === 0 && <div className="muted">戦争はしていません</div>}
+              {frontRows.map((t) => {
+                const oc = view.countries[t];
+                const n = divs.filter((d) => d.front === t).length;
+                return (
+                  <button key={t} className={`pk-line ${showFront === t ? 'on' : ''}`} onClick={() => pickFront(t)} aria-pressed={showFront === t}>
+                    <Flag id={t} color={oc.color} name={oc.name} size="sm" />
+                    <span className="pk-line-name">{oc.name}</span>
+                    <b>{n}</b>
+                  </button>
+                );
+              })}
+              {frontIds.length > frontRows.length && (
+                <button className="pk-line" onClick={() => openTab('mil')}>
+                  <span className="pk-line-name">ほかの戦線</span>
+                  <b>{frontIds.length - frontRows.length}</b>
+                  <span className="muted">›</span>
+                </button>
+              )}
+              <button className={`pk-line ${tab === 'mil' ? 'on' : ''}`} onClick={() => openTab(tab === 'mil' ? null : 'mil')} aria-pressed={tab === 'mil'}>
+                <span className="pk-line-name">未割当</span>
+                <b>{unassigned}</b>
+                <span className="muted">›</span>
+              </button>
+            </div>
+            {!tab && !busy && !pop && (
+              <div className="pk-bar">
+                {showFront ? (
+                  <FrontStrip key={showFront} p={p} target={showFront} setPop={setPop} />
+                ) : m ? (
+                  <>
+                    {up === 'count' && divCount && <div className="pk-strip pink up">{divCount}</div>}
+                    {up === 'more' && rest.length > 0 && <div className="pk-strip pink up">{rest.map((a) => stamp(a, () => setUp(null)))}</div>}
+                    <div className="pk-strip pink">
+                      {selName}
+                      {m.mine.length > 0 && (
+                        <button className={`pk-count ${up === 'count' ? 'on' : ''}`} onClick={() => setUp(up === 'count' ? null : 'count')} aria-expanded={up === 'count'}>
+                          <b>
+                            {p.selectedDivs.length}/{m.mine.length}師団
+                          </b>
+                          <span>数を変える</span>
+                        </button>
+                      )}
+                      {offshoreHint || (
+                        <>
+                          {main.map((a) => stamp(a))}
+                          {rest.length > 0 && (
+                            <button className={`pk-stamp ${up === 'more' ? 'on' : ''}`} onClick={() => setUp(up === 'more' ? null : 'more')} aria-expanded={up === 'more'}>
+                              ほか
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="pk-strip pink idle">
+                    <NewsLine view={view} me={me} open={false} onToggle={() => setPop({ kind: 'news' })} />
+                  </div>
+                )}
+              </div>
+            )}
+            {popEl}
+            {drawerEl}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ================= 18 作戦卓（紙の地図と付箋） =================
   return (
     <div className={rootCls} style={natStyle(me)}>
       <div className="hq-pbody">
@@ -373,7 +615,7 @@ export function HqPhoneAlt({ kind, ...p }: HqProps & { kind: AltKind }) {
           <div className="pk-note yellow tl">
             <i className="pk-pin" />
             <div className="pk-note-h">
-              {era} {rest}
+              {era} {rest2}
             </div>
             <div>
               {flag} {c.name}

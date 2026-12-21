@@ -1331,13 +1331,14 @@ select {
 }
 .menu-pv-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* 5つを2段に収める（スマホ横は高さが無いので、3段にしない） */
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 .menu-list .btn.menu-pv-btn {
   text-align: center;
-  padding: 6px 8px;
-  font-size: 13px;
+  padding: 6px 2px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .menu-list .btn.menu-pv-btn.on {

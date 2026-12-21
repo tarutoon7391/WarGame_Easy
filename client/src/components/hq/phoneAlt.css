@@ -627,3 +627,327 @@
   background: #f1e6c8;
   backdrop-filter: none;
 }
+
+/* ================= 18b 作戦卓・すっきり（?pv=218） =================
+   作戦卓の紙の見た目はそのまま（.pk-desk の色を使う）。上は細い帯2本、命令と戦線の操作は下の帯1本、押す所は44px以上 */
+.hq-ph.pk-desk.pk-desk2 .pk-topbar {
+  position: absolute;
+  z-index: 6;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 10px;
+  background: #f3e3a2;
+  color: #2b2416;
+  font-family: 'Yuji Syuku', var(--hq-head);
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.55);
+  --text: #2b2416;
+  --muted: #6b5d44;
+  --line: rgba(43, 36, 22, 0.35);
+  --accent: #a3241c;
+}
+/* 左の帯は、幅が足りない機種では右の数字から隠れる（日付と止めるボタンは残る） */
+.hq-ph.pk-desk.pk-desk2 .pk-tape.tl {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape.tl > * {
+  flex: none;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape.tr {
+  flex: none;
+  gap: 0;
+  padding: 0 4px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape-date {
+  font-size: 16px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape .hq-stats {
+  gap: 8px;
+  font-size: 12px;
+  flex-wrap: nowrap;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape .hq-stat .icon {
+  width: 14px;
+  height: 14px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape .hq-paused {
+  color: #a3241c;
+  border-color: #a3241c;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-tape .pk-stamp {
+  height: 44px;
+  min-width: 52px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-word {
+  height: 44px;
+  min-width: 48px;
+  padding: 0 8px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-reddot {
+  top: 8px;
+  right: 4px;
+}
+/* 左下の戦線の付せん：まっすぐ・幅を決める・1行44px */
+.hq-ph.pk-desk.pk-desk2 .pk-note.bl {
+  transform: none;
+  width: 176px;
+  min-width: 0;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-line {
+  min-height: 44px;
+  width: 100%;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-line-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-line b {
+  margin-left: 0;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-line.on {
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 2px #b8261c;
+}
+/* 下の帯：左下の付せんのすぐ右から。右下の「…」の分は空ける。帯の外は地図を押せる */
+.hq-ph.pk-desk.pk-desk2 .pk-bar {
+  position: absolute;
+  z-index: 6;
+  left: 192px;
+  right: 60px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  max-width: 100%;
+  min-height: 56px;
+  padding: 5px 10px;
+  color: #2b2416;
+  font-family: 'Yuji Syuku', var(--hq-head);
+  font-size: 13px;
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.55);
+  --text: #2b2416;
+  --muted: #6b5d44;
+  --line: rgba(43, 36, 22, 0.35);
+  --accent: #a3241c;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip.pink {
+  background: #f4d2c9;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip.blue {
+  background: #d3e5ef;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .pk-stamp {
+  flex: none;
+  min-width: 52px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip.idle {
+  min-height: 44px;
+  max-width: min(380px, 100%);
+  flex-wrap: nowrap;
+  padding: 0 10px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .hq-newsline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: #2b2416;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .hq-newsline .hq-tag {
+  flex: none;
+  color: #a3241c;
+  border-color: #a3241c;
+  background: none;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .hq-newsline .hq-newsdate {
+  flex: none;
+  color: #6b5d44;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .hq-newsline .hq-newstext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip-two {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip-two b {
+  font-size: 14px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip-two span {
+  font-size: 11px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-red {
+  color: #b8261c;
+}
+/* 選んでいる師団の数。押すと、帯の上に数を変える段が開く */
+.hq-ph.pk-desk.pk-desk2 .pk-count {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: 46px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(43, 36, 22, 0.45);
+  border-radius: 6px;
+  color: #2b2416;
+  font-family: inherit;
+  line-height: 1.2;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-count b {
+  font-family: var(--hq-num);
+  font-size: 15px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-count span {
+  font-size: 10px;
+  color: #6b5d44;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-count.on {
+  border-color: #b8261c;
+  box-shadow: inset 0 0 0 1px #b8261c;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-num {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-num > b {
+  min-width: 26px;
+  text-align: center;
+  font-family: var(--hq-num);
+  font-size: 20px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-step {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(43, 36, 22, 0.45);
+  border-radius: 6px;
+  color: #2b2416;
+  font-family: inherit;
+  font-size: 18px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-step.wide {
+  width: auto;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-step:disabled {
+  opacity: 0.35;
+}
+/* 帯の上の段で数を変える：−／＋も打ち込む欄も44px（字は16pxにして、打ち込むときに画面が勝手に拡大しないように） */
+.hq-ph.pk-desk.pk-desk2 .pk-strip .dc {
+  gap: 6px 10px;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .dc-step,
+.hq-ph.pk-desk.pk-desk2 .pk-strip .dc-preset,
+.hq-ph.pk-desk.pk-desk2 .pk-strip .dc-input {
+  height: 44px;
+  min-width: 44px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(43, 36, 22, 0.45);
+  color: #2b2416;
+}
+.hq-ph.pk-desk.pk-desk2 .pk-strip .dc-input {
+  width: 44px;
+  font-size: 16px;
+}
+/* 地図のボタン「…」は右下の角へ。開いたボタンはその上に縦に並ぶ */
+.hq-ph.pk-desk.pk-desk2 .pv-more {
+  left: auto;
+  right: 8px;
+  top: auto;
+  bottom: 8px;
+  margin-left: 0;
+  width: 44px;
+  height: 44px;
+}
+.hq-ph.pk-desk.pk-desk2.tools-open .map-zoom {
+  left: auto;
+  right: 8px;
+  top: auto;
+  bottom: 60px;
+}
+/* 開く欄（数を決める・戦線の細かい操作・ニュース）は、真ん中ではなく左下の付せんのすぐ右・下寄りに出す */
+.hq-ph.pk-desk.pk-desk2 .hq-pop.ph,
+.hq-ph.pk-desk.pk-desk2 .hq-pop.ph.k-news {
+  left: 192px;
+  transform: none;
+  top: auto;
+  bottom: 8px;
+  width: min(470px, calc(100% - 200px));
+  height: auto;
+  max-height: calc(100% - 72px);
+}
+/* スクロールせずに収めるため、説明の文は出さない */
+.hq-ph.pk-desk.pk-desk2 .hq-pop .aa-hint {
+  display: none;
+}
+.hq-ph.pk-desk.pk-desk2 .hq-pop .btn.sm,
+.hq-ph.pk-desk.pk-desk2 .hq-pop .hq-act {
+  min-height: 44px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.hq-ph.pk-desk.pk-desk2 .hq-pop .hq-x {
+  min-width: 44px;
+  min-height: 36px;
+}
+/* 引き出し（生産・方針・外交・軍の一覧）：上の帯の下から。ボタンの高さは44pxに戻す */
+.hq-ph.pk-desk.pk-desk2.pv-drawer-mini .hq-drawer {
+  top: 64px;
+}
+.hq-ph.pk-desk.pk-desk2.pv-drawer-mini .hq-drawer .ph-btn {
+  height: 44px;
+}
